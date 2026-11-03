@@ -15,7 +15,7 @@ Same functions as the sketch, thickened. Still no FastAPI, no dependency injecti
 - A branch only for a case that showed up in the data or that the user named.
 - Types on every parameter and return.
 - Named steps a breakpoint can sit between.
-- One small test per branch. Write the failing test, then the branch, then run it.
+- One small test per branch. Read `.cursor/skills/test-core/SKILL.md` and follow it.
 - Null stays null. Do not invent a value the source did not publish.
 
 ## Leave out

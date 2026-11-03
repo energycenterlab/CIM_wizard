@@ -24,4 +24,4 @@ The function already exists from design runtime or professional design. This mod
 
 ## Check
 
-State the success check before editing (a test, or one request and its response). Run it. The diff should trace to the plan slice or the user request.
+Read `.cursor/skills/test-application/SKILL.md` before adding a check. Run it. The diff should trace to the plan slice or the user request.

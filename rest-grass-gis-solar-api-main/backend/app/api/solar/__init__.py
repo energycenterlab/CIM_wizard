@@ -1,0 +1,1 @@
+"""Solar-domain API routes."""

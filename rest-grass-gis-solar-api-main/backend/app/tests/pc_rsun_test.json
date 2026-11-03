@@ -1,0 +1,24 @@
+{
+  "1": {
+    "id": "sun_test",
+    "module": "r.sun.hourly",
+    "inputs": {
+      "elevation": "smoothed_DSM",
+      "slope": "slope",
+      "aspect": "aspect",
+      "horizon_basename": "horizon_DSM_",
+      "mode": "mode1",
+      "start_time": 4,
+      "end_time": 22,
+      "time_step": 0.25,
+      "day": 172,
+      "linke_value": 3.0,
+      "beam_rad_basename": "beam_172",
+      "diff_rad_basename": "diff_172",
+      "glob_rad_basename": "glob_172",
+      "distance_step": 1.0,
+      "nprocs": 4,
+      "civil_time": 0
+    }
+  }
+}

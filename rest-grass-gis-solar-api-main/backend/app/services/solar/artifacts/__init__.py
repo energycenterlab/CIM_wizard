@@ -1,0 +1,1 @@
+"""Solar artifact service package."""

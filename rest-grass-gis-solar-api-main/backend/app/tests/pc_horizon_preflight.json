@@ -1,0 +1,27 @@
+{
+  "1": {
+    "id": "setms",
+    "module": "g.mapset",
+    "inputs": {
+      "mapset": "session_649"
+    }
+  },
+  "2": {
+    "id": "proj_kv",
+    "module": "g.proj",
+    "flags": "g"
+  },
+  "3": {
+    "id": "region_set",
+    "module": "g.region",
+    "inputs": {
+      "raster": "smoothed_dsm",
+      "align": "smoothed_dsm"
+    }
+  },
+  "4": {
+    "id": "region_g",
+    "module": "g.region",
+    "flags": "g"
+  }
+}

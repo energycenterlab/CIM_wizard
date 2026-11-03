@@ -1,0 +1,19 @@
+{
+  "1": {
+    "id": "region_set_smoothed_dsm",
+    "module": "g.region",
+    "inputs": {
+      "raster": "smoothed_dsm"
+    }
+  },
+  "2": {
+    "id": "region_print",
+    "module": "g.region",
+    "flags": "g"
+  },
+  "3": {
+    "id": "proj_print",
+    "module": "g.proj",
+    "flags": "g"
+  }
+}

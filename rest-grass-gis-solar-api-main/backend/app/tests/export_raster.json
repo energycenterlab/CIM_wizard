@@ -1,0 +1,19 @@
+{
+  "1": {
+    "id": "setms",
+    "module": "g.mapset",
+    "inputs": {
+      "mapset": "session_716"
+    }
+  },
+  "2": {
+    "id": "exp_raster",
+    "module": "r.out.gdal",
+    "inputs": {
+      "input": "synthetic_DSM",
+      "format": "GTiff",
+      "output": "/actinia_core/userdata/superadmin/check/synthetic_DSM",
+      "createopt": "COMPRESS=DEFLATE"
+    }
+  }
+}

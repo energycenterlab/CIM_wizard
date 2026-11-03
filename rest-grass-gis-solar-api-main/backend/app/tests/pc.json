@@ -1,0 +1,10 @@
+{
+  "1": {
+    "id": "list",
+    "module": "g.list",
+    "inputs": {
+      "type": "vector",
+      "pattern": "edifici_sansa"
+    }
+  }
+}

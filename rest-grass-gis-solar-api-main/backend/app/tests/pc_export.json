@@ -1,0 +1,11 @@
+{
+  "1": {
+    "id": "exp_slope",
+    "module": "v.out.ogr",
+    "inputs": {
+      "input": "slope",
+      "format": "GPKG",
+      "output": "/actinia_core/userdata/superadmin/slope.gpkg",
+      "output_layer": "slope"}
+    }
+}

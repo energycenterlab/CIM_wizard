@@ -1,0 +1,1521 @@
+{
+  "1": {
+    "id": "cleanup_prev_vec",
+    "module": "g.remove",
+    "flags": "f",
+    "inputs": {
+      "type": "vector",
+      "name": "pv_stats_day_17"
+    }
+  },
+  "2": {
+    "id": "copy_vec",
+    "module": "g.copy",
+    "inputs": {
+      "vector": "suitable_polygons@session_699,pv_stats_day_17"
+    }
+  },
+  "3": {
+    "id": "beam_17_04_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_04_00@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_04_00"
+    }
+  },
+  "4": {
+    "id": "diff_17_04_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_04_00@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_04_00"
+    }
+  },
+  "5": {
+    "id": "beam_17_04_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_04_15@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_04_15"
+    }
+  },
+  "6": {
+    "id": "diff_17_04_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_04_15@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_04_15"
+    }
+  },
+  "7": {
+    "id": "beam_17_04_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_04_30@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_04_30"
+    }
+  },
+  "8": {
+    "id": "diff_17_04_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_04_30@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_04_30"
+    }
+  },
+  "9": {
+    "id": "beam_17_04_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_04_45@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_04_45"
+    }
+  },
+  "10": {
+    "id": "diff_17_04_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_04_45@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_04_45"
+    }
+  },
+  "11": {
+    "id": "beam_17_05_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_05_00@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_05_00"
+    }
+  },
+  "12": {
+    "id": "diff_17_05_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_05_00@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_05_00"
+    }
+  },
+  "13": {
+    "id": "beam_17_05_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_05_15@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_05_15"
+    }
+  },
+  "14": {
+    "id": "diff_17_05_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_05_15@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_05_15"
+    }
+  },
+  "15": {
+    "id": "beam_17_05_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_05_30@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_05_30"
+    }
+  },
+  "16": {
+    "id": "diff_17_05_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_05_30@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_05_30"
+    }
+  },
+  "17": {
+    "id": "beam_17_05_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_05_45@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_05_45"
+    }
+  },
+  "18": {
+    "id": "diff_17_05_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_05_45@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_05_45"
+    }
+  },
+  "19": {
+    "id": "beam_17_06_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_06_00@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_06_00"
+    }
+  },
+  "20": {
+    "id": "diff_17_06_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_06_00@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_06_00"
+    }
+  },
+  "21": {
+    "id": "beam_17_06_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_06_15@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_06_15"
+    }
+  },
+  "22": {
+    "id": "diff_17_06_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_06_15@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_06_15"
+    }
+  },
+  "23": {
+    "id": "beam_17_06_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_06_30@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_06_30"
+    }
+  },
+  "24": {
+    "id": "diff_17_06_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_06_30@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_06_30"
+    }
+  },
+  "25": {
+    "id": "beam_17_06_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_06_45@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_06_45"
+    }
+  },
+  "26": {
+    "id": "diff_17_06_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_06_45@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_06_45"
+    }
+  },
+  "27": {
+    "id": "beam_17_07_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_07_00@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_07_00"
+    }
+  },
+  "28": {
+    "id": "diff_17_07_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_07_00@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_07_00"
+    }
+  },
+  "29": {
+    "id": "beam_17_07_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_07_15@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_07_15"
+    }
+  },
+  "30": {
+    "id": "diff_17_07_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_07_15@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_07_15"
+    }
+  },
+  "31": {
+    "id": "beam_17_07_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_07_30@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_07_30"
+    }
+  },
+  "32": {
+    "id": "diff_17_07_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_07_30@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_07_30"
+    }
+  },
+  "33": {
+    "id": "beam_17_07_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_07_45@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_07_45"
+    }
+  },
+  "34": {
+    "id": "diff_17_07_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_07_45@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_07_45"
+    }
+  },
+  "35": {
+    "id": "beam_17_08_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_08_00@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_08_00"
+    }
+  },
+  "36": {
+    "id": "diff_17_08_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_08_00@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_08_00"
+    }
+  },
+  "37": {
+    "id": "beam_17_08_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_08_15@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_08_15"
+    }
+  },
+  "38": {
+    "id": "diff_17_08_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_08_15@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_08_15"
+    }
+  },
+  "39": {
+    "id": "beam_17_08_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_08_30@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_08_30"
+    }
+  },
+  "40": {
+    "id": "diff_17_08_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_08_30@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_08_30"
+    }
+  },
+  "41": {
+    "id": "beam_17_08_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_08_45@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_08_45"
+    }
+  },
+  "42": {
+    "id": "diff_17_08_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_08_45@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_08_45"
+    }
+  },
+  "43": {
+    "id": "beam_17_09_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_09_00@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_09_00"
+    }
+  },
+  "44": {
+    "id": "diff_17_09_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_09_00@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_09_00"
+    }
+  },
+  "45": {
+    "id": "beam_17_09_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_09_15@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_09_15"
+    }
+  },
+  "46": {
+    "id": "diff_17_09_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_09_15@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_09_15"
+    }
+  },
+  "47": {
+    "id": "beam_17_09_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_09_30@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_09_30"
+    }
+  },
+  "48": {
+    "id": "diff_17_09_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_09_30@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_09_30"
+    }
+  },
+  "49": {
+    "id": "beam_17_09_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_09_45@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_09_45"
+    }
+  },
+  "50": {
+    "id": "diff_17_09_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_09_45@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_09_45"
+    }
+  },
+  "51": {
+    "id": "beam_17_10_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_10_00@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_10_00"
+    }
+  },
+  "52": {
+    "id": "diff_17_10_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_10_00@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_10_00"
+    }
+  },
+  "53": {
+    "id": "beam_17_10_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_10_15@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_10_15"
+    }
+  },
+  "54": {
+    "id": "diff_17_10_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_10_15@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_10_15"
+    }
+  },
+  "55": {
+    "id": "beam_17_10_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_10_30@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_10_30"
+    }
+  },
+  "56": {
+    "id": "diff_17_10_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_10_30@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_10_30"
+    }
+  },
+  "57": {
+    "id": "beam_17_10_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_10_45@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_10_45"
+    }
+  },
+  "58": {
+    "id": "diff_17_10_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_10_45@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_10_45"
+    }
+  },
+  "59": {
+    "id": "beam_17_11_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_11_00@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_11_00"
+    }
+  },
+  "60": {
+    "id": "diff_17_11_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_11_00@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_11_00"
+    }
+  },
+  "61": {
+    "id": "beam_17_11_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_11_15@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_11_15"
+    }
+  },
+  "62": {
+    "id": "diff_17_11_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_11_15@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_11_15"
+    }
+  },
+  "63": {
+    "id": "beam_17_11_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_11_30@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_11_30"
+    }
+  },
+  "64": {
+    "id": "diff_17_11_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_11_30@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_11_30"
+    }
+  },
+  "65": {
+    "id": "beam_17_11_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_11_45@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_11_45"
+    }
+  },
+  "66": {
+    "id": "diff_17_11_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_11_45@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_11_45"
+    }
+  },
+  "67": {
+    "id": "beam_17_12_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_12_00@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_12_00"
+    }
+  },
+  "68": {
+    "id": "diff_17_12_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_12_00@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_12_00"
+    }
+  },
+  "69": {
+    "id": "beam_17_12_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_12_15@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_12_15"
+    }
+  },
+  "70": {
+    "id": "diff_17_12_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_12_15@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_12_15"
+    }
+  },
+  "71": {
+    "id": "beam_17_12_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_12_30@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_12_30"
+    }
+  },
+  "72": {
+    "id": "diff_17_12_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_12_30@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_12_30"
+    }
+  },
+  "73": {
+    "id": "beam_17_12_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_12_45@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_12_45"
+    }
+  },
+  "74": {
+    "id": "diff_17_12_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_12_45@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_12_45"
+    }
+  },
+  "75": {
+    "id": "beam_17_13_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_13_00@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_13_00"
+    }
+  },
+  "76": {
+    "id": "diff_17_13_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_13_00@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_13_00"
+    }
+  },
+  "77": {
+    "id": "beam_17_13_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_13_15@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_13_15"
+    }
+  },
+  "78": {
+    "id": "diff_17_13_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_13_15@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_13_15"
+    }
+  },
+  "79": {
+    "id": "beam_17_13_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_13_30@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_13_30"
+    }
+  },
+  "80": {
+    "id": "diff_17_13_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_13_30@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_13_30"
+    }
+  },
+  "81": {
+    "id": "beam_17_13_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_13_45@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_13_45"
+    }
+  },
+  "82": {
+    "id": "diff_17_13_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_13_45@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_13_45"
+    }
+  },
+  "83": {
+    "id": "beam_17_14_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_14_00@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_14_00"
+    }
+  },
+  "84": {
+    "id": "diff_17_14_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_14_00@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_14_00"
+    }
+  },
+  "85": {
+    "id": "beam_17_14_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_14_15@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_14_15"
+    }
+  },
+  "86": {
+    "id": "diff_17_14_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_14_15@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_14_15"
+    }
+  },
+  "87": {
+    "id": "beam_17_14_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_14_30@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_14_30"
+    }
+  },
+  "88": {
+    "id": "diff_17_14_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_14_30@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_14_30"
+    }
+  },
+  "89": {
+    "id": "beam_17_14_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_14_45@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_14_45"
+    }
+  },
+  "90": {
+    "id": "diff_17_14_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_14_45@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_14_45"
+    }
+  },
+  "91": {
+    "id": "beam_17_15_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_15_00@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_15_00"
+    }
+  },
+  "92": {
+    "id": "diff_17_15_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_15_00@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_15_00"
+    }
+  },
+  "93": {
+    "id": "beam_17_15_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_15_15@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_15_15"
+    }
+  },
+  "94": {
+    "id": "diff_17_15_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_15_15@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_15_15"
+    }
+  },
+  "95": {
+    "id": "beam_17_15_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_15_30@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_15_30"
+    }
+  },
+  "96": {
+    "id": "diff_17_15_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_15_30@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_15_30"
+    }
+  },
+  "97": {
+    "id": "beam_17_15_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_15_45@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_15_45"
+    }
+  },
+  "98": {
+    "id": "diff_17_15_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_15_45@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_15_45"
+    }
+  },
+  "99": {
+    "id": "beam_17_16_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_16_00@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_16_00"
+    }
+  },
+  "100": {
+    "id": "diff_17_16_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_16_00@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_16_00"
+    }
+  },
+  "101": {
+    "id": "beam_17_16_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_16_15@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_16_15"
+    }
+  },
+  "102": {
+    "id": "diff_17_16_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_16_15@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_16_15"
+    }
+  },
+  "103": {
+    "id": "beam_17_16_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_16_30@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_16_30"
+    }
+  },
+  "104": {
+    "id": "diff_17_16_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_16_30@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_16_30"
+    }
+  },
+  "105": {
+    "id": "beam_17_16_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_16_45@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_16_45"
+    }
+  },
+  "106": {
+    "id": "diff_17_16_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_16_45@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_16_45"
+    }
+  },
+  "107": {
+    "id": "beam_17_17_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_17_00@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_17_00"
+    }
+  },
+  "108": {
+    "id": "diff_17_17_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_17_00@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_17_00"
+    }
+  },
+  "109": {
+    "id": "beam_17_17_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_17_15@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_17_15"
+    }
+  },
+  "110": {
+    "id": "diff_17_17_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_17_15@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_17_15"
+    }
+  },
+  "111": {
+    "id": "beam_17_17_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_17_30@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_17_30"
+    }
+  },
+  "112": {
+    "id": "diff_17_17_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_17_30@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_17_30"
+    }
+  },
+  "113": {
+    "id": "beam_17_17_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_17_45@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_17_45"
+    }
+  },
+  "114": {
+    "id": "diff_17_17_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_17_45@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_17_45"
+    }
+  },
+  "115": {
+    "id": "beam_17_18_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_18_00@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_18_00"
+    }
+  },
+  "116": {
+    "id": "diff_17_18_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_18_00@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_18_00"
+    }
+  },
+  "117": {
+    "id": "beam_17_18_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_18_15@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_18_15"
+    }
+  },
+  "118": {
+    "id": "diff_17_18_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_18_15@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_18_15"
+    }
+  },
+  "119": {
+    "id": "beam_17_18_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_18_30@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_18_30"
+    }
+  },
+  "120": {
+    "id": "diff_17_18_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_18_30@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_18_30"
+    }
+  },
+  "121": {
+    "id": "beam_17_18_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_18_45@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_18_45"
+    }
+  },
+  "122": {
+    "id": "diff_17_18_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_18_45@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_18_45"
+    }
+  },
+  "123": {
+    "id": "beam_17_19_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_19_00@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_19_00"
+    }
+  },
+  "124": {
+    "id": "diff_17_19_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_19_00@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_19_00"
+    }
+  },
+  "125": {
+    "id": "beam_17_19_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_19_15@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_19_15"
+    }
+  },
+  "126": {
+    "id": "diff_17_19_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_19_15@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_19_15"
+    }
+  },
+  "127": {
+    "id": "beam_17_19_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_19_30@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_19_30"
+    }
+  },
+  "128": {
+    "id": "diff_17_19_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_19_30@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_19_30"
+    }
+  },
+  "129": {
+    "id": "beam_17_19_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_19_45@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_19_45"
+    }
+  },
+  "130": {
+    "id": "diff_17_19_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_19_45@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_19_45"
+    }
+  },
+  "131": {
+    "id": "beam_17_20_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_20_00@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_20_00"
+    }
+  },
+  "132": {
+    "id": "diff_17_20_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_20_00@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_20_00"
+    }
+  },
+  "133": {
+    "id": "beam_17_20_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_20_15@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_20_15"
+    }
+  },
+  "134": {
+    "id": "diff_17_20_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_20_15@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_20_15"
+    }
+  },
+  "135": {
+    "id": "beam_17_20_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_20_30@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_20_30"
+    }
+  },
+  "136": {
+    "id": "diff_17_20_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_20_30@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_20_30"
+    }
+  },
+  "137": {
+    "id": "beam_17_20_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_20_45@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_20_45"
+    }
+  },
+  "138": {
+    "id": "diff_17_20_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_20_45@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_20_45"
+    }
+  },
+  "139": {
+    "id": "beam_17_21_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_21_00@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_21_00"
+    }
+  },
+  "140": {
+    "id": "diff_17_21_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_21_00@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_21_00"
+    }
+  },
+  "141": {
+    "id": "beam_17_21_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_21_15@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_21_15"
+    }
+  },
+  "142": {
+    "id": "diff_17_21_15",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_21_15@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_21_15"
+    }
+  },
+  "143": {
+    "id": "beam_17_21_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_21_30@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_21_30"
+    }
+  },
+  "144": {
+    "id": "diff_17_21_30",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_21_30@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_21_30"
+    }
+  },
+  "145": {
+    "id": "beam_17_21_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_21_45@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_21_45"
+    }
+  },
+  "146": {
+    "id": "diff_17_21_45",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_21_45@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_21_45"
+    }
+  },
+  "147": {
+    "id": "beam_17_22_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "beam_17_22_00@session_699",
+      "method": "average",
+      "column_prefix": "beam_17_22_00"
+    }
+  },
+  "148": {
+    "id": "diff_17_22_00",
+    "module": "v.rast.stats",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "raster": "diff_17_22_00@session_699",
+      "method": "average",
+      "column_prefix": "diff_17_22_00"
+    }
+  },
+  "149": {
+    "id": "add_polygon_id",
+    "module": "v.db.addcolumn",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "columns": "polygon_id integer"
+    }
+  },
+  "150": {
+    "id": "fill_polygon_id",
+    "module": "v.db.update",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "column": "polygon_id",
+      "query_column": "cat"
+    }
+  },
+  "151": {
+    "id": "add_building_id",
+    "module": "v.db.addcolumn",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "columns": "building_id integer"
+    }
+  },
+  "152": {
+    "id": "fill_building_id",
+    "module": "v.db.update",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "column": "building_id",
+      "query_column": "fid"
+    }
+  },
+  "153": {
+    "id": "export_csv",
+    "module": "v.db.select",
+    "inputs": {
+      "map": "pv_stats_day_17",
+      "separator": "comma",
+      "file": "/actinia_core/userdata/actinia-gdi/pv_input_day_17_wide_session_699.csv"
+    }
+  }
+}
