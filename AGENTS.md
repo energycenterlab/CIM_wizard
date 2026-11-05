@@ -1,0 +1,94 @@
+# CIM Wizard Rules
+
+Project rules and skills live in `.agents/` (with `.cursor/` linked for compatibility). The mode controller picks the single design mode and the single plan. Follow that before any other style rule.
+
+---
+
+## Mode Controller
+
+Two axes. Name one to change it. Say both in the first reply of a chat.
+
+**Design mode** (how code is written). Default: design runtime.
+
+- design runtime → read `.agents/skills/design-runtime/SKILL.md`
+- professional design → read `.agents/skills/professional-design/SKILL.md`
+- development → read `.agents/skills/development/SKILL.md`
+
+**Plan** (no application code). Default: none.
+
+- plan-literature, plan-litrature → read `.agents/skills/plan-literature-review/SKILL.md`
+- plan-architecture → read `.agents/skills/plan-architecture/SKILL.md`
+- plan-implementation, plan-implimentation → read `.agents/skills/plan-implementation/SKILL.md`
+
+**Tests.** One level, matching the phase. Do not load the other two.
+
+- unit test, or a test written in professional design → read `.agents/skills/test-core/SKILL.md`
+- advanced logic, vectorize, parallel → read `.agents/skills/test-advanced/SKILL.md`
+- system test, api test, or a check written in development → read `.agents/skills/test-application/SKILL.md`
+
+Design runtime writes no tests. The core-logic function stays the oracle for the advanced tests. The route tests do not re-prove the geometry.
+
+**Pipeline.** "orchestrate" or `/orchestrator` → read `.agents/skills/orchestrator/SKILL.md`. That runs plan-implementation, then one implementation slice, then a review. It is not a third design mode.
+
+---
+
+## Project Context
+
+3D building energy modelling for Torino, built on the Piemonte open datasets (BDTRE, DBGT) and census data.
+
+### Which tree to work in
+
+- `env_info_modeler/` is where all new development goes. See `.agents/rules/cim-development-structure.md` for its layers.
+- `cim_wizard_integrated_2026/` is **frozen**. Do not add to it, refactor it, or change its behaviour. Read it for reference only. If something there is needed, rebuild it in `env_info_modeler/`.
+- `cim-database/` holds the PostgreSQL, PostGIS, TimescaleDB and 3DCityDB stack.
+- Do not create `logic/dev/`. That path is not part of this repo.
+
+### Data rules, in every tree
+
+- Payloads and stored geometry are EPSG:4326. Distance, area, volume, extrusion and geometry rounding are done in EPSG:32632, via `core/geometry.py`.
+- A building id is a deterministic `uuid.uuid5` of the source name and that source's identifier. When a source publishes no identifier, derive the key from the rounded footprint in a metric CRS. Never `uuid.uuid4` for a building.
+- Every source maps its fields onto the shared schema in `core/schema.py`. A field the source does not publish stays null. Never substitute a different field for a missing one, and never invent a value.
+
+---
+
+## Repo Map
+
+One git repo, several separate projects. They share a research goal (Torino UBEM with provenance, `paper2/`) but they are not one codebase. They connect through the database, exported files, and papers — never through cross-project Python imports.
+
+### Runtime projects
+
+| Path | What it is |
+|---|---|
+| `env_info_modeler/` | **Active development.** Stateless `core/`, external `parallel/` runner, `app/` orchestration, `notebooks/`, `config/`. All new work goes here. |
+| `cim_wizard_integrated_2026/` | **Frozen.** Previous backend: FastAPI + SQLAlchemy + Celery + PostGIS, plus `building_simulation/` (CESAR-P), `grid_simulation/`, `logic/*.ipynb`, `alembic/`. Read for reference; do not change. |
+| `cim-database/` | Database stack: PostgreSQL, PostGIS, TimescaleDB, 3DCityDB with Energy ADE. Init SQL, migrations, TABULA data, ER diagrams. |
+| `datalake/` | Semi data warehouse (objective O1). Streamlit ingest wizard + FastAPI over PostGIS; separate DB from `cim-database`. |
+| `coesi-frontend-main_2026/` | Web client. React 19, Vite, TypeScript, MapLibre. |
+| `semantic/` | Ontology and OBDA layer: Ontop mappings, Fuseki/GraphDB compose, CityGML + BOT + SOSA + GeoSPARQL. |
+
+### CIM Assist (one project, three stages)
+
+| Path | Stage |
+|---|---|
+| `ai4db/` | Build the CIM spatial text-to-SQL dataset and benchmark. |
+| `txt2ssql/` | Fine-tune the models (`ftv2/`, `ftv3/`: SQLCoder, Qwen, Llama, Mistral, Phi). |
+| `assist_cim/` | Agent, evaluation (`evaluator_v2.py`), figures and tables. |
+
+### Research and data folders
+
+- `paper2/` — Paper 2 outline and LaTeX. Objectives O1–O7 name their implementation folder; read it before changing a claim.
+- `thesis_CIM_wizard_Assist/` — MSc thesis behind CIM Assist.
+- `cosimulation/` — mosaik sandbox. Not wired into the API; the existing building simulation code sits in the frozen `cim_wizard_integrated_2026/building_simulation/`, so rebuild rather than edit it.
+- `phd_proposal/` — reference PDFs only.
+- `grid/`, `pv/` — geodata only (substation borders, PV footprints). Grid and PV code belongs in the backend, not here.
+
+### Boundaries & Domain Rules
+
+- Keep a change inside one project. Do not import across project folders; move shared logic into the backend or pass data through the database or a file.
+- Data-only folders stay data-only. Do not add scripts to `grid/`, `pv/`, or `phd_proposal/`.
+- Domain-specific rules live in `.agents/rules/`:
+  - `env_info_modeler/**` → `.agents/rules/cim-development-structure.md` and `.agents/rules/geospatial.md`
+  - `datalake/**` → `.agents/rules/datalake.md`
+  - `cim-database/**` and Docker/Compose files → `.agents/rules/cim-database.md`
+  - `ai4db/**`, `txt2ssql/**`, `assist_cim/**` → `.agents/rules/cim-assist.md`
+
