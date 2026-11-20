@@ -6,3 +6,6 @@ backups/*.dump
 backups/*.sql
 !backups/.gitkeep
 
+# citydb v5 stack (docker-compose.citydb5-torino.yml): tiles and exchange files
+webmap-data/v5/
+citydb-v5-io/

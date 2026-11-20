@@ -1,0 +1,190 @@
+# 3DCityDB v5 stack for the Torino geometry + CityGML 3.0 Dynamizers.
+# No Energy ADE: v5 starts with the plain CityGML 3.0 schema and nothing
+# is registered on top of it.
+#
+# Versions checked together on 2026-11-20:
+#   citydb          3dcitydb/3dcitydb-pg:17-3.5-5.1.4   PostgreSQL 17, PostGIS 3.5, schema 5.1.4
+#                   (Dynamizer module built in: objectclasses 100-106)
+#   citydb-tool     3dcitydb/citydb-tool:1.4.1          ships the 5.1.4 SQL scripts = exact match
+#   tiler           tumgis/citydb-3dtiler:0.9.5         3D Tiles 1.0/1.1 from v5 (pg2b3dm 2.26 inside)
+#   webmap          tumgis/3dcitydb-web-map:alpine-v2.0.0  Cesium 1.117, reads 3D Tiles 1.1
+#   influxdb        influxdb:2.10.1-alpine              time series behind the Dynamizers
+#
+# Not compatible with v5 (v4 only): Importer/Exporter 5.5.3, WFS 5.4.3,
+# ADE Manager and docker-compose.impexp-vis.yml. The citydb-3dtiler service
+# replaces the VIS (KML/COLLADA/glTF) export for this database.
+# The v4 Torino database (docker-compose.citydb-torino.yml, port 45432) is
+# left untouched.
+#
+# Ports: citydb 54325, influxdb 28086, webmap 28001.
+#
+# 1. Start the database, InfluxDB and the viewer:
+#      mkdir -p citydb-v5-io webmap-data/v5
+#      docker compose -f docker-compose.citydb5-torino.yml up -d
+#
+# 2. Import the Torino geometry (CityGML 2.0, EPSG:32632). The GML folder is
+#    mounted read-only at /data/torino (TORINO_GML_DIR, default
+#    ../env_info_modeler/core_logic):
+#      docker compose -f docker-compose.citydb5-torino.yml run --rm citydb-tool \
+#        import citygml torino/torino_residenziale_core.gml
+#      docker compose -f docker-compose.citydb5-torino.yml run --rm citydb-tool info --compact
+#
+# 3. Dynamizers. CityGML 2.0 has no Dynamizer, and in 3DCityDB v5 a Dynamizer
+#    is not a top-level feature (objectclass.is_toplevel = 0): a free-standing
+#    <dyn:Dynamizer> in cityModelMember is skipped ("No features imported").
+#    It must sit inside its building, in the CityGML 3.0 core <dynamizer>
+#    property, right after <creationDate>. Round trip per building set:
+#      docker compose -f docker-compose.citydb5-torino.yml run --rm citydb-tool \
+#        export citygml -v 3.0 -t bldg:Building -o io/torino_v3.gml
+#      (add <dynamizer><dyn:Dynamizer>...</dyn:Dynamizer></dynamizer> to each
+#       building; one CQL2 filter for a single one: --filter "objectid = 'b_0'")
+#      docker compose -f docker-compose.citydb5-torino.yml run --rm citydb-tool \
+#        import citygml -m delete io/torino_v3.gml
+#    -m delete replaces the stored buildings that have the same gml:id.
+#    Each dyn:Dynamizer points at a building attribute (dyn:attributeRef, an
+#    XPath such as //bldg:Building[@gml:id='b_0']/...) and at its InfluxDB
+#    series through dyn:sensorConnection. Convention used here:
+#      connectionType = InfluxDB-v2
+#      baseURL        = http://influxdb:8086   (http://<host>:28086 from outside)
+#      datastreamID   = <bucket>/<measurement>
+#      sensorID       = building gml:id        (InfluxDB tag value)
+#      observationProperty / uom = field name and its unit
+#    Export Dynamizers again only as CityGML 3.0 (citydb-tool default -v 3.0).
+#
+# 4. 3D Tiles for the viewer, written to ./webmap-data/v5/<output folder>:
+#      docker compose -f docker-compose.citydb5-torino.yml run --rm tiler advise
+#      docker compose -f docker-compose.citydb5-torino.yml run --rm tiler \
+#        tile --output-folder torino_buildings
+#    Arguments after "tiler" go straight to citydb-3dtiler; the database
+#    options are added automatically. One tileset per object class:
+#      ... run --rm tiler --separate-tilesets objectclass tile --output-folder torino_split
+#    The model z values are orthometric; Cesium expects ellipsoidal heights.
+#    If buildings sit under the terrain, add the local geoid undulation with
+#    tile --vertical-offset <metres>.
+#    The tiler needs write access: it creates citydb._materials_for_features
+#    and citydb.vw_material_* views.
+#
+# 5. Viewer: http://<host>:28001/3dwebclient/  (data listing: /data/)
+#    Add a "Cesium 3D Tiles" layer with
+#      http://<host>:28001/data/v5/torino_buildings/tileset.json
+#    The v4 layers in ./webmap-data stay reachable under /data/ too.
+#
+# InfluxDB UI: http://<host>:28086 (org cim_wizard, bucket torino_dynamizer).
+# The INIT_* settings apply only on the first start with an empty volume.
+#
+# Settings come from environment variables or a .env file next to this one.
+
+name: citydb5torino
+
+x-citydb-connection: &citydb-connection
+  CITYDB_TYPE: postgresql
+  CITYDB_HOST: citydb
+  CITYDB_PORT: "5432"
+  CITYDB_NAME: ${CITYDB_NAME:-citydb}
+  CITYDB_SCHEMA: citydb
+  CITYDB_USERNAME: ${CITYDB_USERNAME:-cim_wizard_user}
+  CITYDB_PASSWORD: ${CITYDB_PASSWORD:-cim_wizard_password}
+
+services:
+  citydb:
+    image: 3dcitydb/3dcitydb-pg:17-3.5-5.1.4
+    container_name: citydb-v5-torino
+    restart: unless-stopped
+    # Large imports and tiling queries run parallel workers that need /dev/shm.
+    shm_size: ${CITYDB_SHM_SIZE:-2g}
+    ports:
+      - "${CITYDB_HOST_PORT:-54325}:5432"
+    environment:
+      POSTGRES_DB: ${CITYDB_NAME:-citydb}
+      POSTGRES_USER: ${CITYDB_USERNAME:-cim_wizard_user}
+      POSTGRES_PASSWORD: ${CITYDB_PASSWORD:-cim_wizard_password}
+      SRID: "32632"
+      SRS_NAME: "urn:ogc:def:crs:EPSG::32632"
+    volumes:
+      - citydb_v5_torino_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  influxdb:
+    image: influxdb:2.10.1-alpine
+    container_name: citydb-v5-influxdb
+    restart: unless-stopped
+    ports:
+      - "${INFLUX_HOST_PORT:-28086}:8086"
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: ${INFLUX_USERNAME:-cim_wizard_user}
+      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUX_PASSWORD:-cim_wizard_password}
+      DOCKER_INFLUXDB_INIT_ORG: ${INFLUX_ORG:-cim_wizard}
+      DOCKER_INFLUXDB_INIT_BUCKET: ${INFLUX_BUCKET:-torino_dynamizer}
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${INFLUX_TOKEN:-cim-wizard-dev-token}
+    volumes:
+      - influxdb_v5_data:/var/lib/influxdb2
+      - influxdb_v5_config:/etc/influxdb2
+    healthcheck:
+      test: ["CMD", "influx", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  webmap:
+    image: tumgis/3dcitydb-web-map:alpine-v2.0.0
+    container_name: citydb-v5-webmap
+    restart: unless-stopped
+    ports:
+      - "${WEBMAP_HOST_PORT:-28001}:8000"
+    volumes:
+      - ./webmap-data:/var/www/data:ro
+
+  # One-shot CLI (import / export / info / delete). Runs as uid 1000.
+  citydb-tool:
+    image: 3dcitydb/citydb-tool:1.4.1
+    profiles: ["tools"]
+    restart: "no"
+    depends_on:
+      citydb:
+        condition: service_healthy
+    environment:
+      <<: *citydb-connection
+    volumes:
+      - ${TORINO_GML_DIR:-../env_info_modeler/core_logic}:/data/torino:ro
+      - ./citydb-v5-io:/data/io
+    command: ["connect"]
+
+  # One-shot 3D Tiles generator. Runs as user "tester" (uid 1000), so
+  # ./webmap-data/v5 must exist and be writable by uid 1000.
+  tiler:
+    image: tumgis/citydb-3dtiler:0.9.5
+    profiles: ["tools"]
+    restart: "no"
+    depends_on:
+      citydb:
+        condition: service_healthy
+    environment:
+      <<: *citydb-connection
+    volumes:
+      - ./webmap-data/v5:/home/tester/citydb-3dtiler/shared
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        exec python3 ./citydb-3dtiler.py
+        --db-host "$$CITYDB_HOST" --db-port "$$CITYDB_PORT"
+        --db-name "$$CITYDB_NAME" --db-schema "$$CITYDB_SCHEMA"
+        --db-username "$$CITYDB_USERNAME" --db-password "$$CITYDB_PASSWORD"
+        "$$@"
+      - citydb-3dtiler
+    command: ["advise"]
+
+volumes:
+  citydb_v5_torino_data:
+    driver: local
+  influxdb_v5_data:
+    driver: local
+  influxdb_v5_config:
+    driver: local
