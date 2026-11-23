@@ -14,6 +14,8 @@ The function already exists from design runtime or professional design. This mod
 
 - `env_info_modeler/`: follow `cim-development-structure`. `core/` stays stateless and free of I/O. `app/` calls core. Notebooks only call. Settings stay in `config/`.
 - `datalake/`: the existing Streamlit + FastAPI split. A route calls the designed function.
+- `citydb_gateway/`: read-only FastAPI. `app/routers/` calls `app/citydb/` (parameterised SQL) and `app/exporters/`. No writes to the database.
+- `0micro_services/<service>/`: that service's own stack, for example FastAPI in `rest-grass-gis-solar-api-main/`. Data-only folders (`grid/`, `pv/`, `gateway_davood/`) get no code.
 - `cim_wizard_integrated_2026/`: frozen. Do not add the new API there.
 
 ## Boundary

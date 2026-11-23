@@ -14,7 +14,7 @@ Test the route. The geometry and the parallel merge already have their own tests
 
 ## Where
 
-Next to that app, for example `datalake/` tests or `env_info_modeler/tests/test_<route>.py`. Use the test client already used in that folder. FastAPI means `TestClient`. Do not add Spring Boot, a new test framework, or a live server.
+Next to that app, for example `datalake/` tests, `citydb_gateway/tests/`, or `env_info_modeler/tests/test_<route>.py`. In `citydb_gateway/tests/`, `test_live_*.py` are marked `live` and hit the real database (`pytest -m live`, off by default); a new route test stays offline unless the user asks for a live check. Use the test client already used in that folder. FastAPI means `TestClient`. Do not add Spring Boot, a new test framework, or a live server.
 
 ## One path
 

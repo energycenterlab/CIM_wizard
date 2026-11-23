@@ -328,7 +328,19 @@ def _polygon_xml(polygon: Polygon, polygon_id: str) -> str:
     return "".join(parts)
 
 
-def _surface_xml(surface: pd.Series, energy_ade: bool = True) -> str:
+def window_xml(opening_id: str, polygon: Polygon) -> str:
+    """One bldg:opening with a Window. The window geometry is LoD3, as CityGML 2 requires."""
+    return (
+        f'<bldg:opening><bldg:Window gml:id="{opening_id}">'
+        "<bldg:lod3MultiSurface>"
+        f'<gml:MultiSurface gml:id="{opening_id}_lod3" srsName="{CRS}" srsDimension="3">'
+        f"<gml:surfaceMember>{_polygon_xml(polygon, f'{opening_id}_polygon')}</gml:surfaceMember>"
+        "</gml:MultiSurface></bldg:lod3MultiSurface>"
+        "</bldg:Window></bldg:opening>"
+    )
+
+
+def _surface_xml(surface: pd.Series, energy_ade: bool = True, openings_xml: str = "") -> str:
     tag = surface["surface_type"]
     surface_id = surface["surface_id"]
     lines = [
@@ -344,6 +356,8 @@ def _surface_xml(surface: pd.Series, energy_ade: bool = True) -> str:
     lines.append("<gml:surfaceMember>")
     lines.append(_polygon_xml(surface.geometry, f"{surface_id}_polygon"))
     lines.append("</gml:surfaceMember></gml:MultiSurface></bldg:lod2MultiSurface>")
+    if openings_xml:
+        lines.append(openings_xml)
     if energy_ade:
         lines.append(
             f'<nrg3:bdgBdrySurfAzimuth uom="decimal degree">{surface["azimuth_deg"]:.4f}</nrg3:bdgBdrySurfAzimuth>'
@@ -391,17 +405,26 @@ def _zone_boundary(surface: dict) -> str:
     """One shell face, geometry reused from the building polygon."""
     surface_id = surface["surface_id"]
     tag = surface["surface_type"]
+    boundary_id = surface.get("boundary_id") or f"{surface_id}_tz"
     lines = [
         "<nrg3:thermalBoundary>",
-        f'<bldg:{tag} gml:id="{surface_id}_tz">',
+        f'<bldg:{tag} gml:id="{boundary_id}">',
     ]
     construction = surface.get("construction_href")
     if construction:
         lines.append(f'<nrg3:layeredConstruction xlink:href="{construction}"/>')
+    # A surface that is not on the building shell (a floor between two zones)
+    # has no boundedBy polygon to point at, so its first zone carries it inline.
+    polygon_xml = surface.get("polygon_xml")
+    member = (
+        f"<gml:surfaceMember>{polygon_xml}</gml:surfaceMember>"
+        if polygon_xml
+        else f'<gml:surfaceMember xlink:href="#{surface["polygon_id"]}"/>'
+    )
     lines.append(
         "<bldg:lod2MultiSurface>"
-        f'<gml:MultiSurface gml:id="{surface_id}_tz_lod2" srsName="{CRS}" srsDimension="3">'
-        f'<gml:surfaceMember xlink:href="#{surface["polygon_id"]}"/>'
+        f'<gml:MultiSurface gml:id="{boundary_id}_lod2" srsName="{CRS}" srsDimension="3">'
+        f"{member}"
         "</gml:MultiSurface></bldg:lod2MultiSurface>"
     )
     lines.append(
@@ -493,6 +516,71 @@ def _thermal_zone_from_faces(building_gml_id: str, height, storeys: int | None, 
     return _thermal_zone_markup(building_gml_id, footprint, height_m, storeys, surfaces)
 
 
+def _thermal_zones_xml(building_gml_id: str, faces: gpd.GeoDataFrame, zones: pd.DataFrame) -> str:
+    """One ThermalZone per row of `zones`; faces say their zone in `thermal_zone_id`.
+
+    `zones` has thermal_zone_id, usage, level_from, level_to, storeys,
+    footprint_area_m2, gross_floor_area_m2, gross_volume_m3, is_heated, is_cooled.
+    A face with is_internal=True (a floor between two zones) is written inline
+    in the first zone that lists it and referenced by the next ones.
+    """
+    internal = faces["is_internal"].to_numpy() if "is_internal" in faces else np.zeros(len(faces), bool)
+    written = set()
+    parts = []
+    for zone in zones.itertuples(index=False):
+        surfaces = []
+        in_zone = faces["thermal_zone_id"].to_numpy() == zone.thermal_zone_id
+        for face, is_internal in zip(faces.loc[in_zone].itertuples(index=False), internal[in_zone]):
+            construction = face.construction_id
+            href = None
+            if isinstance(construction, str) and pd.notna(face.u_value):
+                href = f"#{escape(construction)}"
+            polygon_id = f"{face.surface_id}_polygon"
+            polygon_xml = None
+            if is_internal and polygon_id not in written:
+                polygon_xml = _polygon_xml(face.geometry, polygon_id)
+                written.add(polygon_id)
+            surfaces.append({
+                "surface_type": face.surface_type,
+                "surface_id": face.surface_id,
+                "boundary_id": f"{face.surface_id}_{zone.thermal_zone_id}_tz",
+                "construction_href": href,
+                "polygon_id": polygon_id,
+                "polygon_xml": polygon_xml,
+                "azimuth": face.azimuth_deg,
+                "inclination": f"{face.inclination_deg:.1f}",
+                "adiabatic": "true" if face.is_adiabatic else "false",
+                "opening": face.opening_ratio,
+                "area": face.area_m2,
+            })
+        lines = [
+            "<nrg3:thermalZone>",
+            f'<nrg3:ThermalZone gml:id="{zone.thermal_zone_id}">',
+            f"<gml:description>levels {zone.level_from} to {zone.level_to}</gml:description>",
+            f"<gml:name>{escape(str(zone.usage))} zone</gml:name>",
+            _qualified_area("footprintArea", zone.footprint_area_m2),
+            _qualified_area("grossFloorArea", zone.gross_floor_area_m2, "footprint area times storeys in the zone"),
+            _qualified_volume("grossVolume", zone.gross_volume_m3, "footprint area times zone height"),
+        ]
+        if surfaces:
+            members = "".join(f'<gml:surfaceMember xlink:href="#{s["polygon_id"]}"/>' for s in surfaces)
+            lines.append(
+                "<nrg3:lod2Solid>"
+                f'<gml:Solid gml:id="{zone.thermal_zone_id}_solid">'
+                "<gml:exterior>"
+                f'<gml:CompositeSurface gml:id="{zone.thermal_zone_id}_shell">{members}</gml:CompositeSurface>'
+                "</gml:exterior></gml:Solid></nrg3:lod2Solid>"
+            )
+        lines.append(f"<nrg3:isCooled>{'true' if zone.is_cooled else 'false'}</nrg3:isCooled>")
+        lines.append(f"<nrg3:isHeated>{'true' if zone.is_heated else 'false'}</nrg3:isHeated>")
+        lines.append("<nrg3:coincidesWithLod2Hull>false</nrg3:coincidesWithLod2Hull>")
+        lines.append("<nrg3:coincidesWithLod3Hull>false</nrg3:coincidesWithLod3Hull>")
+        lines.extend(_zone_boundary(surface) for surface in surfaces)
+        lines.append("</nrg3:ThermalZone></nrg3:thermalZone>")
+        parts.append("".join(lines))
+    return "".join(parts)
+
+
 _SURFACE_BLOCK = re.compile(
     r'<bldg:boundedBy><bldg:(GroundSurface|WallSurface|RoofSurface) gml:id="([^"]+)">(.*?)</bldg:\1></bldg:boundedBy>'
 )
@@ -582,7 +670,11 @@ def _device_xml(device: pd.Series) -> str:
     return "".join(lines)
 
 
-def _library_xml(surfaces: gpd.GeoDataFrame) -> str:
+def _library_xml(
+    surfaces: gpd.GeoDataFrame,
+    name: str = "Torino residential constructions",
+    source: str = "TABULA U-values on the building archetype",
+) -> str:
     library = (
         surfaces.dropna(subset=["construction_id"])
         [["construction_id", "u_value", "surface_type"]]
@@ -598,8 +690,8 @@ def _library_xml(surfaces: gpd.GeoDataFrame) -> str:
     lines = [
         "<core:cityObjectMember>",
         '<nrg3:LayeredConstructionLibrary gml:id="torino_constructions">',
-        "<gml:name>Torino residential constructions</gml:name>",
-        "<nrg3:source>TABULA U-values on the building archetype</nrg3:source>",
+        f"<gml:name>{escape(name)}</gml:name>",
+        f"<nrg3:source>{escape(source)}</nrg3:source>",
     ]
     for construction in library.itertuples(index=False):
         lines.append("<nrg3:libraryMember>")
@@ -617,12 +709,24 @@ def write_citygml(
     devices: pd.DataFrame,
     path: str | Path,
     energy_ade: bool = True,
+    city_model_name: str | None = None,
+    openings: gpd.GeoDataFrame | None = None,
+    thermal_zones: pd.DataFrame | None = None,
+    library_name: str = "Torino residential constructions",
+    library_source: str = "TABULA U-values on the building archetype",
 ) -> Path:
     """Write one LoD2 building per row that has a wall.
 
     energy_ade=True keeps the construction library, devices and thermal zones
     (FME / Energy ADE 3). energy_ade=False is CityGML 2 Building only, which
     Importer/Exporter can load without the LayeredConstructionLibrary NPE.
+
+    city_model_name is written as the CityModel gml:name.
+    openings (surface_id, opening_id, geometry) become bldg:Window openings of
+    their wall. thermal_zones (one row per zone, with building_id; see
+    _thermal_zones_xml) replace the single zone per building; surfaces then
+    need a thermal_zone_id column, and rows with is_internal=True are only
+    written inside the zones, not as bldg:boundedBy.
     """
     output = Path(path)
     usable = surfaces.loc[surfaces["surface_type"].eq("WallSurface"), "building_id"].unique()
@@ -632,11 +736,20 @@ def write_citygml(
     attributes = buildings.drop(columns=["lod0_3d_footprint_32632"], errors="ignore")
     attributes = attributes.drop_duplicates("building_id").set_index("building_id", drop=False)
     device_rows = devices.set_index("building_id", drop=False)
+    windows_of: dict = {}
+    if openings is not None and len(openings):
+        for surface_id, opening_id, polygon in zip(
+            openings["surface_id"], openings["opening_id"], openings.geometry
+        ):
+            windows_of.setdefault(surface_id, []).append((opening_id, polygon))
+    zones_of = dict(iter(thermal_zones.groupby("building_id", sort=False))) if thermal_zones is not None else {}
     minimum = selected.total_bounds
     z_values = shapely.get_coordinates(selected.geometry.to_numpy(), include_z=True)[:, 2]
     with output.open("w", encoding="utf-8") as handle:
         handle.write('<?xml version="1.0" encoding="utf-8"?>\n')
         handle.write(CITYMODEL_OPEN if energy_ade else CITYMODEL_OPEN_CORE)
+        if city_model_name:
+            handle.write(f"<gml:name>{escape(city_model_name)}</gml:name>")
         handle.write(
             f'<gml:boundedBy><gml:Envelope srsName="{CRS}" srsDimension="3">'
             f"<gml:lowerCorner>{minimum[0]:.4f} {minimum[1]:.4f} {z_values.min():.4f}</gml:lowerCorner>"
@@ -644,7 +757,7 @@ def write_citygml(
             "</gml:Envelope></gml:boundedBy>"
         )
         if energy_ade:
-            handle.write(_library_xml(selected) + "\n")
+            handle.write(_library_xml(selected, library_name, library_source) + "\n")
         else:
             handle.write("\n")
         for building_id, faces in selected.groupby("building_id", sort=False):
@@ -654,6 +767,8 @@ def write_citygml(
                     device_rows.loc[building_id],
                     faces,
                     energy_ade=energy_ade,
+                    windows_of=windows_of,
+                    zones=zones_of.get(building_id),
                 )
                 + "\n"
             )
@@ -696,11 +811,25 @@ def _without_nrg3(xml: str) -> str:
     return xml
 
 
+# building_type on the building frame -> SIG3D class and function text.
+# A building without building_type keeps the old residential labels.
+CLASS_FUNCTION = {
+    "residential": ("habitation", "residential building"),
+    "office": ("administration", "office building"),
+    "educational": ("schools, education, research", "building for education and research"),
+}
+# roof_type on the building frame -> SIG3D _AbstractBuilding_roofType code.
+ROOF_TYPE_CODE = {"flat": "1000", "gabled": "3100"}
+_SIG3D = "http://www.sig3d.org/codelists/standard/building/2.0/"
+
+
 def _building_xml(
     building: pd.Series,
     device: pd.Series,
     faces: gpd.GeoDataFrame,
     energy_ade: bool = True,
+    windows_of: dict | None = None,
+    zones: pd.DataFrame | None = None,
 ) -> str:
     building_id = building["building_id"]
     lines = [
@@ -710,24 +839,43 @@ def _building_xml(
     ]
     if energy_ade:
         lines.append(_device_xml(device))
-    lines.append(
-        '<bldg:class codeSpace="http://www.sig3d.org/codelists/standard/building/2.0/_AbstractBuilding_class.xml">habitation</bldg:class>'
+    building_class, building_function = CLASS_FUNCTION.get(
+        building.get("building_type"), CLASS_FUNCTION["residential"]
     )
     lines.append(
-        '<bldg:function codeSpace="http://www.sig3d.org/codelists/standard/building/2.0/_AbstractBuilding_function.xml">residential building</bldg:function>'
+        f'<bldg:class codeSpace="{_SIG3D}_AbstractBuilding_class.xml">{building_class}</bldg:class>'
+    )
+    lines.append(
+        f'<bldg:function codeSpace="{_SIG3D}_AbstractBuilding_function.xml">{building_function}</bldg:function>'
     )
     year = _construction_year(building["construction_period"])
     if year is not None:
         lines.append(f"<bldg:yearOfConstruction>{year}</bldg:yearOfConstruction>")
+    roof_code = ROOF_TYPE_CODE.get(building.get("roof_type"))
+    if roof_code is not None:
+        lines.append(f'<bldg:roofType codeSpace="{_SIG3D}_AbstractBuilding_roofType.xml">{roof_code}</bldg:roofType>')
     height = pd.to_numeric(building["building_height_m"], errors="coerce")
     if np.isfinite(height):
         lines.append(f'<bldg:measuredHeight uom="m">{float(height):.4f}</bldg:measuredHeight>')
     storeys = _storeys_above(building["floor_count_raw"])
     if storeys is not None:
         lines.append(f"<bldg:storeysAboveGround>{storeys}</bldg:storeysAboveGround>")
-    for face in faces.itertuples(index=False):
-        lines.append(_surface_xml(pd.Series(face._asdict()), energy_ade=energy_ade))
-    if energy_ade:
+    windows_of = windows_of or {}
+    internal = faces["is_internal"].to_numpy() if "is_internal" in faces else np.zeros(len(faces), bool)
+    for face, is_internal in zip(faces.itertuples(index=False), internal):
+        if is_internal:
+            continue
+        lines.append(_surface_xml(
+            pd.Series(face._asdict()),
+            energy_ade=energy_ade,
+            openings_xml="".join(
+                window_xml(opening_id, polygon)
+                for opening_id, polygon in windows_of.get(face.surface_id, ())
+            ),
+        ))
+    if energy_ade and zones is not None:
+        lines.append(_thermal_zones_xml(f"b_{building_id}", faces, zones))
+    elif energy_ade:
         zone_height = float(height) if np.isfinite(height) else None
         lines.append(_thermal_zone_from_faces(f"b_{building_id}", zone_height, storeys, faces))
     lines.append("</bldg:Building></core:cityObjectMember>")

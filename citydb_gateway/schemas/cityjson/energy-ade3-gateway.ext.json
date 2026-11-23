@@ -1,0 +1,1310 @@
+{
+ "type": "CityJSONExtension",
+ "name": "EnergyADE3",
+ "uri": "energy-ade3-gateway.ext.json",
+ "version": "0.2",
+ "versionCityJSON": "2.0",
+ "description": "Energy ADE 3.0 beta 7 extras on CityJSON 2.0. Core objects stay Building so ninja and cjval can read the geometry. ADE 3 libraries, zones, devices and party-wall CityObjects are +Energy-* extras. Not the registry energy-space-heating extension (KIT / ADE 1). Party walls use extraSemanticSurfaces +Energy-PartyWallSurface. Gateway edition: generated from the 3DCityDB Energy ADE 3.0 beta 7 schema mapping by citydb_gateway/scripts/build_cityjson_extension.py.",
+ "extraRootProperties": {
+  "+Energy-libraries": {
+   "type": "object"
+  }
+ },
+ "extraAttributes": {
+  "Building": {
+   "+Energy-referencePoint": {
+    "type": "array"
+   },
+   "+Energy-bdgArea": {
+    "type": "array"
+   },
+   "+Energy-bdgHeight": {
+    "type": "array"
+   },
+   "+Energy-bdgVolume": {
+    "type": "array"
+   },
+   "+Energy-bdgAtticThermalStatus": {
+    "type": [
+     "object",
+     "array",
+     "string",
+     "number",
+     "boolean"
+    ]
+   },
+   "+Energy-bdgBasementThermalStatus": {
+    "type": [
+     "object",
+     "array",
+     "string",
+     "number",
+     "boolean"
+    ]
+   },
+   "+Energy-bdgConstructionWeight": {
+    "type": [
+     "object",
+     "array",
+     "string",
+     "number",
+     "boolean"
+    ]
+   },
+   "+Energy-bdgIsProtected": {
+    "type": [
+     "object",
+     "array",
+     "string",
+     "number",
+     "boolean"
+    ]
+   },
+   "+Energy-bdgType": {
+    "type": [
+     "object",
+     "array",
+     "string",
+     "number",
+     "boolean"
+    ]
+   },
+   "+Energy-refurbishmentMeasure": {
+    "type": "array"
+   },
+   "+Energy-energyPerformanceCertificate": {
+    "type": "array"
+   },
+   "+Energy-buildingUnit": {
+    "type": "array"
+   },
+   "+Energy-thermalZone": {
+    "type": "array"
+   },
+   "+Energy-usageZone": {
+    "type": "array"
+   },
+   "+Energy-relatedTo": {
+    "type": "array"
+   },
+   "+Energy-utilityNetworkConnection": {
+    "type": "array"
+   },
+   "+Energy-layeredConstruction": {
+    "type": "array"
+   },
+   "+Energy-device": {
+    "type": "array"
+   },
+   "+Energy-resource": {
+    "type": "array"
+   },
+   "+Energy-suitability": {
+    "type": "array"
+   },
+   "+Energy-weatherData": {
+    "type": "array"
+   }
+  }
+ },
+ "extraCityObjects": {
+  "+Energy-BuildingUnit": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-BuildingUnit"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-ThermalZone": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-ThermalZone"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-UsageZone": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-UsageZone"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-Occupants": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-Occupants"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-Boiler": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-Boiler"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-HeatPump": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-HeatPump"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-Window": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-Window"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-Door": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-Door"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-GroundSurface": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-GroundSurface"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-RoofSurface": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-RoofSurface"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-WallSurface": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-WallSurface"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-PartyWallSurface": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-PartyWallSurface"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-RegularTimeSeries": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-RegularTimeSeries"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-RegularTimeSeriesFile": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-RegularTimeSeriesFile"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-TypicalValuesTimeSeries": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-TypicalValuesTimeSeries"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-TypicalValuesTimeSeriesFile": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-TypicalValuesTimeSeriesFile"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-SensorConnection": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-SensorConnection"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-AtomicSchedule": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-AtomicSchedule"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-DualValueSchedule": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-DualValueSchedule"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-CompositeSchedule": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-CompositeSchedule"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-ScheduleComponent": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-ScheduleComponent"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-EnergyPerformanceCertificate": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-EnergyPerformanceCertificate"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-RefurbishmentMeasure": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-RefurbishmentMeasure"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-UtilityNetworkConnection": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-UtilityNetworkConnection"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-WeatherData": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-WeatherData"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-LayeredConstruction": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-LayeredConstruction"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-ReverseLayeredConstruction": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-ReverseLayeredConstruction"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-Layer": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-Layer"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-SolidMaterial": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-SolidMaterial"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-Gas": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-Gas"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-ConstructionMaterial": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-ConstructionMaterial"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-Energy": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-Energy"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-Food": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-Food"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-OtherResource": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-OtherResource"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-UrbanSpace": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-UrbanSpace"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-Waste": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-Waste"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-Water": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-Water"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-DeviceOperation": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-DeviceOperation"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-GenericDevice": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-GenericDevice"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-GenericElectricalDevice": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-GenericElectricalDevice"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-LightingDevice": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-LightingDevice"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-MovableShadingDevice": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-MovableShadingDevice"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-ElectricalStorageDevice": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-ElectricalStorageDevice"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-ThermalStorageDevice": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-ThermalStorageDevice"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-GenericSolarCollector": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-GenericSolarCollector"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-PhotovoltaicCollector": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-PhotovoltaicCollector"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-SolarThermalCollector": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-SolarThermalCollector"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-PhotovoltaicThermalCollector": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-PhotovoltaicThermalCollector"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-WeatherStation": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-WeatherStation"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-LayeredConstructionLibrary": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-LayeredConstructionLibrary"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-MaterialLibrary": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-MaterialLibrary"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  },
+  "+Energy-ScheduleLibrary": {
+   "allOf": [
+    {
+     "$ref": "cityobjects.schema.json#/_AbstractCityObject"
+    },
+    {
+     "properties": {
+      "type": {
+       "enum": [
+        "+Energy-ScheduleLibrary"
+       ]
+      },
+      "attributes": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "type"
+     ]
+    }
+   ]
+  }
+ },
+ "extraSemanticSurfaces": {
+  "+Energy-PartyWallSurface": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "enum": [
+      "+Energy-PartyWallSurface"
+     ]
+    }
+   },
+   "required": [
+    "type"
+   ]
+  },
+  "+Energy-AtticFloorSurface": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "enum": [
+      "+Energy-AtticFloorSurface"
+     ]
+    }
+   },
+   "required": [
+    "type"
+   ]
+  },
+  "+Energy-BasementCeilingSurface": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "enum": [
+      "+Energy-BasementCeilingSurface"
+     ]
+    }
+   },
+   "required": [
+    "type"
+   ]
+  },
+  "+Energy-IntermediateFloorSurface": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "enum": [
+      "+Energy-IntermediateFloorSurface"
+     ]
+    }
+   },
+   "required": [
+    "type"
+   ]
+  }
+ }
+}

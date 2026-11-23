@@ -1,0 +1,16 @@
+fastapi==0.116.1
+uvicorn[standard]==0.35.0
+pydantic>=2.11,<3
+pydantic-settings==2.10.1
+sqlalchemy==2.0.43
+psycopg2-binary==2.9.10
+shapely>=2.1,<3
+numpy>=1.26
+lxml>=6.0,<7
+xmlschema>=4.0,<5
+jsonschema>=4.23,<5
+jsonschema-rs>=0.20
+httpx>=0.28,<1
+python-multipart>=0.0.20
+# tests (not installed in the image's runtime path, harmless if present)
+pytest>=8

@@ -1,0 +1,27 @@
+# CityDB Gateway on the 3DCityDB host (130.192.238.11).
+#   cp .env.example .env   # set CITYDB_PASSWORD; never commit .env
+#   docker compose up -d --build
+# The gateway reaches citydb-v4-4.4.0 through its published port on the host (65432),
+# like cim-database/docker-compose.impexp-vis.yml does, and reads the VIS layers from
+# the web map's data folder, mounted read-only.
+services:
+  citydb-gateway:
+    build: .
+    image: citydb-gateway:latest
+    container_name: citydb-gateway
+    env_file: .env
+    environment:
+      # Fixed here so the CITYDB_HOST in .env (the public IP, for local runs) does not apply
+      # inside the container; the database is reached through the host's published port.
+      CITYDB_HOST: host.docker.internal
+      CITYDB_PORT: ${CITYDB_PORT:-65432}
+      GATEWAY_PUBLIC_BASE_URL: ${GATEWAY_PUBLIC_BASE_URL:-http://130.192.238.11:8012}
+      VIS_DATA_DIR: /data/webmap-data
+      VIS_PUBLIC_BASE_URL: ${VIS_PUBLIC_BASE_URL:-http://130.192.238.11:28000}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ${WEBMAP_DATA_DIR:-/home/eclabuser/cim/cim-database/webmap-data}:/data/webmap-data:ro
+    ports:
+      - "${GATEWAY_PORT:-8012}:8012"
+    restart: unless-stopped

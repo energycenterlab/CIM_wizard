@@ -12,7 +12,7 @@ Wrapper around [Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphif
 
 ## Scope
 
-Run on one project the user names (`env_info_modeler/`, `semantic/`, `cim-database/`, or a smaller folder). Refuse the repo root. This monorepo holds PDFs, CityGML, and notebooks; a full graph is the wrong default.
+Run on one project the user names (`env_info_modeler/`, `citydb_gateway/`, `0micro_services/semantic/`, `cim-database/`, or a smaller folder). Refuse the repo root and the group folders `0micro_services/`, `0LLM_txt2sql/`, `0derivable_docs/`. This monorepo holds PDFs, CityGML, and notebooks; a full graph is the wrong default.
 
 ## Run
 

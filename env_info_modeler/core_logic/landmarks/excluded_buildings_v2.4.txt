@@ -1,0 +1,14 @@
+# gml:ids left out of torino_v2.4 and torino_windows_v2.4
+# towers b_18734 b_46609 b_27662 b_55262, Energy Center b_42145 b_42410
+# + every building with >=50% of its footprint under new_intesa_tower, porta_susa or new_piedmonte_torre
+b_18734
+b_46609
+b_27662
+b_55262
+b_42145
+b_42410
+b_30861
+b_4219
+b_50291
+b_54158
+b_58363

@@ -1,45 +1,121 @@
-# Deploy script contains server password - do not commit
+# =====================================================================
+# Secrets and credentials (this repo is PUBLIC - never commit these)
+# =====================================================================
+# Deploy scripts hold server passwords
 deploy-to-server.sh
+deploy-init-to-server.sh
 DEPLOY_GUIDE.md
+
+# Env files and Streamlit secrets (keep the *.example templates)
+.env
+.env.*
+!.env.example
+!.env.*.example
+secrets.toml
+
+# Keys and credential stores
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+.pgpass
+.netrc
+
+# =====================================================================
+# Local tool, editor and agent state
+# =====================================================================
+CLAUDE.local.md
+.claude/settings.local.json
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+# LibreOffice lock files
+.~lock.*#
+
+# Jupyter (collaboration store is ~100 MB)
+.jupyter/
+.jupyter_ystore.db
+.ipynb_checkpoints/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+
+# Node
+node_modules/
+
+# Agent session dumps
+.handoff/
+
+# =====================================================================
+# Database dumps and backups (large, and contain real data)
+# =====================================================================
+*.dump
+cim-database/backups/*
+!cim-database/backups/.gitkeep
+
+# =====================================================================
+# Large data and generated outputs
+# GitHub rejects files > 100 MB and warns above 50 MB
+# =====================================================================
 paper/
 output/
 torino.geojson
 solferino.geojson
-grid/
-pv/
+# Root-level only: the copies moved to 0micro_services/grid and pv stay tracked
+/grid/
+/pv/
 coesi-frontend-main_2026/
 datalake/rawdata/
-
-cim-database/3DCityDB-Importer-Exporter-5.1.1.zip
-cim-database/3DCityDB-Importer-Exporter-5.1.1/
-
 gateway/
-3DCityDB-Importer-Exporter-5.5.3-Setup.jar
-*.jar
 
-env_info_modeler/core_logic/torino_residenziale_express_dsm.pkl
-env_info_modeler/core_logic/torino_residenziale_surfaces.gpkg
-env_info_modeler/core_logic/torino_residenziale.gml
-env_info_modeler/core_logic/torino_residenziale_core.gml
-cim-database/torino_residenziale*.gml
+# 3D formats and packed arrays
 *.gpkg
 *.glb
 *.dae
+*.npz
 cim-database/webmap-data/Tiles/
-__pycache__/
-*.pyc
 
-env_info_modeler/core_logic/archetipi_urbem.zip
+# Media (demo videos, audio)
+*.mp4
+*.mov
+*.wav
 
+# Installers and tool bundles
+*.jar
+3DCityDB-Importer-Exporter-5.5.3-Setup.jar
+cim-database/3DCityDB-Importer-Exporter-5.1.1.zip
+cim-database/3DCityDB-Importer-Exporter-5.1.1/
+
+# cim-database large inputs
+cim-database/torino_residenziale*.gml
 cim-database/EC_17 June_Version 1.ifc
 # Hamburg LOD2 sample, over GitHub 100 MB limit
 cim-database/lod2-de_hh_2016-11-22_21283_snap_1.GML
 
+# env_info_modeler generated outputs
+env_info_modeler/core_logic/torino_residenziale_express_dsm.pkl
+env_info_modeler/core_logic/torino_residenziale_surfaces.gpkg
+env_info_modeler/core_logic/torino_residenziale.gml
+env_info_modeler/core_logic/torino_residenziale_core.gml
 env_info_modeler/core_logic/torino_residenziale_express_fake_roofs.geojson
-
-
-
 env_info_modeler/core_logic/torino_residenziale_express_32632.geojson
-
-# Agent session dumps
-.handoff/
+# Torino v2 CityGML exports (1-6 GB each)
+env_info_modeler/core_logic/torino_express_v2_urbem_wrw*.gml
+env_info_modeler/core_logic/torino_v2_*.gml
+# Catalogue join, 57 MB
+env_info_modeler/core_logic/buildings_with_catalogue.csv
+# BDTRE raw download (71 MB zip; the 100 MB DTM mosaic is covered by *.npz)
+env_info_modeler/core_logic/bdtre/*.zip
+# URBEM archetype bundle (the extracted PDFs are tracked)
+env_info_modeler/core_logic/archetipi_urbem.zip
+env_info_modeler/core_logic/archetipi_urbem/archetipi_urbem.zip

@@ -1,0 +1,46 @@
+# Server deployment overlay (eclab3 / any single Docker host).
+#
+# Adds the FastAPI backend as a container next to Actinia, PostGIS and Valkey, and
+# keeps Actinia and PostGIS off the public network interface.
+#
+#   cp .env.eclab3.example .env          # then set JWT_SECRET
+#   docker compose -f docker-compose.yml -f docker-compose.eclab3.yml up -d --build
+#   docker compose -f docker-compose.yml -f docker-compose.eclab3.yml run --rm backend \
+#       alembic -c backend/alembic.ini upgrade head
+#
+# Requires the Docker Compose plugin >= 2.24.4 (for `!override`). Use `docker compose`,
+# not the standalone `docker-compose` binary. Full steps: docs/deploy_eclab3.md
+
+services:
+  actinia:
+    # Default Actinia credentials: reachable from the host only.
+    ports: !override
+      - "127.0.0.1:8088:8088"
+
+  postgres:
+    # Default PostGIS credentials: reachable from the host only.
+    ports: !override
+      - "127.0.0.1:5432:5432"
+
+  backend:
+    build:
+      context: .
+    image: solar-api:local
+    container_name: solar-backend
+    env_file: .env
+    ports:
+      # Localhost by default: logins are Actinia accounts with a default password.
+      - "${SOLAR_API_BIND:-127.0.0.1}:${SOLAR_API_PORT:-8000}:8000"
+    # Ray keeps its object store in /dev/shm; the Docker default of 64 MB is too small.
+    shm_size: "8gb"
+    volumes:
+      # The backend runs GRASS through `docker exec actinia-core ...` and `docker cp`.
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Same data folder Actinia mounts. Inside the container it sits at /app/data, so
+      # the relative paths in .env (./data/...) resolve against /app like in a local run.
+      - ./data:/app/data
+    depends_on:
+      - actinia
+      - postgres
+      - valkey
+    restart: unless-stopped

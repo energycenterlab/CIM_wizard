@@ -1,0 +1,202 @@
+# 3DCityDB Importer/Exporter 5.5.3 CLI on the server: VIS export
+# (KML / COLLADA / glTF, tiled) from the Torino 3DCityDB straight into
+# ./webmap-data, which docker-compose.citydb442-webmap.yml serves at /data/.
+#
+# One-shot job, not a daemon. On the server, from this folder:
+#   mkdir -p webmap-data/${EXPORT_NAME:-torino_express}
+#   docker compose -f docker-compose.impexp-vis.yml run --rm export-vis
+# Then in the web map client add:
+#   http://<host>:28000/data/torino_express/torino_express_collada_MasterJSON.json
+#
+# Settings come from environment variables or a .env file next to this one
+# (defaults below). The database defaults to citydb-v4-4.4.0 (Energy ADE 3
+# registered), published on the server's port 65432, reached through the
+# Docker host gateway.
+#
+# Filter: by default every building in the database. To export only the
+# model imported with lineage 'torino_express_v2_urbem_wrw', set
+#   EXPORT_SQL=SELECT id FROM citydb.cityobject WHERE lineage = 'torino_express_v2_urbem_wrw'
+#
+# Heights: the model z values are written as they are (ALTITUDE_OFFSET=0).
+# Cesium uses ellipsoidal heights; if buildings sit below the terrain, set
+# ALTITUDE_OFFSET to the local geoid undulation in metres.
+
+name: impexpvis
+
+services:
+  export-vis:
+    image: 3dcitydb/impexp:5.5.3
+    user: "${UID:-1000}:${GID:-1000}"
+    restart: "no"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      CITYDB_TYPE: postgresql
+      CITYDB_HOST: ${CITYDB_HOST:-host.docker.internal}
+      CITYDB_PORT: ${CITYDB_PORT:-65432}
+      CITYDB_NAME: ${CITYDB_NAME:-citydb}
+      CITYDB_SCHEMA: ${CITYDB_SCHEMA:-citydb}
+      CITYDB_USERNAME: ${CITYDB_USERNAME:-cim_wizard_user}
+      CITYDB_PASSWORD: ${CITYDB_PASSWORD:-cim_wizard_password}
+    volumes:
+      - ./webmap-data/${EXPORT_NAME:-torino_express}:/data/out
+    command:
+      - export-vis
+      - --output=/data/out/${EXPORT_NAME:-torino_express}.kml
+      - --display-form=${DISPLAY_FORMS:-footprint,extruded,collada}
+      - --lod=${LOD:-2}
+      - --sql-select=${EXPORT_SQL:-SELECT id FROM citydb.cityobject WHERE objectclass_id = 26}
+      - --tiling=auto=${TILE_SIZE_M:-125}
+      - --gltf
+      - --gltf-converter=/opt/impexp/contribs/collada2gltf/COLLADA2GLTF-v2.1.4-linux/COLLADA2GLTF-bin
+      - --gltf-binary
+      - --altitude-mode=absolute
+      - --altitude-offset=${ALTITUDE_OFFSET:-0}
+      - --log-file=/data/out/${EXPORT_NAME:-torino_express}_export.log
+
+  # Street trees (SolitaryVegetationObject, objectclass_id 7) as their own
+  # layer, from torino_v2_trees.gml (env_info_modeler/core_logic/trees_to_citygml.py).
+  #   mkdir -p webmap-data/${TREES_EXPORT_NAME:-torino_trees}
+  #   docker compose -f docker-compose.impexp-vis.yml run --rm export-vis-trees
+  # Web map layer URL:
+  #   http://<host>:28000/data/torino_trees/torino_trees_collada_MasterJSON.json
+  # Trees are lod2 implicit geometries with flat X3DMaterial colours (no theme),
+  # so only the collada form carries the brown trunk / green crown.
+  # --appearance-theme=none is required: without it every tree is exported grey.
+  # TREES_VISIBLE_FROM_PX > 0 loads a tile only once it covers that many screen
+  # pixels (fewer trees drawn from far away).
+  export-vis-trees:
+    image: 3dcitydb/impexp:5.5.3
+    user: "${UID:-1000}:${GID:-1000}"
+    restart: "no"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      CITYDB_TYPE: postgresql
+      CITYDB_HOST: ${CITYDB_HOST:-host.docker.internal}
+      CITYDB_PORT: ${CITYDB_PORT:-65432}
+      CITYDB_NAME: ${CITYDB_NAME:-citydb}
+      CITYDB_SCHEMA: ${CITYDB_SCHEMA:-citydb}
+      CITYDB_USERNAME: ${CITYDB_USERNAME:-cim_wizard_user}
+      CITYDB_PASSWORD: ${CITYDB_PASSWORD:-cim_wizard_password}
+    volumes:
+      - ./webmap-data/${TREES_EXPORT_NAME:-torino_trees}:/data/out
+    command:
+      - export-vis
+      - --output=/data/out/${TREES_EXPORT_NAME:-torino_trees}.kml
+      - --display-form=collada=${TREES_VISIBLE_FROM_PX:-0}
+      - --lod=2
+      - --appearance-theme=none
+      - --sql-select=${TREES_EXPORT_SQL:-SELECT id FROM citydb.cityobject WHERE objectclass_id = 7}
+      - --tiling=auto=${TREES_TILE_SIZE_M:-125}
+      - --gltf
+      - --gltf-converter=/opt/impexp/contribs/collada2gltf/COLLADA2GLTF-v2.1.4-linux/COLLADA2GLTF-bin
+      - --gltf-binary
+      - --remove-collada
+      - --altitude-mode=absolute
+      - --altitude-offset=${ALTITUDE_OFFSET:-0}
+      - --log-file=/data/out/${TREES_EXPORT_NAME:-torino_trees}_export.log
+
+  # Ground, roads and water (env_info_modeler/core_logic/ground_to_citygml.py),
+  # each as its own web map layer. Objects are cut on a 240 m grid, so the
+  # export tiles use the same size. Colours are X3DMaterial with no theme.
+  #   mkdir -p webmap-data/torino_relief webmap-data/torino_roads webmap-data/torino_water
+  #   docker compose -f docker-compose.impexp-vis.yml run --rm export-vis-relief
+  #   docker compose -f docker-compose.impexp-vis.yml run --rm export-vis-roads
+  #   docker compose -f docker-compose.impexp-vis.yml run --rm export-vis-water
+  # Layer URLs: http://<host>:28000/data/torino_<name>/torino_<name>_collada_MasterJSON.json
+  export-vis-relief:
+    image: 3dcitydb/impexp:5.5.3
+    user: "${UID:-1000}:${GID:-1000}"
+    restart: "no"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      CITYDB_TYPE: postgresql
+      CITYDB_HOST: ${CITYDB_HOST:-host.docker.internal}
+      CITYDB_PORT: ${CITYDB_PORT:-65432}
+      CITYDB_NAME: ${CITYDB_NAME:-citydb}
+      CITYDB_SCHEMA: ${CITYDB_SCHEMA:-citydb}
+      CITYDB_USERNAME: ${CITYDB_USERNAME:-cim_wizard_user}
+      CITYDB_PASSWORD: ${CITYDB_PASSWORD:-cim_wizard_password}
+    volumes:
+      - ./webmap-data/torino_relief:/data/out
+    command:
+      - export-vis
+      - --output=/data/out/torino_relief.kml
+      - --display-form=collada=0
+      - --lod=2
+      - --appearance-theme=none
+      - --sql-select=SELECT id FROM citydb.cityobject WHERE objectclass_id = 14
+      - --tiling=auto=240
+      - --gltf
+      - --gltf-converter=/opt/impexp/contribs/collada2gltf/COLLADA2GLTF-v2.1.4-linux/COLLADA2GLTF-bin
+      - --gltf-binary
+      - --remove-collada
+      - --altitude-mode=absolute
+      - --altitude-offset=${ALTITUDE_OFFSET:-0}
+      - --log-file=/data/out/torino_relief_export.log
+
+  export-vis-roads:
+    image: 3dcitydb/impexp:5.5.3
+    user: "${UID:-1000}:${GID:-1000}"
+    restart: "no"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      CITYDB_TYPE: postgresql
+      CITYDB_HOST: ${CITYDB_HOST:-host.docker.internal}
+      CITYDB_PORT: ${CITYDB_PORT:-65432}
+      CITYDB_NAME: ${CITYDB_NAME:-citydb}
+      CITYDB_SCHEMA: ${CITYDB_SCHEMA:-citydb}
+      CITYDB_USERNAME: ${CITYDB_USERNAME:-cim_wizard_user}
+      CITYDB_PASSWORD: ${CITYDB_PASSWORD:-cim_wizard_password}
+    volumes:
+      - ./webmap-data/torino_roads:/data/out
+    command:
+      - export-vis
+      - --output=/data/out/torino_roads.kml
+      - --display-form=collada=0
+      - --lod=2
+      - --appearance-theme=none
+      - --sql-select=SELECT id FROM citydb.cityobject WHERE objectclass_id = 45
+      - --tiling=auto=240
+      - --gltf
+      - --gltf-converter=/opt/impexp/contribs/collada2gltf/COLLADA2GLTF-v2.1.4-linux/COLLADA2GLTF-bin
+      - --gltf-binary
+      - --remove-collada
+      - --altitude-mode=absolute
+      - --altitude-offset=${ALTITUDE_OFFSET:-0}
+      - --log-file=/data/out/torino_roads_export.log
+
+  export-vis-water:
+    image: 3dcitydb/impexp:5.5.3
+    user: "${UID:-1000}:${GID:-1000}"
+    restart: "no"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      CITYDB_TYPE: postgresql
+      CITYDB_HOST: ${CITYDB_HOST:-host.docker.internal}
+      CITYDB_PORT: ${CITYDB_PORT:-65432}
+      CITYDB_NAME: ${CITYDB_NAME:-citydb}
+      CITYDB_SCHEMA: ${CITYDB_SCHEMA:-citydb}
+      CITYDB_USERNAME: ${CITYDB_USERNAME:-cim_wizard_user}
+      CITYDB_PASSWORD: ${CITYDB_PASSWORD:-cim_wizard_password}
+    volumes:
+      - ./webmap-data/torino_water:/data/out
+    command:
+      - export-vis
+      - --output=/data/out/torino_water.kml
+      - --display-form=collada=0
+      - --lod=2
+      - --appearance-theme=none
+      - --sql-select=SELECT id FROM citydb.cityobject WHERE objectclass_id = 9
+      - --tiling=auto=240
+      - --gltf
+      - --gltf-converter=/opt/impexp/contribs/collada2gltf/COLLADA2GLTF-v2.1.4-linux/COLLADA2GLTF-bin
+      - --gltf-binary
+      - --remove-collada
+      - --altitude-mode=absolute
+      - --altitude-offset=${ALTITUDE_OFFSET:-0}
+      - --log-file=/data/out/torino_water_export.log

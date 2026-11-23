@@ -6,7 +6,7 @@ alwaysApply: false
 
 # Datalake
 
-Semi data warehouse for CIM datasources (objective O1 in `paper2/`). Its own stack, separate from `cim-database`: PostGIS on `35432`, MongoDB on `27018`, MinIO on `9000`/`9001`, FastAPI on `8008`.
+Semi data warehouse for CIM datasources (objective O1 in `0derivable_docs/paper2/`). Its own stack, separate from `cim-database`: PostGIS on `35432`, MongoDB on `27018`, MinIO on `9000`/`9001`, FastAPI on `8008`.
 
 ## Layout
 

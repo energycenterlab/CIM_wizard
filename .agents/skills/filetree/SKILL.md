@@ -14,6 +14,7 @@ When named, rewrite `FILETREE.md` at the repo root.
 
 - Section `Core`: `AGENTS.md`, `.agents/rules/mode-controller.md`, `.agents/rules/repo-map.md`, `.agents/rules/project-context.md`.
 - Section `Projects`: each existing top-level directory. One line, under 25 words, present tense, the role from `repo-map` if that rule already states it.
+- The group folders `0micro_services/`, `0LLM_txt2sql/` and `0derivable_docs/` are not projects. Give each a heading line, then one indented line per directory directly inside it, by the same rules.
 - Skip hidden directories, `output/`, data blobs, and anything under a project.
 
 Do not describe a file you did not list. If a directory is missing, omit it.

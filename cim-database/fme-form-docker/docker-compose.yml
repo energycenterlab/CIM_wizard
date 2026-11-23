@@ -1,0 +1,44 @@
+# FME Form 2026.3 headless engine on eclab-cloud3 (130.192.238.11). See README.md.
+# Run on demand, e.g.: docker compose run --rm fme /work/workspaces/<ws>.fmw --PARAM value ...
+name: fme-form
+
+services:
+  fme:
+    build:
+      context: .
+    image: cim/fme-form:2026.3.0.0.26589
+    profiles: ["tools"]          # never started by `docker compose up`
+    init: true
+    # Node-locked licence: FME identifies the machine by /usr/share/FME/Licenses/fme.uuid (kept in
+    # ./state/machine). Hostname and MAC are pinned too, so the identity survives rebuilds and restarts.
+    hostname: fme-form-eclab3
+    networks:
+      fme:
+        mac_address: "02:42:ac:46:4d:01"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # the 3DCityDB containers publish on the host
+    environment:
+      QT_QPA_PLATFORM: offscreen   # headless: no display for the Qt-based tools
+      LANG: C.UTF-8                # FME expects a UTF-8 locale (the workstation reports UTF-8)
+      LC_ALL: C.UTF-8
+    mem_limit: 48g
+    memswap_limit: 48g
+    volumes:
+      - type: bind
+        source: ./state/machine        # fme.uuid (machine id the licence is bound to)
+        target: /usr/share/FME/Licenses
+      - type: bind
+        source: ./state/fme            # licence file: Licenses/fme_license.fmelic
+        target: /root/.fme
+      - type: bind
+        source: ./state/safe-software  # named DB connections (shared store: fme_userconnection.data + fme_sharedKey.fmekey)
+        target: "/root/.Safe Software"
+      - type: bind
+        source: ./state/config         # FME settings (Feature Manipulation Engine.conf), incl. APPLY_SETTINGS Security/*
+        target: "/root/.config/Safe Software Inc."
+      - type: bind
+        source: ./work                 # workspaces/, data/, logs/, tmp/ (FME_TEMP)
+        target: /work
+
+networks:
+  fme: {}
