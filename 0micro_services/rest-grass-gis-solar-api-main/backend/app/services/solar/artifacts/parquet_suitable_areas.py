@@ -71,9 +71,14 @@ class SuitableAreasParquetService:
         slope_max: float = 45.0,
         aspect_min: float = 230.0,
         aspect_max: float = 320.0,
+        include_flat_roofs: bool = True,
+        flat_slope_max: float = 10.0,
         include_geometry: bool = True,
         roof_mask_raster: Optional[str] = "roof_mask",
     ) -> Dict[str, Any]:
+        """Suitable roof areas: pitched cells within the slope/aspect ranges, plus (when
+        ``include_flat_roofs``) flat cells with slope < ``flat_slope_max``, any aspect."""
+        flat_slope_max_deg = float(flat_slope_max) if include_flat_roofs else None
         location, mapset, input_dsm_raster, smoothed_dsm, slope_raster, aspect_raster = (
             self._resolve_slope_aspect_context_for_session(
                 user_id=user_id,
@@ -158,6 +163,7 @@ class SuitableAreasParquetService:
                 slope_max_deg=float(slope_max),
                 aspect_min_deg=float(aspect_min),
                 aspect_max_deg=float(aspect_max),
+                flat_slope_max_deg=flat_slope_max_deg,
             )
             suitable_vector = enrich["suitable_vector"]
             building_id_assignment = enrich["building_id_assignment"]
@@ -230,6 +236,8 @@ class SuitableAreasParquetService:
                         "slope_max": slope_max,
                         "aspect_min": aspect_min,
                         "aspect_max": aspect_max,
+                        "include_flat_roofs": include_flat_roofs,
+                        "flat_slope_max": flat_slope_max_deg,
                         "roof_mask_raster": roof_mask_raster,
                     }
                 )
@@ -276,6 +284,9 @@ class SuitableAreasParquetService:
                         "slope_max": slope_max,
                         "aspect_min": aspect_min,
                         "aspect_max": aspect_max,
+                        "include_flat_roofs": include_flat_roofs,
+                        "flat_slope_max": flat_slope_max_deg,
+                        "roof_type_counts": out.get("roof_type_counts") or {},
                     }
                 )
             return response
@@ -607,6 +618,7 @@ class SuitableAreasParquetService:
         slope_max_deg: float,
         aspect_min_deg: float,
         aspect_max_deg: float,
+        flat_slope_max_deg: Optional[float] = None,
     ) -> Dict[str, Any]:
         location, mapset, input_dsm_raster, smoothed_dsm, slope_raster, aspect_raster = (
             self._resolve_slope_aspect_context_for_session(
@@ -630,6 +642,7 @@ class SuitableAreasParquetService:
             aspect_min_deg=aspect_min_deg,
             aspect_max_deg=aspect_max_deg,
             compute_cell_area_from_region=self._compute_cell_area_from_region,
+            flat_slope_max_deg=flat_slope_max_deg,
         )
 
     def _compute_cell_area_from_region(

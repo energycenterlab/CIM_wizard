@@ -28,6 +28,9 @@ _RESULT_MANIFEST = ResultManifest()
 
 
 class AreaClearskyMeansParquetService:
+    # Timestamp partitions aggregated in memory before one staging write (876 per run).
+    _STAGE_PARTITIONS_PER_WRITE = 146
+
     def __init__(
         self,
         *,
@@ -185,7 +188,9 @@ class AreaClearskyMeansParquetService:
             mapset=mapset,
         )
         os.makedirs(base_dir, exist_ok=True)
-        self.artifacts.cleanup_area_clearsky_stage_dirs(base_dir=base_dir)
+        removed = self.artifacts.clear_previous_area_results(base_dir=base_dir)
+        if removed:
+            logger.info("removed %s area folders of a previous run (base_dir=%s)", removed, base_dir)
         return out_dir, base_dir
 
     def _prepare_mapping(
@@ -250,6 +255,27 @@ class AreaClearskyMeansParquetService:
         partitions_count = 0
         rows_written_total = 0
         touched_area_ids: Set[int] = set()
+        # Stage several timestamp partitions per write: one shard per area per write,
+        # not per timestamp (876 timestamps x thousands of areas = millions of tiny
+        # files). finalize_area_clearsky_means_part_files sorts by timestamp, so the
+        # final files do not depend on this batching.
+        pending: list[pd.DataFrame] = []
+        stage_batches = 0
+
+        def _flush() -> None:
+            nonlocal stage_batches
+            if not pending:
+                return
+            stage_batches += 1
+            touched = self.artifacts.write_area_clearsky_means_stage_by_area(
+                out_root_dir=out_dir,
+                location=location,
+                mapset=mapset,
+                aggregated_df=pd.concat(pending, ignore_index=True),
+                batch_id=stage_batches,
+            )
+            touched_area_ids.update(touched)
+            pending.clear()
 
         for ts_value, ts_df in self.aggregator.iter_points_clearsky_timeseries_partitions(
             dataset_path=timeseries_dataset_path
@@ -269,15 +295,9 @@ class AreaClearskyMeansParquetService:
                 continue
 
             rows_written_total += len(agg_df)
-
-            touched = self.artifacts.write_area_clearsky_means_stage_by_area(
-                out_root_dir=out_dir,
-                location=location,
-                mapset=mapset,
-                aggregated_df=agg_df,
-                batch_id=partitions_count,
-            )
-            touched_area_ids.update(touched)
+            pending.append(agg_df)
+            if len(pending) >= self._STAGE_PARTITIONS_PER_WRITE:
+                _flush()
 
             if partitions_count % 50 == 0:
                 logger.info(
@@ -286,6 +306,7 @@ class AreaClearskyMeansParquetService:
                     rows_written_total,
                 )
 
+        _flush()
         return partitions_count, rows_written_total, touched_area_ids
 
     @staticmethod

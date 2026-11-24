@@ -212,6 +212,20 @@ This stage derives:
 - slope raster
 - aspect raster
 
+Optional input:
+
+- `smoothing` (form field): the `r.neighbors` chain applied before `r.slope.aspect`.
+  - `default`: `average:7,median:3`, meant for measured (LiDAR) DSMs with noise.
+  - `none`: no smoothing; the DSM is copied to `smoothed_DSM`. Use it for model-derived
+    DSMs whose roofs are exact planes (e.g. rasterized CityGML): a 7 m average mixes roof
+    edges with the street and blurs ridges, so on roof faces only a few metres wide
+    almost no cell keeps its true slope. On a 563-building district of Turin the default
+    kept far less of the PV-suitable roof area than the roof geometry contains.
+  - a custom chain such as `average:3,median:3` (methods `average`, `median`, `mode`,
+    `minimum`, `maximum`; odd sizes 3-25).
+
+  The value used is returned as `smoothing` and stored with the job.
+
 These outputs are prerequisites for horizon analysis and `r.sun`.
 
 Notes:

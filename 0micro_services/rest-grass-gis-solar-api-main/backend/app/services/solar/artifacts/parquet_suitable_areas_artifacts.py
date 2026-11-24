@@ -72,9 +72,15 @@ class SuitableAreasParquetArtifacts:
                 f"building_id join failed for {bad} suitable areas (NULL building_id)."
             )
 
+        # pitched / flat for computed areas, empty for uploaded ones
+        if "roof_type" not in gdf.columns:
+            gdf["roof_type"] = None
+        gdf["roof_type"] = gdf["roof_type"].astype("object").where(gdf["roof_type"].notna(), None)
+
         base_cols = [
             "suitable_area_id",
             "building_id",
+            "roof_type",
             "effective_area_m2",
             "slope_mean",
             "aspect_mean",
@@ -87,4 +93,5 @@ class SuitableAreasParquetArtifacts:
         os.makedirs(os.path.dirname(parquet_host_path), exist_ok=True)
         gdf.to_parquet(parquet_host_path, index=False)
 
-        return {"suitable_areas_count": int(len(gdf))}
+        roof_type_counts = {str(k): int(v) for k, v in gdf["roof_type"].value_counts().items()}
+        return {"suitable_areas_count": int(len(gdf)), "roof_type_counts": roof_type_counts}

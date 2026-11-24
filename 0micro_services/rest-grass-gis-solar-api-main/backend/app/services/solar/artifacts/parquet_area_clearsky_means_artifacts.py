@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import os
+import shutil
 from typing import Any, Dict, Optional, Set
 
 import pandas as pd
@@ -24,31 +25,28 @@ class AreaClearskyMeansArtifacts:
     def area_means_base_dir(*, out_root_dir: str, location: str, mapset: str) -> str:
         return os.path.join(out_root_dir, f"{location}", f"{mapset}")
 
-    def cleanup_area_clearsky_stage_dirs(self, *, base_dir: str) -> None:
+    def clear_previous_area_results(self, *, base_dir: str) -> int:
         """
-        Remove stale per-area staging dirs from previous interrupted runs.
-        Keeps final part-*.parquet files untouched.
+        Remove all per-area outputs (final part files and staging shards) of earlier runs.
+
+        Every run recomputes every area from all timestamp partitions, and
+        finalize_area_clearsky_means_part_files merges new shards into an existing
+        part-000001.parquet. Leftovers would therefore be appended to the new results:
+        duplicated rows on a rerun, or rows of a different polygon when suitable areas
+        were recomputed in between. The point-to-area mapping cache (_cache) is kept;
+        it is keyed on its input files.
+        Returns the number of removed area folders.
         """
         if not os.path.isdir(base_dir):
-            return
+            return 0
 
+        removed = 0
         for name in os.listdir(base_dir):
             if not self._is_area_partition_dir(name):
                 continue
-            stage_dir = os.path.join(base_dir, name, "_stage")
-            if not os.path.isdir(stage_dir):
-                continue
-            for fn in os.listdir(stage_dir):
-                fp = os.path.join(stage_dir, fn)
-                if os.path.isfile(fp):
-                    try:
-                        os.remove(fp)
-                    except Exception:
-                        pass
-            try:
-                os.rmdir(stage_dir)
-            except Exception:
-                pass
+            shutil.rmtree(os.path.join(base_dir, name), ignore_errors=True)
+            removed += 1
+        return removed
 
     def build_mapping_cache_signature(self, *, points_path: str, areas_path: str) -> str:
         fp_points = self._file_fingerprint(points_path)

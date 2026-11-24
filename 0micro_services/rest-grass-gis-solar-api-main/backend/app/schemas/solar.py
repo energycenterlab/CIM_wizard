@@ -61,6 +61,7 @@ class DSMSmoothSlopeAspectResponse(BaseModel):
     smoothed_dsm: str
     slope_raster: str
     aspect_raster: str
+    smoothing: Optional[str] = None
     result_manifest: list[Dict[str, Any]] = Field(default_factory=list)
 
 
@@ -176,6 +177,9 @@ class SuitableAreasParquetResponse(BaseModel):
     slope_max: Optional[float] = None
     aspect_min: Optional[float] = None
     aspect_max: Optional[float] = None
+    include_flat_roofs: Optional[bool] = None
+    flat_slope_max: Optional[float] = None
+    roof_type_counts: Dict[str, int] = Field(default_factory=dict)
     result_manifest: list[Dict[str, Any]] = Field(default_factory=list)
 
 

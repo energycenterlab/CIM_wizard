@@ -115,6 +115,8 @@ Relevant inputs for this derived mode are:
 - `slope_max`
 - `aspect_min`
 - `aspect_max`
+- `include_flat_roofs` (default `true`)
+- `flat_slope_max` (default `10`)
 
 #### Identifier and Area Normalization
 
@@ -129,24 +131,17 @@ Relevant inputs for this derived mode are:
 
 - `slope_min` and `slope_max` define the allowed slope range for suitable-area selection in the derived mode.
 - `aspect_min` and `aspect_max` define the allowed aspect range for suitable-area selection in the derived mode. These thresholds use the GRASS-derived aspect convention stored in the terrain raster. When `aspect_mean` is later used by the fast horizon PV branch as pvlib `surface_azimuth`, it is converted with `pvlib_azimuth = (90 - grass_angle) % 360`.
+- `include_flat_roofs` (default `true`) also counts flat roof cells, `slope < flat_slope_max`, whatever their aspect: on a flat roof the panels are mounted on tilted racks facing south. `flat_slope_max` (default `10`) must be `> 0` and `<= slope_min`, so a cell is never both pitched and flat. Send `include_flat_roofs=false` for the pitched-only rule.
 - These slope/aspect thresholds are relevant when the backend computes suitable areas itself. They are not the main control path when the user uploads an already prepared suitable-areas polygon dataset.
 
-In the derived mode, the filtering logic can be summarized as:
+In the derived mode, each roof cell is classified as:
 
 $$
-\mathrm{slopeMask} =
-\begin{cases}
-1, & \mathrm{slope}_{\min} \leq \mathrm{slope} \leq \mathrm{slope}_{\max} \\
-\text{null}, & \text{otherwise}
-\end{cases}
+\mathrm{pitched} = \mathrm{slope}_{\min} \leq \mathrm{slope} \leq \mathrm{slope}_{\max} \land \mathrm{aspect}_{\min} \leq \mathrm{aspect} \leq \mathrm{aspect}_{\max}
 $$
 
 $$
-\mathrm{aspectMask} =
-\begin{cases}
-1, & \mathrm{aspect}_{\min} \leq \mathrm{aspect} \leq \mathrm{aspect}_{\max} \\
-\text{null}, & \text{otherwise}
-\end{cases}
+\mathrm{flat} = \mathrm{includeFlatRoofs} \land \lnot\mathrm{pitched} \land \mathrm{slope} < \mathrm{flatSlopeMax}
 $$
 
 The building footprints are rasterized by `building_id` on the same grid
@@ -155,16 +150,24 @@ The building footprints are rasterized by `building_id` on the same grid
 $$
 \text{suitable} =
 \begin{cases}
-\mathrm{buildingId}, & \mathrm{roofMask}=1 \land \mathrm{slopeMask}=1 \land \mathrm{aspectMask}=1 \\
+\mathrm{buildingId}, & \mathrm{roofMask}=1 \land \mathrm{pitched} \\
+-\mathrm{buildingId} - 1, & \mathrm{roofMask}=1 \land \mathrm{flat} \\
 \text{null}, & \text{otherwise}
 \end{cases}
 $$
 
-Otherwise, the roof-mask condition is omitted and only the slope/aspect masks are combined.
+Otherwise, the roof-mask condition is omitted. The negative code keeps flat cells apart
+from pitched cells of the same building, so the flat rule needs `building_id >= 0` (the
+request fails with 422 `negative_building_ids` otherwise).
 
-Because neighbouring cells of different buildings carry different values, `r.to.vect`
-never merges them into one polygon, and each polygon's raster value is its `building_id`.
-Slope, aspect and area statistics are then computed per building-specific polygon.
+Because neighbouring cells of different buildings, or of the pitched and flat parts of one
+building, carry different values, `r.to.vect` never merges them into one polygon. Each
+polygon's `building_id` and `roof_type` (`pitched` or `flat`) are read back from its value.
+Slope, aspect and area statistics are then computed per polygon. Flat polygons get
+`aspect_mean = 270` (south, GRASS convention), the direction their racked panels face; their
+`slope_mean` stays the measured roof slope, so the clear-sky irradiation of a flat area is
+the irradiation on the (nearly horizontal) roof, not on tilted panels. Uploaded polygons
+have an empty `roof_type`.
 
 After vectorization, the effective suitable area is computed from the counted raster cells:
 

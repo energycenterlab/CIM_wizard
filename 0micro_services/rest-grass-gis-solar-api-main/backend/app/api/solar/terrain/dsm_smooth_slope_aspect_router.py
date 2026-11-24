@@ -1,6 +1,6 @@
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Form, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -10,7 +10,10 @@ from backend.app.models.models import User
 from backend.app.api.api_docs import error_response
 from backend.app.schemas.solar import DSMSmoothSlopeAspectResponse
 from backend.app.services.auth.jwt import JwtAuthService
-from backend.app.services.solar.terrain.dsm_smooth_slope_aspect import DSMSmoothSlopeAspectService
+from backend.app.services.solar.terrain.dsm_smooth_slope_aspect import (
+    DSMSmoothSlopeAspectService,
+    parse_smoothing_spec,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -41,9 +44,26 @@ _JWT_AUTH = JwtAuthService()
     },
 )
 def dsm_smooth_and_slope_aspect_endpoint(
+    smoothing: str = Form(
+        "default",
+        description=(
+            "r.neighbors chain applied before slope/aspect. 'default' = average:7,median:3 "
+            "(for measured, noisy DSMs); 'none' = no smoothing (for model-derived DSMs with exact "
+            "roof planes, e.g. rasterized CityGML); or a custom chain such as 'average:3,median:3' "
+            "(methods average, median, mode, minimum, maximum; odd sizes 3-25)."
+        ),
+    ),
     credentials: HTTPAuthorizationCredentials = Depends(security),
     db: Session = Depends(get_db),
 ):
+    try:
+        smoothing_pipeline = parse_smoothing_spec(smoothing)
+    except ValueError as ex:
+        raise HTTPException(
+            status_code=422,
+            detail={"error": "invalid_smoothing", "message": str(ex)},
+        )
+
     # 1) Validate token and load session
     token = credentials.credentials
     session_row = _JWT_AUTH.validate_access_session_or_401(db, token)
@@ -77,6 +97,7 @@ def dsm_smooth_and_slope_aspect_endpoint(
         user_id=user_id,
         session_id=session_id,
         actinia_owner=actinia_owner,
+        smoothing_pipeline=smoothing_pipeline,
     )
 
     logger.info(

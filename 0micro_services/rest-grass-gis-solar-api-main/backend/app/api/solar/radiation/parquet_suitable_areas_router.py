@@ -66,9 +66,32 @@ def suitable_areas_parquet_endpoint(
     slope_max: float = Form(default=45.0),
     aspect_min: float = Form(default=230.0),
     aspect_max: float = Form(default=320.0),
+    include_flat_roofs: bool = Form(
+        default=True,
+        description=(
+            "Also count flat roof cells (slope < flat_slope_max, any aspect) as suitable: panels "
+            "are mounted on tilted racks there. Their areas get roof_type='flat' and aspect_mean = "
+            "270 (south, GRASS convention); pitched areas get roof_type='pitched'."
+        ),
+    ),
+    flat_slope_max: float = Form(
+        default=10.0,
+        description="Roof cells below this slope (deg) are flat. Must be > 0 and <= slope_min.",
+    ),
     db: Session = Depends(get_db),
     credentials: HTTPAuthorizationCredentials = Depends(security),
 ):
+    if include_flat_roofs and not (0.0 < float(flat_slope_max) <= float(slope_min)):
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "error": "invalid_flat_slope_max",
+                "message": "flat_slope_max must be > 0 and <= slope_min, so pitched and flat cells do not overlap.",
+                "flat_slope_max": flat_slope_max,
+                "slope_min": slope_min,
+            },
+        )
+
     token = credentials.credentials
     session_row = _JWT_AUTH.validate_access_session_or_401(db, token)
     if session_row is None:
@@ -117,6 +140,8 @@ def suitable_areas_parquet_endpoint(
         slope_max=float(slope_max),
         aspect_min=float(aspect_min),
         aspect_max=float(aspect_max),
+        include_flat_roofs=bool(include_flat_roofs),
+        flat_slope_max=float(flat_slope_max),
         include_geometry=True,
     )
 

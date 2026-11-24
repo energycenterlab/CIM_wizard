@@ -534,6 +534,28 @@
                 <option value="synthetic">Generate synthetic DSM (from buildings)</option>
               </select>
             </div>
+            <div class="input-row">
+              <label>EPSG (optional)</label>
+              <input id="s0-epsg" type="text" inputmode="numeric" placeholder="auto-detect, e.g. 32632" />
+            </div>
+            <div id="s0-synth" style="display:none;flex-direction:column;gap:10px;">
+              <div class="input-row">
+                <label>Height column (m above ground)</label>
+                <input id="s0-height-col" type="text" value="height" />
+              </div>
+              <div class="input-row">
+                <label>Roof slope min (°)</label>
+                <input id="s0-roof-slope-min" type="number" value="23" min="0" max="90" />
+              </div>
+              <div class="input-row">
+                <label>Roof slope max (°)</label>
+                <input id="s0-roof-slope-max" type="number" value="30" min="0" max="90" />
+              </div>
+              <div class="input-row">
+                <label>Resolution (m)</label>
+                <input id="s0-res" type="number" value="1" min="0.1" step="0.1" />
+              </div>
+            </div>
             <button class="run-btn" onclick="runStep(0)">▶ Run Upload &amp; DSM</button>
             <div class="file-drop" onclick="this.querySelector('input').click()">
               <span class="icon">📁</span>
@@ -667,7 +689,7 @@
           </div>
           <div class="step-body">
             <div style="font-size:.72rem;color:var(--muted);">
-              Filters/builds suitable roof areas by slope &amp; aspect range. Upload a suitable-areas vector, or leave empty to build it in GRASS from prior steps.
+              Filters/builds suitable roof areas: pitched roof cells within the slope &amp; aspect range, plus flat roof cells (panels on tilted racks) when included. Upload a suitable-areas vector, or leave empty to build it in GRASS from prior steps.
             </div>
             <div class="input-row">
               <label>Min slope (°)</label>
@@ -684,6 +706,25 @@
             <div class="input-row">
               <label>Max aspect (°, S=270°)</label>
               <input id="s5-aspect-max" type="number" value="320" min="0" max="360" />
+            </div>
+            <div class="input-row">
+              <label>Flat roofs</label>
+              <select id="s5-include-flat">
+                <option value="true" selected>Include (any orientation, panels on racks)</option>
+                <option value="false">Exclude</option>
+              </select>
+            </div>
+            <div class="input-row">
+              <label>Flat below slope (°, &le; min slope)</label>
+              <input id="s5-flat-slope-max" type="number" value="10" min="0.1" max="90" step="0.5" />
+            </div>
+            <div class="input-row">
+              <label>Building ID column</label>
+              <input id="s5-bid-col" type="text" value="bid" />
+            </div>
+            <div style="font-size:.68rem;color:var(--muted);">
+              Integer column of the uploaded buildings file whose values become each area's <code>building_id</code>
+              (<code>bid</code> in files from <code>tools/export_project_footprints.py</code>). Empty = GRASS row number.
             </div>
             <div class="file-drop" onclick="this.querySelector('input').click()">
               <span class="icon">📁</span>
@@ -2068,6 +2109,7 @@ function setFilename(stepIdx, input) {
 document.getElementById('dsm-type').addEventListener('change', function() {
   const real = this.value === 'real';
   document.getElementById('s0-bdrop').style.display = real ? 'block' : 'none';
+  document.getElementById('s0-synth').style.display = real ? 'none' : 'flex';
   document.getElementById('s0-flabel').textContent = real
     ? 'DSM raster (.tif / .tiff)'
     : 'Buildings vector (.gpkg / .geojson)';
@@ -2181,10 +2223,22 @@ async function runDSMUpload() {
 
   const fd = new FormData();
 
+  const epsg = document.getElementById('s0-epsg').value.trim();
+  if (epsg) {
+    if (!/^\d+$/.test(epsg)) throw new Error(`EPSG must be a number, got "${epsg}".`);
+    fd.append('epsg', epsg);
+  }
+
   if (dsmType === 'synthetic') {
-    // Synthetic: generate DSM from a single buildings vector
+    // Synthetic: generate DSM from a single buildings vector and its height column
     if (!fileInput.files.length) throw new Error('No buildings vector selected.');
+    const heightCol = document.getElementById('s0-height-col').value.trim();
+    if (!heightCol) throw new Error('Synthetic DSM needs the height column of the buildings vector.');
     fd.append('buildings_input', fileInput.files[0]);
+    fd.append('height_source_col', heightCol);
+    fd.append('slope_min_deg', document.getElementById('s0-roof-slope-min').value || '23');
+    fd.append('slope_max_deg', document.getElementById('s0-roof-slope-max').value || '30');
+    fd.append('res_m', document.getElementById('s0-res').value || '1');
   } else {
     // Real: DSM raster (.tif) + buildings vector, multipart
     const bfileInput = document.getElementById('s0-bfile');
@@ -2374,6 +2428,10 @@ async function runSuitableAreas() {
   fd.append('slope_max', document.getElementById('s5-slope-max').value || '45');
   fd.append('aspect_min', document.getElementById('s5-aspect-min').value || '230');
   fd.append('aspect_max', document.getElementById('s5-aspect-max').value || '320');
+  fd.append('include_flat_roofs', document.getElementById('s5-include-flat').value);
+  fd.append('flat_slope_max', document.getElementById('s5-flat-slope-max').value || '10');
+  const bidCol = document.getElementById('s5-bid-col').value.trim();
+  if (bidCol) fd.append('building_id_column_in_footprints', bidCol);
 
   const res = await authFetch(endpoint, { method: 'POST', body: fd });
   const j = await res.json();
@@ -2381,7 +2439,8 @@ async function runSuitableAreas() {
     const msg = j.detail?.message || (Array.isArray(j.detail) ? j.detail.map(e=>e.msg).join(', ') : j.detail) || `HTTP ${res.status}`;
     throw new Error(msg);
   }
-  appendLog(5, `← ${j.suitable_areas_count} suitable areas (source: ${j.suitable_vector_source})`, 'info');
+  const types = Object.entries(j.roof_type_counts || {}).map(([k, v]) => `${v} ${k}`).join(', ');
+  appendLog(5, `← ${j.suitable_areas_count} suitable areas${types ? ` (${types})` : ''} (source: ${j.suitable_vector_source})`, 'info');
 }
 
 // NOTE: Step 6 is demo-hardcoded like Steps 4/5 — data is REAL, from the same session_759 run:

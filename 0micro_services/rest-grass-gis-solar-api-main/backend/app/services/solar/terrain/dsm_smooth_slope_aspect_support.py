@@ -245,6 +245,16 @@ class DSMSmoothSlopeAspectRunner:
         prev = dsm_name
         intermediate_names: List[str] = []
 
+        if not smoothing_pipeline:
+            # No smoothing: later steps still read the DSM under final_smoothed_name.
+            self._run_command(
+                location=location,
+                mapset=mapset,
+                owner=owner,
+                args=["g.copy", f"raster={dsm_name},{final_smoothed_name}", "--overwrite"],
+            )
+            return intermediate_names
+
         for idx, (method, size) in enumerate(smoothing_pipeline, start=1):
             is_last = idx == len(smoothing_pipeline)
             out_name = final_smoothed_name if is_last else f"{final_smoothed_name}_s{idx}"

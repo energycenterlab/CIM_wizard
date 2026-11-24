@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -22,6 +22,40 @@ from backend.app.utils.geodata import sanitize_grass_name
 
 logger = logging.getLogger(__name__)
 _RESULT_MANIFEST = ResultManifest()
+
+# r.neighbors chain applied before r.slope.aspect. The default suits noisy measured
+# (LiDAR) DSMs; model-derived DSMs with exact roof planes should use "none", because a
+# 7 m average blurs roof edges and ridges of small roofs into wrong slopes.
+DEFAULT_SMOOTHING_PIPELINE: List[Tuple[str, int]] = [("average", 7), ("median", 3)]
+_SMOOTHING_METHODS = {"average", "median", "mode", "minimum", "maximum"}
+
+
+def parse_smoothing_spec(spec: Optional[str]) -> List[Tuple[str, int]]:
+    """Parse the `smoothing` request value.
+
+    "default" or empty -> DEFAULT_SMOOTHING_PIPELINE; "none" -> no smoothing;
+    "method:size,method:size" -> custom chain (methods average, median, mode,
+    minimum, maximum; odd sizes 3-25). Raises ValueError for anything else.
+    """
+    text = (spec or "").strip().lower()
+    if text in ("", "default"):
+        return list(DEFAULT_SMOOTHING_PIPELINE)
+    if text == "none":
+        return []
+    pipeline: List[Tuple[str, int]] = []
+    for item in text.split(","):
+        method, sep, size_s = item.strip().partition(":")
+        if not sep or method not in _SMOOTHING_METHODS or not size_s.strip().isdigit():
+            raise ValueError(f"invalid smoothing step {item.strip()!r}; expected method:size, e.g. average:3")
+        size = int(size_s)
+        if size < 3 or size > 25 or size % 2 == 0:
+            raise ValueError(f"smoothing size must be odd and 3-25, got {size}")
+        pipeline.append((method, size))
+    return pipeline
+
+
+def format_smoothing(pipeline: List[Tuple[str, int]]) -> str:
+    return ",".join(f"{m}:{s}" for m, s in pipeline) or "none"
 
 
 def _raise_repo_http_error(*, operation: str, error: DSMSmoothSlopeAspectRepositoryError) -> None:
@@ -54,7 +88,10 @@ class DSMSmoothSlopeAspectService:
         user_id: int,
         session_id: int,
         actinia_owner: Optional[str],
+        smoothing_pipeline: Optional[List[Tuple[str, int]]] = None,
     ) -> Dict[str, Any]:
+        if smoothing_pipeline is None:
+            smoothing_pipeline = list(DEFAULT_SMOOTHING_PIPELINE)
         repository = DSMSmoothSlopeAspectRepository(db)
         resolver = self.resolver or DSMSmoothSlopeAspectResolver(repository=repository)
 
@@ -78,6 +115,7 @@ class DSMSmoothSlopeAspectService:
             mapset=mapset,
             dsm_raster_name=dsm_raster_name,
             runner_owner=runner_owner,
+            smoothing_pipeline=smoothing_pipeline,
         )
 
         parameters = self._build_job_parameters(
@@ -89,6 +127,7 @@ class DSMSmoothSlopeAspectService:
             slope_name=execution_outputs["slope_raster"],
             aspect_name=execution_outputs["aspect_raster"],
         )
+        parameters["smoothing"] = format_smoothing(smoothing_pipeline)
 
         self._insert_job(
             repository=repository,
@@ -152,12 +191,13 @@ class DSMSmoothSlopeAspectService:
         mapset: str,
         dsm_raster_name: str,
         runner_owner: str,
+        smoothing_pipeline: List[Tuple[str, int]],
     ) -> Dict[str, str]:
         return self.runner.run_smoothing_and_slope_aspect(
             location=location,
             mapset=mapset,
             dsm_name=dsm_raster_name,
-            smoothing_pipeline=[("average", 7), ("median", 3)],
+            smoothing_pipeline=smoothing_pipeline,
             runner_owner=runner_owner,
         )
 
@@ -282,5 +322,6 @@ class DSMSmoothSlopeAspectService:
             "smoothed_dsm": final_smoothed_name,
             "slope_raster": slope_name,
             "aspect_raster": aspect_name,
+            "smoothing": parameters.get("smoothing"),
             "result_manifest": parameters.get("result_manifest", []),
         }

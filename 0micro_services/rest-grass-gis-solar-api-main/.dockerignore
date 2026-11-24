@@ -38,3 +38,5 @@ logs/
 *.rdb
 .DS_Store
 Thumbs.db
+# account passwords kept next to the deployment (never in images or git)
+credentials/

@@ -81,3 +81,6 @@ actinia-core/
 
 
 
+
+# account passwords kept next to the deployment
+credentials/

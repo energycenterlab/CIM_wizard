@@ -19,6 +19,17 @@ from backend.app.utils.actinia_runner import ActiniaRunner
 logger = logging.getLogger(__name__)
 _ACTINIA_RUNNER = ActiniaRunner()
 
+# Roof types of computed suitable areas. Pitched cells keep their value v (the footprint's
+# building_id, or 1 without footprints); flat cells get -v - 1. The sign keeps the two types
+# apart in r.to.vect (adjacent pitched and flat cells of one building form separate areas)
+# and both building_id and roof type can be read back from the area's value.
+ROOF_TYPE_PITCHED = "pitched"
+ROOF_TYPE_FLAT = "flat"
+# Flat roofs carry panels on tilted racks facing south, so their measured (undefined) aspect
+# is replaced by south in GRASS convention (counterclockwise from east).
+FLAT_ROOF_ASPECT_GRASS = 270.0
+BUILDING_ID_FROM_VALUE_SQL = "CASE WHEN value < 0 THEN -value - 1 ELSE value END"
+
 
 class SuitableAreasParquetResolver:
     """Resolver for upstream/session context in suitable-areas parquet workflow."""
@@ -407,16 +418,24 @@ class SuitableAreasParquetRunner:
         aspect_max_deg: float,
         compute_cell_area_from_region: Callable[[str, str], Tuple[float, bool, Optional[float], float, float]],
         footprints_vector: Optional[str] = None,
+        flat_slope_max_deg: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Build the suitable-areas vector and its slope/aspect/area attributes.
 
-        Computed areas: when ``footprints_vector`` is given (with an integer
-        ``building_id`` column, see ``prepare_footprint_building_ids``), each suitable
-        cell takes its footprint's building_id as raster value, so ``r.to.vect``
-        cannot merge cells of neighbouring buildings into one area. The returned
+        Computed areas: a roof cell (``roof_mask_raster``) is suitable when it is
+        pitched (slope and aspect within the given ranges) or, when
+        ``flat_slope_max_deg`` is set, flat (slope below it, any aspect: panels on
+        racks). Pitched wins where both apply. Each area gets ``roof_type``
+        (``pitched``/``flat``); flat areas get aspect_mean = south.
+
+        When ``footprints_vector`` is given (with an integer ``building_id`` column,
+        see ``prepare_footprint_building_ids``), each suitable cell takes its
+        footprint's building_id as raster value (flat cells: -building_id - 1), so
+        ``r.to.vect`` cannot merge cells of neighbouring buildings, or the pitched
+        and flat parts of one building, into one area. The returned
         ``building_id_assignment`` is then ``split_by_footprint`` and the area's
-        building_id is its ``value``. Uploaded areas, or no footprints, fall back to
-        ``centroid_lookup`` (building at each area's centroid).
+        building_id is decoded from its ``value``. Uploaded areas, or no footprints,
+        fall back to ``centroid_lookup`` (building at each area's centroid).
         """
         if not actinia_owner:
             raise HTTPException(
@@ -435,6 +454,7 @@ class SuitableAreasParquetRunner:
         )
 
         building_id_assignment = "centroid_lookup"
+        roof_type_from_value = False
 
         if uploaded_suitable_vector:
             suitable_vect = uploaded_suitable_vector
@@ -468,8 +488,6 @@ class SuitableAreasParquetRunner:
         else:
             suitable_vect = "suitable_areas"
 
-            slope_mask = f"{slope_raster}_mask"
-            aspect_mask = f"{aspect_raster}_mask"
             suitable_rast = f"{slope_raster}_{aspect_raster}_suitable"
 
             # Value written to suitable cells: the footprint's building_id when
@@ -492,51 +510,29 @@ class SuitableAreasParquetRunner:
                 )
                 suitable_value = footprint_ids_rast
                 building_id_assignment = "split_by_footprint"
+                if flat_slope_max_deg is not None:
+                    self._require_non_negative_building_ids(
+                        location=location, mapset=mapset, fs_owner=fs_owner, footprints_vector=footprints_vector
+                    )
 
-            expr_slope = (
-                f"{slope_mask} = "
-                f"if({slope_raster} >= {float(slope_min_deg)}, "
-                f"    if({slope_raster} <= {float(slope_max_deg)}, 1, null()), "
-                f"    null())"
+            # &&& / ||| treat null as false where the other operand decides (aspect can be
+            # null on flat cells, which must not hide them from the flat rule).
+            pitched = (
+                f"({slope_raster} >= {float(slope_min_deg)} &&& {slope_raster} <= {float(slope_max_deg)} &&& "
+                f"{aspect_raster} >= {float(aspect_min_deg)} &&& {aspect_raster} <= {float(aspect_max_deg)})"
             )
-            expr_aspect = (
-                f"{aspect_mask} = "
-                f"if({aspect_raster} >= {float(aspect_min_deg)}, "
-                f"    if({aspect_raster} <= {float(aspect_max_deg)}, 1, null()), "
-                f"    null())"
-            )
-
-            if roof_mask_raster:
-                expr_suitable = (
-                    f"{suitable_rast} = "
-                    f"if({roof_mask_raster} == 1, "
-                    f"    if({slope_mask} == 1, "
-                    f"        if({aspect_mask} == 1, {suitable_value}, null()), "
-                    f"        null()), "
-                    f"    null())"
+            if flat_slope_max_deg is not None:
+                cell_rule = (
+                    f"if({pitched}, {suitable_value}, "
+                    f"if({slope_raster} < {float(flat_slope_max_deg)}, -({suitable_value}) - 1, null()))"
                 )
             else:
-                expr_suitable = (
-                    f"{suitable_rast} = "
-                    f"if({slope_mask} == 1, "
-                    f"    if({aspect_mask} == 1, {suitable_value}, null()), "
-                    f"    null())"
-                )
+                cell_rule = f"if({pitched}, {suitable_value}, null())"
+            if roof_mask_raster:
+                expr_suitable = f"{suitable_rast} = if({roof_mask_raster} == 1, {cell_rule}, null())"
+            else:
+                expr_suitable = f"{suitable_rast} = {cell_rule}"
 
-            _ACTINIA_RUNNER.grass_exec(
-                location=location,
-                mapset=mapset,
-                owner=fs_owner,
-                args=["r.mapcalc", f"expression={expr_slope}"],
-                overwrite=True,
-            )
-            _ACTINIA_RUNNER.grass_exec(
-                location=location,
-                mapset=mapset,
-                owner=fs_owner,
-                args=["r.mapcalc", f"expression={expr_aspect}"],
-                overwrite=True,
-            )
             _ACTINIA_RUNNER.grass_exec(
                 location=location,
                 mapset=mapset,
@@ -544,6 +540,7 @@ class SuitableAreasParquetRunner:
                 args=["r.mapcalc", f"expression={expr_suitable}"],
                 overwrite=True,
             )
+            roof_type_from_value = True
 
             _ACTINIA_RUNNER.grass_exec(
                 location=location,
@@ -650,6 +647,13 @@ class SuitableAreasParquetRunner:
             args=["v.db.update", f"map={suitable_vect}", "column=aspect_mean", "value=asp_average"],
             check=True,
         )
+        self._set_roof_type(
+            location=location,
+            mapset=mapset,
+            fs_owner=fs_owner,
+            suitable_vect=suitable_vect,
+            from_value=roof_type_from_value,
+        )
 
         return {
             "location": location,
@@ -658,12 +662,101 @@ class SuitableAreasParquetRunner:
             "aspect_raster": aspect_raster,
             "suitable_vector": suitable_vect,
             "building_id_assignment": building_id_assignment,
+            "roof_type_assignment": "from_rule" if roof_type_from_value else "none",
+            "flat_slope_max_deg": flat_slope_max_deg,
             "cell_area_m2": cell_area_m2,
             "cell_height_m": cell_h_m,
             "cell_width_m": cell_w_m,
             "is_degree_crs": is_degree,
             "mean_latitude_deg": mean_lat,
         }
+
+    def _require_non_negative_building_ids(
+        self,
+        *,
+        location: str,
+        mapset: str,
+        fs_owner: str,
+        footprints_vector: str,
+    ) -> None:
+        """Flat cells are coded as -building_id - 1, which needs building_id >= 0."""
+        out = self._stdout_to_text(
+            _ACTINIA_RUNNER.grass_exec(
+                location=location,
+                mapset=mapset,
+                owner=fs_owner,
+                args=["v.db.univar", "-g", f"map={footprints_vector}", "column=building_id"],
+                check=True,
+            )
+        )
+        stats = {}
+        for line in out.splitlines():
+            key, sep, val = line.partition("=")
+            if sep:
+                stats[key.strip()] = val.strip()
+        try:
+            min_id = float(stats.get("min", "0"))
+        except ValueError:
+            min_id = 0.0
+        if min_id < 0:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "error": "negative_building_ids",
+                    "message": (
+                        "Flat-roof areas need non-negative building ids; the footprints have "
+                        f"building_id down to {min_id:g}. Use another id column or include_flat_roofs=false."
+                    ),
+                },
+            )
+
+    def _set_roof_type(
+        self,
+        *,
+        location: str,
+        mapset: str,
+        fs_owner: str,
+        suitable_vect: str,
+        from_value: bool,
+    ) -> None:
+        """roof_type column: pitched/flat for computed areas (sign of value), NULL for uploads."""
+        _ACTINIA_RUNNER.grass_exec(
+            location=location,
+            mapset=mapset,
+            owner=fs_owner,
+            args=["v.db.dropcolumn", f"map={suitable_vect}", "columns=roof_type"],
+            check=False,
+        )
+        _ACTINIA_RUNNER.grass_exec(
+            location=location,
+            mapset=mapset,
+            owner=fs_owner,
+            args=["v.db.addcolumn", f"map={suitable_vect}", "columns=roof_type varchar(8)"],
+            check=True,
+        )
+        if not from_value:
+            return
+        for roof_type, where in ((ROOF_TYPE_PITCHED, "value >= 0"), (ROOF_TYPE_FLAT, "value < 0")):
+            _ACTINIA_RUNNER.grass_exec(
+                location=location,
+                mapset=mapset,
+                owner=fs_owner,
+                args=["v.db.update", f"map={suitable_vect}", "column=roof_type", f"value={roof_type}", f"where={where}"],
+                check=True,
+            )
+        _ACTINIA_RUNNER.grass_exec(
+            location=location,
+            mapset=mapset,
+            owner=fs_owner,
+            args=[
+                "v.db.update",
+                f"map={suitable_vect}",
+                "column=aspect_mean",
+                f"value={FLAT_ROOF_ASPECT_GRASS}",
+                f"where=roof_type = '{ROOF_TYPE_FLAT}'",
+            ],
+            check=True,
+        )
 
     def import_suitable_areas_layers(
         self,
@@ -791,7 +884,7 @@ class SuitableAreasParquetRunner:
         """Set each suitable area's building_id and export the areas as GeoJSON.
 
         ``building_id_from_value``: areas were split by footprint, so building_id is
-        the area's raster ``value``. Otherwise the footprint at the area's centroid is
+        decoded from the area's raster ``value`` (flat areas: -building_id - 1). Otherwise the footprint at the area's centroid is
         used (``v.what.vect``). Footprint building_ids must already exist
         (``prepare_footprint_building_ids``).
         """
@@ -843,7 +936,7 @@ class SuitableAreasParquetRunner:
                     "v.db.update",
                     f"map={suitable_vector}",
                     "column=building_id",
-                    "query_column=value",
+                    f"query_column={BUILDING_ID_FROM_VALUE_SQL}",
                 ],
             )
         else:

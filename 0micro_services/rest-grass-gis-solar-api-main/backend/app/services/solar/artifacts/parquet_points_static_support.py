@@ -456,6 +456,7 @@ class PointsStaticParquetRunner:
             """
             import json
             import os
+            import shutil
             import sqlite3
             import multiprocessing as mp
             import grass.script as gs
@@ -557,13 +558,11 @@ class PointsStaticParquetRunner:
                 finally:
                     conn.close()
 
-            def _safe_grass_name(name: str) -> str:
-                allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
-                cleaned = "".join(ch if ch in allowed else "_" for ch in str(name or "tmp"))
-                cleaned = cleaned.strip("_") or "tmp"
-                if cleaned[0].isdigit():
-                    cleaned = "x_" + cleaned
-                return cleaned[:63]
+            # Time steps sampled per r.what call (2 rasters each). One call reads the
+            # points once, so batching is ~70x faster than v.what.rast per raster,
+            # which rewrote every point's row in the SQLite table each time.
+            RWHAT_TIMESTEPS_PER_CALL = 8
+            RWHAT_POINT_CACHE = 20000
 
             def _worker_day_parallel(args):
                 p, day, items, worker_idx = args
@@ -577,27 +576,13 @@ class PointsStaticParquetRunner:
                 tmp_dir = str(p["tmp_dir"])
                 region_dsm = str(p.get("region_dsm") or p["smoothed_dsm"])
 
-                worker_vec = _safe_grass_name(f"{base_vec}_w{int(worker_idx):02d}_{day_s}")
                 tmp_csv = os.path.join(tmp_dir, f"_tmp_ts_{day_s}_{int(worker_idx):02d}.csv")
                 out_day = os.path.join(out_dir, f"ts_day_{day_s}.csv")
+                part_paths = []
 
-                wrote = False
                 written_rows = 0
                 try:
                     gs.run_command("g.region", raster=region_dsm, align=region_dsm, flags="a", quiet=True)
-
-                    try:
-                        gs.run_command("g.remove", type="vector", name=worker_vec, flags="f", quiet=True)
-                    except Exception:
-                        pass
-
-                    gs.run_command("g.copy", vector=f"{base_vec},{worker_vec}", overwrite=True, quiet=True)
-
-                    for col, typ in [("beam_clear", "double precision"), ("diff_clear", "double precision")]:
-                        try:
-                            gs.run_command("v.db.addcolumn", map=worker_vec, columns=f"{col} {typ}", quiet=True)
-                        except Exception:
-                            pass
 
                     if os.path.exists(out_day):
                         os.remove(out_day)
@@ -615,6 +600,7 @@ class PointsStaticParquetRunner:
                             day_rasters.add(nm)
                             day_rasters.add(nm.split("@", 1)[0])
 
+                    valid = []
                     for it in items:
                         ts = str(it.get("timestamp_clear") or "").strip()
                         beam_r = str(it.get("beam") or "").strip()
@@ -626,34 +612,80 @@ class PointsStaticParquetRunner:
                                 continue
                         elif not _raster_exists(beam_r) or not _raster_exists(diff_r):
                             continue
+                        valid.append((ts, beam_r, diff_r))
 
-                        gs.run_command("v.what.rast", map=worker_vec, raster=beam_r, column="beam_clear", overwrite=True, quiet=True)
-                        gs.run_command("v.what.rast", map=worker_vec, raster=diff_r, column="diff_clear", overwrite=True, quiet=True)
-                        gs.run_command(
-                            "v.db.select",
-                            map=worker_vec,
-                            format="csv",
-                            columns="point_id,beam_clear,diff_clear",
-                            file=tmp_csv,
-                            overwrite=True,
-                            quiet=True,
-                        )
+                    if not valid:
+                        return {"day": day_s, "path": "", "written_rows": 0}
 
-                        _append_csv_with_ts(tmp_csv, out_day, ts, write_header=(not wrote))
-                        wrote = True
-                        written_rows += 1
+                    # r.what -v reports each point's category; point_id was assigned per cat.
+                    cat_to_pid = {}
+                    pid_csv = gs.read_command(
+                        "v.db.select", map=base_vec, columns="cat,point_id", format="csv", quiet=True
+                    ) or ""
+                    for ln in pid_csv.splitlines()[1:]:
+                        cat_s, sep, pid_s = ln.partition(",")
+                        if sep and pid_s.strip():
+                            cat_to_pid[cat_s.strip()] = pid_s.strip()
 
-                    return {"day": day_s, "path": out_day if wrote else "", "written_rows": written_rows}
+                    # Same CSV as before: header, then all points of one time step after
+                    # another (the parquet writer splits chunks by timestamp_clear).
+                    with open(out_day, "w", encoding="utf-8") as fout:
+                        fout.write("point_id,beam_clear,diff_clear,timestamp_clear\\n")
+                        for start in range(0, len(valid), RWHAT_TIMESTEPS_PER_CALL):
+                            batch = valid[start:start + RWHAT_TIMESTEPS_PER_CALL]
+                            n = len(batch)
+                            maps = [b for _, b, _ in batch] + [d for _, _, d in batch]
+                            gs.run_command(
+                                "r.what",
+                                flags="v",
+                                map=",".join(maps),
+                                points=base_vec,
+                                separator="comma",
+                                null_value="",
+                                output=tmp_csv,
+                                cache=RWHAT_POINT_CACHE,
+                                overwrite=True,
+                                quiet=True,
+                            )
+
+                            # r.what lines: cat,x,y,site,<n beam values>,<n diff values>
+                            part_paths = [f"{tmp_csv}.{i}" for i in range(n)]
+                            parts = [open(pp, "w", encoding="utf-8") for pp in part_paths]
+                            unknown_cats = 0
+                            try:
+                                with open(tmp_csv, "r", encoding="utf-8") as fin:
+                                    for ln in fin:
+                                        f = ln.rstrip("\\n").split(",")
+                                        pid = cat_to_pid.get(f[0])
+                                        if pid is None:
+                                            unknown_cats += 1
+                                            continue
+                                        vals = f[4:]
+                                        for i in range(n):
+                                            parts[i].write(f"{pid},{vals[i]},{vals[n + i]},{batch[i][0]}\\n")
+                            finally:
+                                for fh in parts:
+                                    fh.close()
+                            if unknown_cats:
+                                raise Exception(
+                                    f"r.what returned {unknown_cats} points without point_id (day {day_s})"
+                                )
+
+                            for pp in part_paths:
+                                with open(pp, "r", encoding="utf-8") as fpart:
+                                    shutil.copyfileobj(fpart, fout)
+                                os.remove(pp)
+                            part_paths = []
+                            written_rows += n
+
+                    return {"day": day_s, "path": out_day, "written_rows": written_rows}
                 finally:
-                    try:
-                        if os.path.exists(tmp_csv):
-                            os.remove(tmp_csv)
-                    except Exception:
-                        pass
-                    try:
-                        gs.run_command("g.remove", type="vector", name=worker_vec, flags="f", quiet=True)
-                    except Exception:
-                        pass
+                    for pp in [tmp_csv] + part_paths:
+                        try:
+                            if os.path.exists(pp):
+                                os.remove(pp)
+                        except Exception:
+                            pass
                     try:
                         gs.del_temp_region()
                     except Exception:
