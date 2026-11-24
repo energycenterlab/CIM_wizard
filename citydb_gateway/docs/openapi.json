@@ -1,0 +1,1254 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "CityDB Gateway",
+    "summary": "Read-only API over the Torino 3DCityDB: GeoJSON/JSON, CityGML + Energy ADE, CityJSON, validation and 3D layers.",
+    "description": "Read-only HTTP API over the Torino city model stored in **3DCityDB 4.4** with the\n**Energy ADE 3.0 (beta 7)**. About 52,000 buildings with LoD2 walls, roofs and grounds,\nLoD3 windows, and Energy ADE content (thermal zones, thermal boundaries, constructions).\n\n## Base URL\nEvery route is under `/api/v1`, except `/health`. Interactive docs are at `/docs`.\n\n## Selecting buildings\n`/buildings` and both export routes share three query parameters, combined with AND:\n\n| Parameter | Meaning |\n|---|---|\n| `bbox` | `minLon,minLat,maxLon,maxLat` in EPSG:4326, e.g. `7.7356,45.0474,7.7386,45.0504` |\n| `gmlid` | Building gml:id, e.g. `b_83`. Repeat it for several: `?gmlid=b_83&gmlid=b_6` |\n| `function` | Exact building function: `residential building`, `office building`, `building for education and research` |\n\nExports are capped at **2,000 buildings** (500 with `validate=true`). A larger selection\nreturns 413; whole-city exports belong to the 3DCityDB Importer/Exporter.\n\n## Coordinates\n- GeoJSON and JSON routes (`/buildings…`): **EPSG:4326** longitude/latitude (RFC 7946).\n- CityGML and CityJSON exports: the storage CRS **EPSG:32632** (UTM zone 32N), orthometric heights.\n\n## Errors\nErrors are JSON: `{\"detail\": \"<message>\"}`.\n\n| Status | When |\n|---|---|\n| 400 | A parameter is malformed (bad `bbox`, empty `gmlid`) |\n| 404 | Unknown gml:id, or the selection matches no building |\n| 413 | The selection or the upload is too large |\n| 422 | A parameter has the wrong type or is out of range |\n| 502 | The 3D web map is unreachable (visualizer routes) |\n| 503 | The database is unreachable (`/health`) |\n\nThe API needs no authentication and never writes to the database.\n",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/v1/meta": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "Database facts",
+        "description": "3DCityDB version, storage SRS, registered ADEs, object counts and building extent.\n\nCached in-process for META_CACHE_SECONDS, because the counts scan 4 M city objects.",
+        "operationId": "get_meta_api_v1_meta_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Meta Api V1 Meta Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/buildings": {
+      "get": {
+        "tags": [
+          "buildings"
+        ],
+        "summary": "List building footprints",
+        "description": "Building footprints (union of GroundSurfaces) as a GeoJSON FeatureCollection in EPSG:4326.\n\nEach feature carries gml:id, function, measured height and year of construction.\n`numberMatched` is the total for the selection; page with `limit` and `offset`.",
+        "operationId": "list_buildings_api_v1_buildings_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Page size, at most 5000",
+              "default": 100,
+              "title": "Limit"
+            },
+            "description": "Page size, at most 5000"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Number of buildings to skip, for paging",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Number of buildings to skip, for paging"
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "minLon,minLat,maxLon,maxLat in EPSG:4326",
+              "examples": [
+                "7.7356,45.0474,7.7386,45.0504"
+              ],
+              "title": "Bbox"
+            },
+            "description": "minLon,minLat,maxLon,maxLat in EPSG:4326"
+          },
+          {
+            "name": "gmlid",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Building gml:id; repeat for several",
+              "examples": [
+                [
+                  "b_83"
+                ]
+              ],
+              "title": "Gmlid"
+            },
+            "description": "Building gml:id; repeat for several"
+          },
+          {
+            "name": "function",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact building function, e.g. 'residential building'",
+              "examples": [
+                "residential building"
+              ],
+              "title": "Function"
+            },
+            "description": "Exact building function, e.g. 'residential building'"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response List Buildings Api V1 Buildings Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/buildings/{gmlid}": {
+      "get": {
+        "tags": [
+          "buildings"
+        ],
+        "summary": "Building details",
+        "description": "Attributes, generic attributes, addresses and a 3D surface summary of one building.\n\nThe surface summary gives roof, wall and ground areas, window area, and the window-to-wall\nratio (WWR) per orientation (N, NE, E, ...), computed from the LoD2/LoD3 geometry.",
+        "operationId": "get_building_api_v1_buildings__gmlid__get",
+        "parameters": [
+          {
+            "name": "gmlid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Building gml:id",
+              "examples": [
+                "b_83"
+              ],
+              "title": "Gmlid"
+            },
+            "description": "Building gml:id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Building Api V1 Buildings  Gmlid  Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/buildings/{gmlid}/surfaces": {
+      "get": {
+        "tags": [
+          "buildings"
+        ],
+        "summary": "Building surfaces in 3D",
+        "description": "Every wall, roof and ground surface and every window and door as a MultiPolygon Z\nGeoJSON feature in EPSG:4326, with its class and LoD. Feature ids are `<gml:id>/lod<n>`.",
+        "operationId": "get_building_surfaces_api_v1_buildings__gmlid__surfaces_get",
+        "parameters": [
+          {
+            "name": "gmlid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Building gml:id",
+              "examples": [
+                "b_83"
+              ],
+              "title": "Gmlid"
+            },
+            "description": "Building gml:id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Building Surfaces Api V1 Buildings  Gmlid  Surfaces Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/export/citygml": {
+      "get": {
+        "tags": [
+          "export"
+        ],
+        "summary": "Export CityGML 2.0 + Energy ADE",
+        "description": "CityGML 2.0 of the selected buildings in EPSG:32632, with Energy ADE 3.0 beta 7 (`nrg3`) content.\n\nBuildings carry their LoD2 boundary surfaces and LoD3 windows and doors. With `ade=true` they also\ncarry thermal zones, thermal boundaries, constructions and the other Energy ADE objects stored\nfor them. The response streams; `X-Building-Count` gives the number of buildings.\nWith `validate=true` the document is checked against the XSDs first (slower, max 500 buildings).",
+        "operationId": "export_citygml_api_v1_export_citygml_get",
+        "parameters": [
+          {
+            "name": "ade",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Include Energy ADE 3.0 (nrg3) content where ng3 rows exist",
+              "default": true,
+              "title": "Ade"
+            },
+            "description": "Include Energy ADE 3.0 (nrg3) content where ng3 rows exist"
+          },
+          {
+            "name": "validate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "XSD-validate before sending (max 500 buildings)",
+              "default": false,
+              "title": "Validate"
+            },
+            "description": "XSD-validate before sending (max 500 buildings)"
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "minLon,minLat,maxLon,maxLat in EPSG:4326",
+              "examples": [
+                "7.7356,45.0474,7.7386,45.0504"
+              ],
+              "title": "Bbox"
+            },
+            "description": "minLon,minLat,maxLon,maxLat in EPSG:4326"
+          },
+          {
+            "name": "gmlid",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Building gml:id; repeat for several",
+              "examples": [
+                [
+                  "b_83"
+                ]
+              ],
+              "title": "Gmlid"
+            },
+            "description": "Building gml:id; repeat for several"
+          },
+          {
+            "name": "function",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact building function, e.g. 'residential building'",
+              "examples": [
+                "residential building"
+              ],
+              "title": "Function"
+            },
+            "description": "Exact building function, e.g. 'residential building'"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CityGML 2.0 document (streamed)",
+            "content": {
+              "application/gml+xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Selection or upload too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/export/cityjson": {
+      "get": {
+        "tags": [
+          "export"
+        ],
+        "summary": "Export CityJSON 2.0",
+        "description": "CityJSON 2.0 of the selected buildings in EPSG:32632, with vertices quantised to millimetres.\n\nWith `ade=true` the Energy ADE content uses the `EnergyADE3` extension, served by\n`/schemas/cityjson/energy-ade3-gateway.ext.json`: thermal zones become child city objects and\nbuilding-level attributes get the `+Energy-` prefix.",
+        "operationId": "export_cityjson_api_v1_export_cityjson_get",
+        "parameters": [
+          {
+            "name": "ade",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Include Energy ADE content as the EnergyADE3 extension",
+              "default": true,
+              "title": "Ade"
+            },
+            "description": "Include Energy ADE content as the EnergyADE3 extension"
+          },
+          {
+            "name": "validate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Validate (schema, extension, references) before sending",
+              "default": false,
+              "title": "Validate"
+            },
+            "description": "Validate (schema, extension, references) before sending"
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "minLon,minLat,maxLon,maxLat in EPSG:4326",
+              "examples": [
+                "7.7356,45.0474,7.7386,45.0504"
+              ],
+              "title": "Bbox"
+            },
+            "description": "minLon,minLat,maxLon,maxLat in EPSG:4326"
+          },
+          {
+            "name": "gmlid",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Building gml:id; repeat for several",
+              "examples": [
+                [
+                  "b_83"
+                ]
+              ],
+              "title": "Gmlid"
+            },
+            "description": "Building gml:id; repeat for several"
+          },
+          {
+            "name": "function",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact building function, e.g. 'residential building'",
+              "examples": [
+                "residential building"
+              ],
+              "title": "Function"
+            },
+            "description": "Exact building function, e.g. 'residential building'"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CityJSON 2.0 document",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/city+json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Selection or upload too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/schemas/cityjson/{file_name}": {
+      "get": {
+        "tags": [
+          "export"
+        ],
+        "summary": "CityJSON extension schema",
+        "description": "The CityJSON extension and schema files the exports reference (local files only).",
+        "operationId": "get_cityjson_schema_api_v1_schemas_cityjson__file_name__get",
+        "parameters": [
+          {
+            "name": "file_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "energy-ade3-gateway.ext.json or energy-ade3-v2.0.source.ext.json",
+              "examples": [
+                "energy-ade3-gateway.ext.json"
+              ],
+              "title": "File Name"
+            },
+            "description": "energy-ade3-gateway.ext.json or energy-ade3-v2.0.source.ext.json"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/validate/citygml": {
+      "post": {
+        "tags": [
+          "validate"
+        ],
+        "summary": "Validate a CityGML file",
+        "description": "XSD validation against CityGML 2.0, GML 3.1.1 and Energy ADE 3.0 beta 7, fully offline.\n\nSend the file as multipart form field `file` (at most 200 MB). The report is\n`{valid, engine, errors: [{line, path, message}], truncated, filename}`.",
+        "operationId": "validate_citygml_upload_api_v1_validate_citygml_post",
+        "parameters": [
+          {
+            "name": "engine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "lxml",
+                "xmlschema"
+              ],
+              "type": "string",
+              "description": "lxml (fast, line numbers) or xmlschema (XPath errors, streams big files)",
+              "default": "lxml",
+              "title": "Engine"
+            },
+            "description": "lxml (fast, line numbers) or xmlschema (XPath errors, streams big files)"
+          },
+          {
+            "name": "max_errors",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Stop after this many errors",
+              "default": 100,
+              "title": "Max Errors"
+            },
+            "description": "Stop after this many errors"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_validate_citygml_upload_api_v1_validate_citygml_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Validate Citygml Upload Api V1 Validate Citygml Post"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Selection or upload too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/validate/cityjson": {
+      "post": {
+        "tags": [
+          "validate"
+        ],
+        "summary": "Validate a CityJSON file",
+        "description": "CityJSON 2.0 checks, fully offline: the official schema, declared extensions, vertex\nindices, semantics and parent/child references (a subset of cjval).\n\nSend the file as multipart form field `file` (at most 200 MB). The report is\n`{valid, errors: [{path, message}], truncated, filename}`.",
+        "operationId": "validate_cityjson_upload_api_v1_validate_cityjson_post",
+        "parameters": [
+          {
+            "name": "max_errors",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Stop after this many errors",
+              "default": 100,
+              "title": "Max Errors"
+            },
+            "description": "Stop after this many errors"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_validate_cityjson_upload_api_v1_validate_cityjson_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Validate Cityjson Upload Api V1 Validate Cityjson Post"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Selection or upload too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vis/layers": {
+      "get": {
+        "tags": [
+          "visualizer"
+        ],
+        "summary": "List 3D tile layers",
+        "description": "The 3D tile layers exported by the 3DCityDB Importer/Exporter (KML/COLLADA/glTF tiles with a\nMasterJSON index) and served by the 3D web map on port 28000. Each layer gives its MasterJSON URL,\nwhich the 3DCityDB web client loads.",
+        "operationId": "list_layers_api_v1_vis_layers_get",
+        "parameters": [
+          {
+            "name": "display_form",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "collada | extruded | footprint | geometry",
+              "title": "Display Form"
+            },
+            "description": "collada | extruded | footprint | geometry"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response List Layers Api V1 Vis Layers Get"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "3D web map unreachable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vis/viewer-link": {
+      "get": {
+        "tags": [
+          "visualizer"
+        ],
+        "summary": "3D viewer link",
+        "description": "A 3DCityDB web client URL that opens the named layers, with the info panel wired to this API.",
+        "operationId": "get_viewer_link_api_v1_vis_viewer_link_get",
+        "parameters": [
+          {
+            "name": "layer",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Layer name from /vis/layers; repeat for several",
+              "examples": [
+                [
+                  "torino"
+                ]
+              ],
+              "title": "Layer"
+            },
+            "description": "Layer name from /vis/layers; repeat for several"
+          },
+          {
+            "name": "display_form",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "collada | extruded | footprint | geometry",
+              "default": "collada",
+              "title": "Display Form"
+            },
+            "description": "collada | extruded | footprint | geometry"
+          },
+          {
+            "name": "thematic",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Point the viewer's info panel at /vis/thematic",
+              "default": true,
+              "title": "Thematic"
+            },
+            "description": "Point the viewer's info panel at /vis/thematic"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Get Viewer Link Api V1 Vis Viewer Link Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "3D web map unreachable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vis/objects/{gmlid}": {
+      "get": {
+        "tags": [
+          "visualizer"
+        ],
+        "summary": "Picked object attributes",
+        "description": "Flat attributes of one city object (building, wall, window, tree, ...), as shown in the viewer's\ninfo panel when the object is clicked.",
+        "operationId": "get_object_api_v1_vis_objects__gmlid__get",
+        "parameters": [
+          {
+            "name": "gmlid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "gml:id of any city object: building, wall, window, tree, ...",
+              "examples": [
+                "b_83"
+              ],
+              "title": "Gmlid"
+            },
+            "description": "gml:id of any city object: building, wall, window, tree, ..."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Object Api V1 Vis Objects  Gmlid  Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vis/thematic": {
+      "get": {
+        "tags": [
+          "visualizer"
+        ],
+        "summary": "Thematic lookup for the viewer",
+        "description": "PostgREST-shaped lookup (`?gmlid=eq.<id>` -> [row]) for the web client's thematic data source.",
+        "operationId": "get_thematic_api_v1_vis_thematic_get",
+        "parameters": [
+          {
+            "name": "gmlid",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "PostgREST style: eq.<gml:id> (a plain id also works)",
+              "title": "Gmlid"
+            },
+            "description": "PostgREST style: eq.<gml:id> (a plain id also works)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response Get Thematic Api V1 Vis Thematic Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "Health check",
+        "description": "`{\"status\": \"ok\"}` when the database answers, 503 otherwise.",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "503": {
+            "description": "Database unreachable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Body_validate_citygml_upload_api_v1_validate_citygml_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "title": "File",
+            "description": "CityGML 2.0 document, optionally with Energy ADE 3.0 (nrg3)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_validate_citygml_upload_api_v1_validate_citygml_post"
+      },
+      "Body_validate_cityjson_upload_api_v1_validate_cityjson_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "title": "File",
+            "description": "CityJSON 2.0 document"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_validate_cityjson_upload_api_v1_validate_cityjson_post"
+      },
+      "ErrorDetail": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorDetail"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "meta",
+      "description": "Service health and facts about the database: version, CRS, ADEs, object counts."
+    },
+    {
+      "name": "buildings",
+      "description": "Building footprints, details and 3D surfaces as GeoJSON/JSON, for services and web maps."
+    },
+    {
+      "name": "export",
+      "description": "CityGML 2.0 + Energy ADE 3.0 and CityJSON 2.0 of a building selection, for simulators."
+    },
+    {
+      "name": "validate",
+      "description": "Offline validation of uploaded CityGML (XSD) and CityJSON files."
+    },
+    {
+      "name": "visualizer",
+      "description": "The 3DCityDB 3D web map: tile layer catalogue, viewer links and picked-object attributes."
+    }
+  ],
+  "servers": [
+    {
+      "url": "http://localhost:8012",
+      "description": "Local development server"
+    },
+    {
+      "url": "http://130.192.238.11:8012",
+      "description": "Gateway on 130.192.238.11 (once deployed)"
+    }
+  ]
+}

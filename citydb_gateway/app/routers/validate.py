@@ -8,6 +8,7 @@ from typing import Any
 
 from fastapi import APIRouter, File, HTTPException, Query, UploadFile
 
+from app.api_docs import errors
 from app.settings import get_settings
 from app.validation.cityjson import validate_cityjson
 from app.validation.xsd import Engine, validate_citygml
@@ -35,13 +36,17 @@ def spool_upload(upload: UploadFile, max_bytes: int, suffix: str) -> Path:
     return path
 
 
-@router.post("/validate/citygml")
+@router.post("/validate/citygml", summary="Validate a CityGML file", responses=errors(413))
 def validate_citygml_upload(
     file: UploadFile = File(..., description="CityGML 2.0 document, optionally with Energy ADE 3.0 (nrg3)"),
     engine: Engine = Query("lxml", description="lxml (fast, line numbers) or xmlschema (XPath errors, streams big files)"),
-    max_errors: int = Query(100, ge=1, le=1000),
+    max_errors: int = Query(100, ge=1, le=1000, description="Stop after this many errors"),
 ) -> dict[str, Any]:
-    """XSD validation against the offline CityGML 2.0 + GML 3.1.1 + Energy ADE 3.0 beta 7 bundle."""
+    """XSD validation against CityGML 2.0, GML 3.1.1 and Energy ADE 3.0 beta 7, fully offline.
+
+    Send the file as multipart form field `file` (at most 200 MB). The report is
+    `{valid, engine, errors: [{line, path, message}], truncated, filename}`.
+    """
     path = spool_upload(file, get_settings().UPLOAD_MAX_BYTES, suffix=".gml")
     try:
         report = validate_citygml(path, engine=engine, max_errors=max_errors)
@@ -50,12 +55,17 @@ def validate_citygml_upload(
     return asdict(report) | {"filename": file.filename}
 
 
-@router.post("/validate/cityjson")
+@router.post("/validate/cityjson", summary="Validate a CityJSON file", responses=errors(413))
 def validate_cityjson_upload(
     file: UploadFile = File(..., description="CityJSON 2.0 document"),
-    max_errors: int = Query(100, ge=1, le=1000),
+    max_errors: int = Query(100, ge=1, le=1000, description="Stop after this many errors"),
 ) -> dict[str, Any]:
-    """CityJSON 2.0 schema + extension + reference checks (offline subset of cjval)."""
+    """CityJSON 2.0 checks, fully offline: the official schema, declared extensions, vertex
+    indices, semantics and parent/child references (a subset of cjval).
+
+    Send the file as multipart form field `file` (at most 200 MB). The report is
+    `{valid, errors: [{path, message}], truncated, filename}`.
+    """
     path = spool_upload(file, get_settings().UPLOAD_MAX_BYTES, suffix=".json")
     try:
         try:

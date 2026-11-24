@@ -13,7 +13,7 @@ from app.settings import get_settings
 router = APIRouter(tags=["meta"])
 
 
-@router.get("/meta")
+@router.get("/meta", summary="Database facts")
 def get_meta(request: Request, conn: Connection = Depends(get_conn)) -> dict[str, Any]:
     """3DCityDB version, storage SRS, registered ADEs, object counts and building extent.
 

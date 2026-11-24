@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import HTTPException, Query
 
+from app.api_docs import EXAMPLE_BBOX, EXAMPLE_FUNCTION, EXAMPLE_GMLID
 from app.citydb.buildings import BuildingSelection
 from app.settings import get_settings
 
@@ -59,9 +60,10 @@ def _non_empty(values: list[str] | None, name: str) -> tuple[str, ...] | None:
 
 
 def building_selection(
-    bbox: str | None = Query(None, description="minLon,minLat,maxLon,maxLat in EPSG:4326"),
-    gmlid: list[str] | None = Query(None, description="Building gml:id; repeat for several"),
-    function: str | None = Query(None, description="Exact building function, e.g. 'residential building'"),
+    bbox: str | None = Query(None, description="minLon,minLat,maxLon,maxLat in EPSG:4326", examples=[EXAMPLE_BBOX]),
+    gmlid: list[str] | None = Query(None, description="Building gml:id; repeat for several", examples=[[EXAMPLE_GMLID]]),
+    function: str | None = Query(None, description="Exact building function, e.g. 'residential building'",
+                                 examples=[EXAMPLE_FUNCTION]),
 ) -> BuildingSelection:
     """FastAPI dependency turning query parameters into a BuildingSelection."""
     gmlids = _non_empty(gmlid, "gmlid")

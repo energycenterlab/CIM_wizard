@@ -16,6 +16,18 @@ A read-only FastAPI gateway over the Torino **3DCityDB 4.4** database (`citydb-v
 
 Interactive docs: `/docs`.
 
+## API documentation and Postman
+
+`docs/postman/` holds a Postman collection with one request per route and recorded example responses, plus two environments (`local` → `http://localhost:8012`, `server` → `http://130.192.238.11:8012`). `docs/openapi.json` is the same API as OpenAPI 3.1. Import either into Postman (Import → files), pick an environment, and the requests run as they are.
+
+Both are generated from the FastAPI app (route summaries and docstrings, `app/api_docs.py`). Regenerate them after changing a route:
+
+```bash
+cd citydb_gateway && /home/matia/anaconda3/envs/webgis/bin/python scripts/build_postman_collection.py --examples
+```
+
+`--examples` records the responses from the live database. Without it, only the requests are rebuilt. `tests/test_postman_collection.py` fails when the committed collection no longer matches the routes.
+
 ## Run locally
 
 ```bash
@@ -50,7 +62,9 @@ cd citydb_gateway && cp .env.example .env && docker compose up -d --build
 - **Energy ADE.** The writer is generic: it walks the schema mapping stored in `citydb.ade` (`app/citydb/ade_mapping.py`, `ade_ng3.py`, `app/exporters/citygml_ade.py`) and orders elements by the XSD content model (`xsd_order.py`). It works around five defects of the beta-7 mapping, listed in `ade_mapping.py`.
 - **Validation.** XSD validation uses the bundle in `schemas/xsd/`, laid out as the OGC/W3C URL tree (`scripts/build_schema_bundle.py`); no network access is used. CityJSON validation uses the official 2.0 schema in `schemas/cityjson/` and the generated extension (`scripts/build_cityjson_extension.py`).
 
-## Status (2026-11-18)
+## Status (2026-11-24)
+
+- **Deployed** at http://130.192.238.11:8012 (docs: `/docs`) from `/home/eclabuser/cim/citydb_gateway` on the server, container `citydb-gateway`, `restart: unless-stopped`. To redeploy, rsync this folder there without `.env`, then run `docker compose up -d --build`.
 
 - **Torino (65432):** exports are XSD-valid and polygon counts equal the database. All `ng3_*` tables are empty there, so the Energy ADE output is empty until the ADE data is loaded.
 - **At the 2000-building cap:**

@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.api_docs import API_DESCRIPTION, TAGS, errors
 from app.db import build_engine
 from app.routers import buildings, export, meta, validate, vis
 from app.settings import get_settings
@@ -32,11 +33,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title=settings.PROJECT_NAME,
     version=settings.VERSION,
-    description=(
-        "Read-only gateway over the Torino 3DCityDB: GeoJSON/JSON for services, "
-        "CityGML 2.0 + Energy ADE 3.0 and CityJSON for simulators, XSD validation, "
-        "and the 3DCityDB VIS layer catalogue for the visualizer."
-    ),
+    summary="Read-only API over the Torino 3DCityDB: GeoJSON/JSON, CityGML + Energy ADE, CityJSON, validation and 3D layers.",
+    description=API_DESCRIPTION,
+    openapi_tags=TAGS,
     lifespan=lifespan,
 )
 
@@ -52,8 +51,9 @@ for module in (meta, buildings, export, validate, vis):
     app.include_router(module.router, prefix=settings.API_PREFIX)
 
 
-@app.get("/health", tags=["meta"])
+@app.get("/health", tags=["meta"], summary="Health check", responses=errors(503))
 def health(request: Request) -> JSONResponse:
+    """`{"status": "ok"}` when the database answers, 503 otherwise."""
     try:
         with request.app.state.engine.connect() as conn:
             conn.execute(text("SELECT 1"))
