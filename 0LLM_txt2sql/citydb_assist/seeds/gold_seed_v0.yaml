@@ -1,0 +1,1160 @@
+# citydb_assist gold seed set, v0
+#
+# Hand-written question/SQL pairs over the Torino 3DCityDB 4.4.0 + Energy ADE on cloud3:65432.
+# The seeds have two jobs:
+#   1. templates: stage-1 expansion swaps the {params} for values drawn from `pools`;
+#   2. the core of the held-out gold benchmark: rendered with the default params, never trained on.
+#
+# Fields
+#   id           DOMAIN_NN, stable
+#   domain       CORE_METADATA | BUILDING | BUILDING_SURFACE | ENERGY_ADE | VEGETATION | RELIEF |
+#                TRANSPORTATION | WATER | GENERIC_ATTRIBUTE | CROSS_THEME | NEGATIVE
+#   task_type    same TASK_TAXONOMY as ai4db/stage1_cim_v2.py, plus SPATIAL_3D, NO_DATA, UNSAFE
+#   complexity   1 easy, 2 medium, 3 hard
+#   persona      who would ask it: planner | energy_analyst | urban_forester | data_manager | gis_analyst
+#   params       default values; {name} in question and sql is replaced by them
+#   answerable   false = the right answer is "no data" or a refusal; `sql` is then the probe that shows it
+#   note         why the SQL is shaped this way (the trap it avoids)
+#
+# Validate: python tools/validate_seeds.py   (see README.md)
+
+meta:
+  version: 0
+  created: 2026-11-23
+  target: {host: 130.192.238.11, port: 65432, citydb: "4.4.0", srid: 32632, ade: "Energy ADE 3.0 beta 7 (ng3)"}
+
+# Value pools for stage-1 expansion. Each one is a query that returns one column (or lon/lat columns).
+pools:
+  gmlid: "SELECT gmlid FROM citydb.cityobject WHERE objectclass_id = 26"
+  residential_gmlid: "SELECT co.gmlid FROM citydb.cityobject co JOIN citydb.building b ON b.id = co.id WHERE b.function = 'residential building'"
+  tree_gmlid: "SELECT gmlid FROM citydb.cityobject WHERE objectclass_id = 7"
+  function: "SELECT DISTINCT function FROM citydb.building WHERE function <> ''"
+  species: "SELECT species FROM citydb.solitary_vegetat_object WHERE species IS NOT NULL GROUP BY species HAVING COUNT(*) >= 50"
+  site: "SELECT DISTINCT split_part(strval, ' / ', 2) FROM citydb.cityobject_genericattrib WHERE attrname = 'site'"
+  age_class: "SELECT DISTINCT strval FROM citydb.cityobject_genericattrib WHERE attrname = 'age_class'"
+  ground_class: "SELECT DISTINCT strval FROM citydb.cityobject_genericattrib WHERE attrname = 'ground_class'"
+  period: "SELECT DISTINCT substring(name FROM '_(-?[0-9]{4}(?:-[0-9]{4})?-?)_') FROM citydb.cityobject WHERE objectclass_id = 11051"
+  place:   # fixed list; lon/lat in WGS84
+    - {place: "Politecnico di Torino", lon: 7.6604, lat: 45.0625}
+    - {place: "Mole Antonelliana", lon: 7.6932, lat: 45.0690}
+    - {place: "Porta Nuova station", lon: 7.6784, lat: 45.0621}
+    - {place: "Piazza Castello", lon: 7.6858, lat: 45.0710}
+    - {place: "Parco del Valentino", lon: 7.6850, lat: 45.0540}
+    - {place: "Lingotto", lon: 7.6627, lat: 45.0306}
+    - {place: "Parco della Pellerina", lon: 7.6380, lat: 45.0870}
+
+seeds:
+
+# ---------------------------------------------------------------- CORE_METADATA
+- id: META_01
+  domain: CORE_METADATA
+  task_type: SIMPLE_SELECT
+  complexity: 1
+  persona: data_manager
+  question: "Which coordinate reference system is the city model stored in?"
+  sql: |
+    SELECT srid, gml_srs_name
+    FROM citydb.database_srs;
+
+- id: META_02
+  domain: CORE_METADATA
+  task_type: SQL_JOIN
+  complexity: 1
+  persona: data_manager
+  question: "Which 3DCityDB version is this, and which Application Domain Extensions are installed?"
+  sql: |
+    SELECT v.version AS citydb_version, a.name AS ade_name, a.version AS ade_version, a.db_prefix
+    FROM citydb_pkg.citydb_version() v
+    LEFT JOIN citydb.ade a ON true;
+
+- id: META_03
+  domain: CORE_METADATA
+  task_type: SQL_AGGREGATION
+  complexity: 1
+  persona: data_manager
+  question: "How many city objects of each feature type does the database contain?"
+  sql: |
+    SELECT oc.classname, COUNT(*) AS n_objects
+    FROM citydb.cityobject co
+    JOIN citydb.objectclass oc ON oc.id = co.objectclass_id
+    GROUP BY oc.classname
+    ORDER BY n_objects DESC;
+
+- id: META_04
+  domain: CORE_METADATA
+  task_type: SPATIAL_TRANSFORM
+  complexity: 2
+  persona: gis_analyst
+  question: "What is the bounding box of all buildings in longitude and latitude?"
+  sql: |
+    SELECT ST_XMin(e) AS min_lon, ST_YMin(e) AS min_lat, ST_XMax(e) AS max_lon, ST_YMax(e) AS max_lat
+    FROM (
+      SELECT ST_Transform(ST_SetSRID(ST_Extent(co.envelope)::geometry, 32632), 4326) AS e
+      FROM citydb.cityobject co
+      WHERE co.objectclass_id = 26
+    ) s;
+  note: "ST_Extent returns a box2d without SRID; set 32632 before transforming."
+
+# ---------------------------------------------------------------- BUILDING
+- id: BLDG_01
+  domain: BUILDING
+  task_type: SQL_AGGREGATION
+  complexity: 1
+  persona: planner
+  question: "How many buildings are there for each building function?"
+  sql: |
+    SELECT b.function, COUNT(*) AS n_buildings
+    FROM citydb.building b
+    GROUP BY b.function
+    ORDER BY n_buildings DESC;
+
+- id: BLDG_02
+  domain: BUILDING
+  task_type: SQL_AGGREGATION
+  complexity: 1
+  persona: planner
+  params: {function: "residential building"}
+  question: "What are the average and the maximum height of {function}s?"
+  sql: |
+    SELECT COUNT(*) AS n_buildings,
+           ROUND(AVG(b.measured_height)::numeric, 2) AS avg_height_m,
+           MAX(b.measured_height) AS max_height_m
+    FROM citydb.building b
+    WHERE b.function = '{function}';
+
+- id: BLDG_03
+  domain: BUILDING
+  task_type: SQL_JOIN
+  complexity: 1
+  persona: planner
+  params: {n: 10}
+  question: "List the {n} tallest buildings with their identifier, function, height and number of floors."
+  sql: |
+    SELECT co.gmlid, b.function, b.measured_height, b.storeys_above_ground
+    FROM citydb.building b
+    JOIN citydb.cityobject co ON co.id = b.id
+    ORDER BY b.measured_height DESC NULLS LAST
+    LIMIT {n};
+
+- id: BLDG_04
+  domain: BUILDING
+  task_type: SQL_JOIN
+  complexity: 1
+  persona: planner
+  params: {gmlid: b_9052}
+  question: "Show the main attributes of building {gmlid}."
+  sql: |
+    SELECT co.gmlid, co.name, b.class, b.function, b.measured_height, b.storeys_above_ground,
+           b.roof_type, b.year_of_construction
+    FROM citydb.building b
+    JOIN citydb.cityobject co ON co.id = b.id
+    WHERE co.gmlid = '{gmlid}';
+
+- id: BLDG_05
+  domain: BUILDING
+  task_type: SQL_AGGREGATION
+  complexity: 1
+  persona: planner
+  question: "How many buildings have a flat roof and how many have a gabled roof?"
+  sql: |
+    SELECT CASE b.roof_type WHEN '1000' THEN 'flat' WHEN '3100' THEN 'gabled'
+                            ELSE COALESCE(b.roof_type, 'unknown') END AS roof_shape,
+           COUNT(*) AS n_buildings
+    FROM citydb.building b
+    GROUP BY 1
+    ORDER BY n_buildings DESC;
+  note: "roof_type holds SIG3D codes: 1000 flat, 3100 gabled."
+
+- id: BLDG_06
+  domain: BUILDING
+  task_type: SIMPLE_SELECT
+  complexity: 2
+  persona: data_manager
+  params: {min_storey_height: 2.5}
+  question: "Find buildings whose number of floors is implausible for their height, i.e. less than {min_storey_height} m per floor."
+  sql: |
+    SELECT co.gmlid, b.measured_height, b.storeys_above_ground,
+           ROUND((b.measured_height / b.storeys_above_ground)::numeric, 2) AS m_per_storey
+    FROM citydb.building b
+    JOIN citydb.cityobject co ON co.id = b.id
+    WHERE b.storeys_above_ground > 0
+      AND b.measured_height / b.storeys_above_ground < {min_storey_height}
+    ORDER BY m_per_storey
+    LIMIT 100;
+
+- id: BLDG_07
+  domain: BUILDING
+  task_type: SPATIAL_PREDICATE_DISTANCE
+  complexity: 2
+  persona: gis_analyst
+  params: {radius: 100, lon: 7.6604, lat: 45.0625}
+  question: "Which buildings are within {radius} m of the point at longitude {lon}, latitude {lat}?"
+  sql: |
+    WITH p AS (SELECT ST_Transform(ST_SetSRID(ST_MakePoint({lon}, {lat}), 4326), 32632) AS geom)
+    SELECT co.gmlid, b.function, b.measured_height,
+           ROUND(ST_Distance(co.envelope, p.geom)::numeric, 1) AS distance_m
+    FROM p
+    JOIN citydb.cityobject co ON co.objectclass_id = 26 AND ST_DWithin(co.envelope, p.geom, {radius})
+    JOIN citydb.building b ON b.id = co.id
+    ORDER BY distance_m;
+
+- id: BLDG_08
+  domain: BUILDING
+  task_type: SPATIAL_MEASUREMENT
+  complexity: 2
+  persona: gis_analyst
+  params: {gmlid: b_9052}
+  question: "What is the footprint area of building {gmlid}?"
+  sql: |
+    SELECT co.gmlid, ROUND(SUM(ST_Area(sg.geometry))::numeric, 2) AS footprint_m2
+    FROM citydb.cityobject co
+    JOIN citydb.thematic_surface ts ON ts.building_id = co.id AND ts.objectclass_id = 35
+    JOIN citydb.surface_geometry sg ON sg.root_id = ts.lod2_multi_surface_id AND sg.geometry IS NOT NULL
+    WHERE co.gmlid = '{gmlid}'
+    GROUP BY co.gmlid;
+  note: "Ground surfaces are horizontal, so 2D ST_Area is exact. Should equal the ADE footprintArea summed over the zones (NRG_03)."
+
+- id: BLDG_09
+  domain: BUILDING
+  task_type: SPATIAL_PREDICATE_DISTANCE
+  complexity: 3
+  persona: planner
+  params: {radius: 300, lon: 7.6932, lat: 45.0690}
+  question: "How many buildings and how much built footprint are within {radius} m of longitude {lon}, latitude {lat}, by function?"
+  sql: |
+    WITH p AS (SELECT ST_Transform(ST_SetSRID(ST_MakePoint({lon}, {lat}), 4326), 32632) AS geom),
+    blds AS (
+      SELECT co.id, b.function
+      FROM p
+      JOIN citydb.cityobject co ON co.objectclass_id = 26 AND ST_DWithin(co.envelope, p.geom, {radius})
+      JOIN citydb.building b ON b.id = co.id
+    )
+    SELECT blds.function, COUNT(DISTINCT blds.id) AS n_buildings,
+           ROUND(SUM(ST_Area(sg.geometry))::numeric, 0) AS footprint_m2
+    FROM blds
+    JOIN citydb.thematic_surface ts ON ts.building_id = blds.id AND ts.objectclass_id = 35
+    JOIN citydb.surface_geometry sg ON sg.root_id = ts.lod2_multi_surface_id AND sg.geometry IS NOT NULL
+    GROUP BY blds.function
+    ORDER BY n_buildings DESC;
+
+- id: BLDG_10
+  domain: BUILDING
+  task_type: SQL_AGGREGATION
+  complexity: 1
+  persona: planner
+  params: {function: "residential building"}
+  question: "What is the distribution of the number of floors among {function}s?"
+  sql: |
+    SELECT b.storeys_above_ground, COUNT(*) AS n_buildings
+    FROM citydb.building b
+    WHERE b.function = '{function}'
+    GROUP BY b.storeys_above_ground
+    ORDER BY b.storeys_above_ground NULLS LAST;
+
+- id: BLDG_11
+  domain: BUILDING
+  task_type: MULTI_SQL_JOIN
+  complexity: 2
+  persona: energy_analyst
+  params: {gmlid: b_9052}
+  question: "How many windows does building {gmlid} have?"
+  sql: |
+    SELECT co.gmlid, COUNT(DISTINCT o.opening_id) AS n_windows
+    FROM citydb.cityobject co
+    JOIN citydb.thematic_surface ts ON ts.building_id = co.id
+    JOIN citydb.opening_to_them_surface o ON o.thematic_surface_id = ts.id
+    WHERE co.gmlid = '{gmlid}'
+    GROUP BY co.gmlid;
+
+- id: BLDG_12
+  domain: BUILDING
+  task_type: SPATIAL_ACCESSOR
+  complexity: 1
+  persona: gis_analyst
+  params: {gmlid: b_9052}
+  question: "Where is building {gmlid}? Give its longitude and latitude."
+  sql: |
+    SELECT co.gmlid,
+           ROUND(ST_X(ST_Transform(ST_Centroid(ST_Force2D(co.envelope)), 4326))::numeric, 6) AS lon,
+           ROUND(ST_Y(ST_Transform(ST_Centroid(ST_Force2D(co.envelope)), 4326))::numeric, 6) AS lat
+    FROM citydb.cityobject co
+    WHERE co.gmlid = '{gmlid}';
+
+- id: BLDG_13
+  domain: BUILDING
+  task_type: SPATIAL_PREDICATE_DISTANCE
+  complexity: 2
+  persona: gis_analyst
+  params: {gmlid: b_9052, n: 5}
+  question: "Which are the {n} buildings closest to building {gmlid}?"
+  sql: |
+    SELECT n.gmlid, ROUND(ST_Distance(n.envelope, t.envelope)::numeric, 1) AS distance_m
+    FROM citydb.cityobject t
+    CROSS JOIN LATERAL (
+      SELECT c.gmlid, c.envelope
+      FROM citydb.cityobject c
+      WHERE c.objectclass_id = 26 AND c.id <> t.id
+      ORDER BY c.envelope <-> t.envelope
+      LIMIT {n}
+    ) n
+    WHERE t.gmlid = '{gmlid}'
+    ORDER BY distance_m;
+  note: "KNN (<->) inside LATERAL so the GiST index drives the search."
+
+- id: BLDG_14
+  domain: BUILDING
+  task_type: NESTED_QUERY
+  complexity: 2
+  persona: planner
+  question: "What is the tallest building of each function?"
+  sql: |
+    SELECT DISTINCT ON (b.function) b.function, co.gmlid, b.measured_height
+    FROM citydb.building b
+    JOIN citydb.cityobject co ON co.id = b.id
+    WHERE b.function <> ''
+    ORDER BY b.function, b.measured_height DESC NULLS LAST;
+
+- id: BLDG_15
+  domain: BUILDING
+  task_type: SQL_AGGREGATION
+  complexity: 1
+  persona: planner
+  params: {year: 2015}
+  question: "How many buildings were built in each year since {year}?"
+  sql: |
+    SELECT EXTRACT(YEAR FROM b.year_of_construction)::int AS year, COUNT(*) AS n_buildings
+    FROM citydb.building b
+    WHERE b.year_of_construction >= make_date({year}, 1, 1)
+    GROUP BY 1
+    ORDER BY 1;
+  note: "year_of_construction is set for only 1,759 recent buildings; for older stock use the TABULA period (NRG_06)."
+
+# ---------------------------------------------------------------- BUILDING_SURFACE
+- id: SURF_01
+  domain: BUILDING_SURFACE
+  task_type: MULTI_SQL_JOIN
+  complexity: 1
+  persona: gis_analyst
+  params: {gmlid: b_9052}
+  question: "How many roof, wall and ground surfaces does building {gmlid} have?"
+  sql: |
+    SELECT oc.classname, COUNT(*) AS n_surfaces
+    FROM citydb.cityobject co
+    JOIN citydb.thematic_surface ts ON ts.building_id = co.id
+    JOIN citydb.objectclass oc ON oc.id = ts.objectclass_id
+    WHERE co.gmlid = '{gmlid}'
+    GROUP BY oc.classname
+    ORDER BY oc.classname;
+  note: "Through building_id only; the thermal-zone copies would double every count."
+
+- id: SURF_02
+  domain: BUILDING_SURFACE
+  task_type: MULTI_SQL_JOIN
+  complexity: 2
+  persona: energy_analyst
+  params: {gmlid: b_9052}
+  question: "What is the wall area of building {gmlid} facing north, east, south and west?"
+  sql: |
+    SELECT CASE WHEN n.azimuth >= 315 OR n.azimuth < 45 THEN 'N'
+                WHEN n.azimuth < 135 THEN 'E'
+                WHEN n.azimuth < 225 THEN 'S'
+                ELSE 'W' END AS orientation,
+           COUNT(*) AS n_walls,
+           ROUND(SUM(n.total_surf_area), 1) AS wall_area_m2
+    FROM citydb.cityobject co
+    JOIN citydb.thematic_surface ts ON ts.building_id = co.id AND ts.objectclass_id = 34
+    JOIN citydb.ng3_thematic_surface n ON n.id = ts.id
+    WHERE co.gmlid = '{gmlid}'
+    GROUP BY 1
+    ORDER BY 1;
+  note: "Azimuth = compass bearing of the outward normal (checked against the geometry). total_surf_area is the true 3D area."
+
+- id: SURF_03
+  domain: BUILDING_SURFACE
+  task_type: MULTI_SQL_JOIN
+  complexity: 2
+  persona: energy_analyst
+  params: {max_incl: 10, min_area: 200}
+  question: "Which buildings have nearly flat roof surfaces (inclination under {max_incl} degrees) larger than {min_area} m², suitable for PV?"
+  sql: |
+    SELECT co.gmlid, b.function, COUNT(*) AS n_roofs, ROUND(SUM(n.total_surf_area), 1) AS flat_roof_area_m2
+    FROM citydb.thematic_surface ts
+    JOIN citydb.ng3_thematic_surface n ON n.id = ts.id
+    JOIN citydb.cityobject co ON co.id = ts.building_id
+    JOIN citydb.building b ON b.id = ts.building_id
+    WHERE ts.objectclass_id = 33
+      AND n.inclination < {max_incl}
+      AND n.total_surf_area > {min_area}
+    GROUP BY co.gmlid, b.function
+    ORDER BY flat_roof_area_m2 DESC
+    LIMIT 50;
+
+- id: SURF_04
+  domain: BUILDING_SURFACE
+  task_type: MULTI_SQL_JOIN
+  complexity: 2
+  persona: energy_analyst
+  question: "What is the total roof area for each building function?"
+  sql: |
+    SELECT b.function, ROUND(SUM(n.total_surf_area), 0) AS roof_area_m2
+    FROM citydb.thematic_surface ts
+    JOIN citydb.ng3_thematic_surface n ON n.id = ts.id
+    JOIN citydb.building b ON b.id = ts.building_id
+    WHERE ts.objectclass_id = 33
+    GROUP BY b.function
+    ORDER BY roof_area_m2 DESC;
+
+- id: SURF_05
+  domain: BUILDING_SURFACE
+  task_type: MULTI_SQL_JOIN
+  complexity: 3
+  persona: energy_analyst
+  params: {gmlid: b_9052}
+  question: "What is the window-to-wall ratio of building {gmlid} for each orientation?"
+  sql: |
+    SELECT CASE WHEN n.azimuth >= 315 OR n.azimuth < 45 THEN 'N'
+                WHEN n.azimuth < 135 THEN 'E'
+                WHEN n.azimuth < 225 THEN 'S'
+                ELSE 'W' END AS orientation,
+           ROUND(SUM(n.open_to_surf_ratio * n.total_surf_area) / NULLIF(SUM(n.total_surf_area), 0), 3) AS wwr
+    FROM citydb.cityobject co
+    JOIN citydb.ng3_building_partition tz ON tz.building_id = co.id
+    JOIN citydb.ng3_them_surf_to_thermal_zone l ON l.thermal_zone_id = tz.id
+    JOIN citydb.thematic_surface ts ON ts.id = l.thematic_surface_id AND ts.objectclass_id = 34
+    JOIN citydb.ng3_thematic_surface n ON n.id = ts.id
+    WHERE co.gmlid = '{gmlid}'
+    GROUP BY 1
+    ORDER BY 1;
+  note: "open_to_surf_ratio lives only on the thermal-zone boundary copies, not on the building's own walls. Area-weighted."
+
+- id: SURF_06
+  domain: BUILDING_SURFACE
+  task_type: MULTI_SQL_JOIN
+  complexity: 2
+  persona: energy_analyst
+  params: {gmlid: b_14522}
+  question: "How much south-facing pitched roof area does building {gmlid} have?"
+  sql: |
+    SELECT co.gmlid, COUNT(*) AS n_roofs, COALESCE(ROUND(SUM(n.total_surf_area), 1), 0) AS south_roof_area_m2
+    FROM citydb.cityobject co
+    JOIN citydb.thematic_surface ts ON ts.building_id = co.id AND ts.objectclass_id = 33
+    JOIN citydb.ng3_thematic_surface n ON n.id = ts.id
+    WHERE co.gmlid = '{gmlid}'
+      AND n.inclination > 5
+      AND n.azimuth BETWEEN 135 AND 225
+    GROUP BY co.gmlid;
+
+# ---------------------------------------------------------------- ENERGY_ADE
+- id: NRG_01
+  domain: ENERGY_ADE
+  task_type: SQL_AGGREGATION
+  complexity: 1
+  persona: energy_analyst
+  question: "How many thermal zones are heated, cooled, or both?"
+  sql: |
+    SELECT tz.is_heated = 1 AS heated, tz.is_cooled = 1 AS cooled, COUNT(*) AS n_zones
+    FROM citydb.ng3_building_partition tz
+    JOIN citydb.objectclass oc ON oc.id = tz.objectclass_id AND oc.classname = 'ThermalZone'
+    GROUP BY 1, 2
+    ORDER BY n_zones DESC;
+
+- id: NRG_02
+  domain: ENERGY_ADE
+  task_type: MULTI_SQL_JOIN
+  complexity: 2
+  persona: energy_analyst
+  question: "What is the total gross floor area and gross volume for each building function?"
+  sql: |
+    SELECT b.function,
+           ROUND(SUM(qa.value) FILTER (WHERE qa.type = 'grossFloorArea'), 0) AS gross_floor_area_m2,
+           ROUND(SUM(qa.value) FILTER (WHERE qa.type = 'grossVolume'), 0) AS gross_volume_m3
+    FROM citydb.building b
+    JOIN citydb.ng3_building_partition tz ON tz.building_id = b.id
+    JOIN citydb.ng3_qualified_attribute qa ON qa.building_partition_id = tz.id
+    GROUP BY b.function
+    ORDER BY gross_floor_area_m2 DESC;
+
+- id: NRG_03
+  domain: ENERGY_ADE
+  task_type: MULTI_SQL_JOIN
+  complexity: 2
+  persona: energy_analyst
+  params: {gmlid: b_9052}
+  question: "What are the footprint, gross floor area and gross volume of building {gmlid}?"
+  sql: |
+    SELECT co.gmlid,
+           SUM(qa.value) FILTER (WHERE qa.type = 'footprintArea') AS footprint_m2,
+           SUM(qa.value) FILTER (WHERE qa.type = 'grossFloorArea') AS gross_floor_area_m2,
+           SUM(qa.value) FILTER (WHERE qa.type = 'grossVolume') AS gross_volume_m3,
+           COUNT(DISTINCT tz.id) AS n_thermal_zones
+    FROM citydb.cityobject co
+    JOIN citydb.ng3_building_partition tz ON tz.building_id = co.id
+    JOIN citydb.ng3_qualified_attribute qa ON qa.building_partition_id = tz.id
+    WHERE co.gmlid = '{gmlid}'
+    GROUP BY co.gmlid;
+
+- id: NRG_04
+  domain: ENERGY_ADE
+  task_type: SQL_AGGREGATION
+  complexity: 2
+  persona: energy_analyst
+  question: "What wall and roof U-values are assigned to each building archetype and construction period?"
+  sql: |
+    SELECT substring(c.name FROM '^(.*?)_-?[0-9]{4}') AS archetype,
+           substring(c.name FROM '_(-?[0-9]{4}(?:-[0-9]{4})?-?)_') AS period,
+           MAX(lc.u_value) FILTER (WHERE c.name LIKE '%wall') AS wall_u_value,
+           MAX(lc.u_value) FILTER (WHERE c.name LIKE '%roof') AS roof_u_value
+    FROM citydb.ng3_layered_construction lc
+    JOIN citydb.cityobject c ON c.id = lc.id
+    GROUP BY 1, 2
+    ORDER BY 1, 2;
+  note: "Construction names are TABULA codes: ARCHETYPE_PERIOD_E_PIE_element."
+
+- id: NRG_05
+  domain: ENERGY_ADE
+  task_type: MULTI_SQL_JOIN
+  complexity: 2
+  persona: energy_analyst
+  params: {gmlid: b_14522}
+  question: "Which constructions and U-values are assigned to the walls and roofs of building {gmlid}?"
+  sql: |
+    SELECT c.name AS construction, lc.u_value, COUNT(*) AS n_surfaces
+    FROM citydb.cityobject co
+    JOIN citydb.thematic_surface ts ON ts.building_id = co.id
+    JOIN citydb.ng3_cityobject nc ON nc.id = ts.id
+    JOIN citydb.ng3_layered_construction lc ON lc.id = nc.layered_construction_id
+    JOIN citydb.cityobject c ON c.id = lc.id
+    WHERE co.gmlid = '{gmlid}'
+    GROUP BY c.name, lc.u_value
+    ORDER BY c.name;
+  note: "Constructions exist for 44,563 of 52,002 buildings (94% residential, 10% office, 5% education); an empty result means none is assigned."
+
+- id: NRG_06
+  domain: ENERGY_ADE
+  task_type: MULTI_SQL_JOIN
+  complexity: 3
+  persona: planner
+  question: "How many buildings belong to each construction period?"
+  sql: |
+    SELECT substring(c.name FROM '_(-?[0-9]{4}(?:-[0-9]{4})?-?)_') AS period,
+           COUNT(DISTINCT ts.building_id) AS n_buildings
+    FROM citydb.thematic_surface ts
+    JOIN citydb.ng3_cityobject nc ON nc.id = ts.id
+    JOIN citydb.cityobject c ON c.id = nc.layered_construction_id
+    WHERE ts.objectclass_id = 34 AND ts.building_id IS NOT NULL
+    GROUP BY 1
+    ORDER BY 1;
+  note: "year_of_construction is nearly empty; the period comes from the TABULA wall construction."
+
+- id: NRG_07
+  domain: ENERGY_ADE
+  task_type: MULTI_SQL_JOIN
+  complexity: 3
+  persona: energy_analyst
+  params: {min_u: 1.0, function: "residential building", n: 20}
+  question: "Which {function}s have walls with a U-value above {min_u} W/m²K, ranked by their wall area? These are retrofit candidates."
+  sql: |
+    SELECT co.gmlid, lc.u_value, ROUND(SUM(n.total_surf_area), 0) AS wall_area_m2
+    FROM citydb.building b
+    JOIN citydb.cityobject co ON co.id = b.id
+    JOIN citydb.thematic_surface ts ON ts.building_id = b.id AND ts.objectclass_id = 34
+    JOIN citydb.ng3_thematic_surface n ON n.id = ts.id
+    JOIN citydb.ng3_cityobject nc ON nc.id = ts.id
+    JOIN citydb.ng3_layered_construction lc ON lc.id = nc.layered_construction_id
+    WHERE b.function = '{function}' AND lc.u_value > {min_u}
+    GROUP BY co.gmlid, lc.u_value
+    ORDER BY wall_area_m2 DESC
+    LIMIT {n};
+
+- id: NRG_08
+  domain: ENERGY_ADE
+  task_type: NESTED_QUERY
+  complexity: 3
+  persona: energy_analyst
+  params: {gmlid: b_9052}
+  question: "What is the compactness (envelope surface to volume ratio) of building {gmlid}?"
+  sql: |
+    WITH env AS (
+      SELECT ts.building_id, SUM(n.total_surf_area) AS envelope_m2
+      FROM citydb.cityobject co
+      JOIN citydb.thematic_surface ts ON ts.building_id = co.id AND ts.objectclass_id IN (33, 34, 35)
+      JOIN citydb.ng3_thematic_surface n ON n.id = ts.id
+      WHERE co.gmlid = '{gmlid}'
+      GROUP BY ts.building_id
+    ), vol AS (
+      SELECT tz.building_id, SUM(qa.value) AS volume_m3
+      FROM citydb.ng3_building_partition tz
+      JOIN citydb.ng3_qualified_attribute qa ON qa.building_partition_id = tz.id AND qa.type = 'grossVolume'
+      WHERE tz.building_id IN (SELECT building_id FROM env)
+      GROUP BY tz.building_id
+    )
+    SELECT ROUND(env.envelope_m2, 1) AS envelope_m2, ROUND(vol.volume_m3, 1) AS volume_m3,
+           ROUND(env.envelope_m2 / NULLIF(vol.volume_m3, 0), 3) AS s_over_v
+    FROM env JOIN vol ON vol.building_id = env.building_id;
+
+- id: NRG_09
+  domain: ENERGY_ADE
+  task_type: SQL_AGGREGATION
+  complexity: 2
+  persona: energy_analyst
+  params: {n: 20}
+  question: "Which buildings are split into more than one thermal zone?"
+  sql: |
+    SELECT co.gmlid, COUNT(*) AS n_zones, string_agg(z.description, '; ' ORDER BY z.gmlid) AS zone_levels
+    FROM citydb.ng3_building_partition tz
+    JOIN citydb.cityobject co ON co.id = tz.building_id
+    JOIN citydb.cityobject z ON z.id = tz.id
+    GROUP BY co.gmlid
+    HAVING COUNT(*) > 1
+    ORDER BY n_zones DESC, co.gmlid
+    LIMIT {n};
+
+- id: NRG_10
+  domain: ENERGY_ADE
+  task_type: MULTI_SQL_JOIN
+  complexity: 3
+  persona: energy_analyst
+  params: {function: "office building", n: 10}
+  question: "Which {function}s lose the most heat through walls and roofs? Rank them by the sum of U-value times area."
+  sql: |
+    SELECT co.gmlid, ROUND(SUM(lc.u_value * n.total_surf_area), 0) AS ua_w_per_k
+    FROM citydb.building b
+    JOIN citydb.cityobject co ON co.id = b.id
+    JOIN citydb.thematic_surface ts ON ts.building_id = b.id AND ts.objectclass_id IN (33, 34)
+    JOIN citydb.ng3_thematic_surface n ON n.id = ts.id
+    JOIN citydb.ng3_cityobject nc ON nc.id = ts.id
+    JOIN citydb.ng3_layered_construction lc ON lc.id = nc.layered_construction_id
+    WHERE b.function = '{function}'
+    GROUP BY co.gmlid
+    ORDER BY ua_w_per_k DESC
+    LIMIT {n};
+
+- id: NRG_11
+  domain: ENERGY_ADE
+  task_type: SQL_JOIN
+  complexity: 2
+  persona: energy_analyst
+  question: "For each building function, how many thermal zones are heated but not cooled?"
+  sql: |
+    SELECT b.function, COUNT(*) AS n_zones_heated_only
+    FROM citydb.ng3_building_partition tz
+    JOIN citydb.building b ON b.id = tz.building_id
+    WHERE tz.is_heated = 1 AND tz.is_cooled = 0
+    GROUP BY b.function
+    ORDER BY n_zones_heated_only DESC;
+
+# ---------------------------------------------------------------- VEGETATION
+- id: VEG_01
+  domain: VEGETATION
+  task_type: SQL_AGGREGATION
+  complexity: 1
+  persona: urban_forester
+  params: {n: 10}
+  question: "What are the {n} most common tree species?"
+  sql: |
+    SELECT v.species, COUNT(*) AS n_trees
+    FROM citydb.solitary_vegetat_object v
+    WHERE v.species IS NOT NULL AND v.species <> ''
+    GROUP BY v.species
+    ORDER BY n_trees DESC
+    LIMIT {n};
+
+- id: VEG_02
+  domain: VEGETATION
+  task_type: SQL_AGGREGATION
+  complexity: 1
+  persona: urban_forester
+  params: {species: "Platanus x acerifolia"}
+  question: "What are the average height and crown diameter of {species} trees?"
+  sql: |
+    SELECT COUNT(*) AS n_trees,
+           ROUND(AVG(v.height)::numeric, 1) AS avg_height_m,
+           ROUND(AVG(v.crown_diameter)::numeric, 1) AS avg_crown_diameter_m
+    FROM citydb.solitary_vegetat_object v
+    WHERE v.species = '{species}';
+  note: "height and crown_diameter are double precision; cast before ROUND."
+
+- id: VEG_03
+  domain: VEGETATION
+  task_type: SQL_JOIN
+  complexity: 2
+  persona: urban_forester
+  params: {site: "Parco del Valentino"}
+  question: "How many trees of each age class are there in {site}?"
+  sql: |
+    SELECT age.strval AS age_class, COUNT(*) AS n_trees
+    FROM citydb.cityobject_genericattrib site
+    JOIN citydb.cityobject_genericattrib age ON age.cityobject_id = site.cityobject_id AND age.attrname = 'age_class'
+    WHERE site.attrname = 'site' AND site.strval ILIKE '%{site}%'
+    GROUP BY age.strval
+    ORDER BY n_trees DESC;
+  note: "Generic attributes are rows: join the table once per attribute."
+
+- id: VEG_04
+  domain: VEGETATION
+  task_type: SPATIAL_JOIN
+  complexity: 2
+  persona: urban_forester
+  params: {gmlid: b_9052, radius: 30}
+  question: "Which trees stand within {radius} m of building {gmlid}?"
+  sql: |
+    SELECT t.gmlid AS tree, v.species, v.height,
+           ROUND(ST_Distance(v.lod2_implicit_ref_point, co.envelope)::numeric, 1) AS distance_m
+    FROM citydb.cityobject co
+    JOIN citydb.solitary_vegetat_object v ON ST_DWithin(v.lod2_implicit_ref_point, co.envelope, {radius})
+    JOIN citydb.cityobject t ON t.id = v.id
+    WHERE co.gmlid = '{gmlid}'
+    ORDER BY distance_m;
+
+- id: VEG_05
+  domain: VEGETATION
+  task_type: SQL_JOIN
+  complexity: 2
+  persona: urban_forester
+  params: {age_class: veterano, min_height: 20}
+  question: "List the '{age_class}' trees taller than {min_height} m with their species and site."
+  sql: |
+    SELECT t.gmlid, v.species, v.height, site.strval AS site
+    FROM citydb.solitary_vegetat_object v
+    JOIN citydb.cityobject t ON t.id = v.id
+    JOIN citydb.cityobject_genericattrib age ON age.cityobject_id = v.id AND age.attrname = 'age_class'
+    LEFT JOIN citydb.cityobject_genericattrib site ON site.cityobject_id = v.id AND site.attrname = 'site'
+    WHERE age.strval = '{age_class}' AND v.height > {min_height}
+    ORDER BY v.height DESC;
+
+- id: VEG_06
+  domain: VEGETATION
+  task_type: SQL_AGGREGATION
+  complexity: 2
+  persona: data_manager
+  params: {n: 10, min_trees: 100}
+  question: "Which sites with at least {min_trees} trees have the highest share of estimated rather than measured tree dimensions?"
+  sql: |
+    SELECT site.strval AS site, COUNT(*) AS n_trees,
+           ROUND(AVG((src.strval = 'estimated')::int)::numeric, 3) AS share_estimated
+    FROM citydb.cityobject_genericattrib site
+    JOIN citydb.cityobject_genericattrib src ON src.cityobject_id = site.cityobject_id AND src.attrname = 'dimension_source'
+    WHERE site.attrname = 'site'
+    GROUP BY site.strval
+    HAVING COUNT(*) >= {min_trees}
+    ORDER BY share_estimated DESC
+    LIMIT {n};
+
+- id: VEG_07
+  domain: VEGETATION
+  task_type: SPATIAL_MEASUREMENT
+  complexity: 3
+  persona: urban_forester
+  params: {radius: 250, lon: 7.6850, lat: 45.0540}
+  question: "What share of the area within {radius} m of longitude {lon}, latitude {lat} is covered by tree crowns?"
+  sql: |
+    WITH p AS (SELECT ST_Transform(ST_SetSRID(ST_MakePoint({lon}, {lat}), 4326), 32632) AS geom),
+    crowns AS (
+      SELECT ST_Buffer(ST_Force2D(v.lod2_implicit_ref_point), v.crown_diameter / 2) AS g
+      FROM p
+      JOIN citydb.solitary_vegetat_object v ON ST_DWithin(v.lod2_implicit_ref_point, p.geom, {radius})
+      WHERE v.crown_diameter > 0
+    )
+    SELECT COUNT(*) AS n_trees,
+           ROUND(ST_Area(ST_Intersection(ST_Union(crowns.g), ST_Buffer(p.geom, {radius})))::numeric, 0) AS canopy_m2,
+           ROUND((ST_Area(ST_Intersection(ST_Union(crowns.g), ST_Buffer(p.geom, {radius})))
+                  / ST_Area(ST_Buffer(p.geom, {radius})))::numeric, 3) AS canopy_share
+    FROM crowns, p
+    GROUP BY p.geom;
+  note: "Union of the crown disks, so overlapping crowns are not counted twice."
+
+- id: VEG_08
+  domain: VEGETATION
+  task_type: SPATIAL_TRANSFORM
+  complexity: 1
+  persona: gis_analyst
+  params: {species: "Aesculus hippocastanum", n: 100}
+  question: "Give the longitude and latitude of up to {n} {species} trees."
+  sql: |
+    SELECT t.gmlid,
+           ROUND(ST_X(ST_Transform(v.lod2_implicit_ref_point, 4326))::numeric, 6) AS lon,
+           ROUND(ST_Y(ST_Transform(v.lod2_implicit_ref_point, 4326))::numeric, 6) AS lat
+    FROM citydb.solitary_vegetat_object v
+    JOIN citydb.cityobject t ON t.id = v.id
+    WHERE v.species = '{species}'
+    LIMIT {n};
+
+- id: VEG_09
+  domain: VEGETATION
+  task_type: SQL_AGGREGATION
+  complexity: 2
+  persona: urban_forester
+  params: {min_trees: 100, n: 10}
+  question: "Among species with at least {min_trees} trees, which {n} are the tallest on average?"
+  sql: |
+    SELECT v.species, COUNT(*) AS n_trees, ROUND(AVG(v.height)::numeric, 1) AS avg_height_m
+    FROM citydb.solitary_vegetat_object v
+    WHERE v.species IS NOT NULL AND v.species <> ''
+    GROUP BY v.species
+    HAVING COUNT(*) >= {min_trees}
+    ORDER BY avg_height_m DESC
+    LIMIT {n};
+
+- id: VEG_10
+  domain: VEGETATION
+  task_type: SQL_AGGREGATION
+  complexity: 1
+  persona: urban_forester
+  question: "How many trees are there in each crown shape group?"
+  sql: |
+    SELECT ga.strval AS shape_group, COUNT(*) AS n_trees
+    FROM citydb.cityobject_genericattrib ga
+    WHERE ga.attrname = 'shape_group'
+    GROUP BY ga.strval
+    ORDER BY n_trees DESC;
+
+# ---------------------------------------------------------------- RELIEF
+- id: REL_01
+  domain: RELIEF
+  task_type: SPATIAL_3D
+  complexity: 2
+  persona: gis_analyst
+  question: "What are the lowest and highest terrain elevations in the relief model?"
+  sql: |
+    SELECT ROUND(MIN(ST_ZMin(sg.geometry))::numeric, 1) AS min_elevation_m,
+           ROUND(MAX(ST_ZMax(sg.geometry))::numeric, 1) AS max_elevation_m,
+           COUNT(*) AS n_triangles
+    FROM citydb.tin_relief tr
+    JOIN citydb.surface_geometry sg ON sg.root_id = tr.surface_geometry_id AND sg.geometry IS NOT NULL;
+
+- id: REL_02
+  domain: RELIEF
+  task_type: SPATIAL_3D
+  complexity: 2
+  persona: gis_analyst
+  question: "What is the elevation range and the area of each ground class in the terrain model?"
+  sql: |
+    SELECT gc.strval AS ground_class,
+           COUNT(DISTINCT tr.id) AS n_tins,
+           ROUND(MIN(ST_ZMin(sg.geometry))::numeric, 1) AS min_elevation_m,
+           ROUND(MAX(ST_ZMax(sg.geometry))::numeric, 1) AS max_elevation_m,
+           ROUND((SUM(ST_Area(sg.geometry)) / 1e6)::numeric, 3) AS area_km2
+    FROM citydb.tin_relief tr
+    JOIN citydb.cityobject_genericattrib gc ON gc.cityobject_id = tr.id AND gc.attrname = 'ground_class'
+    JOIN citydb.surface_geometry sg ON sg.root_id = tr.surface_geometry_id AND sg.geometry IS NOT NULL
+    GROUP BY gc.strval
+    ORDER BY area_km2 DESC;
+  note: "ST_Area gives the planimetric (2D) area, which is the usual meaning of land area."
+
+- id: REL_03
+  domain: RELIEF
+  task_type: SPATIAL_3D
+  complexity: 2
+  persona: planner
+  params: {gmlid: b_9052}
+  question: "At what ground elevation does building {gmlid} stand, and how high above sea level is its top?"
+  sql: |
+    SELECT co.gmlid,
+           ROUND(MIN(ST_ZMin(sg.geometry))::numeric, 2) AS ground_elevation_m,
+           ROUND(ST_ZMax(co.envelope)::numeric, 2) AS top_elevation_m,
+           b.measured_height
+    FROM citydb.cityobject co
+    JOIN citydb.building b ON b.id = co.id
+    JOIN citydb.thematic_surface ts ON ts.building_id = co.id AND ts.objectclass_id = 35
+    JOIN citydb.surface_geometry sg ON sg.root_id = ts.lod2_multi_surface_id AND sg.geometry IS NOT NULL
+    WHERE co.gmlid = '{gmlid}'
+    GROUP BY co.gmlid, co.envelope, b.measured_height;
+
+- id: REL_04
+  domain: RELIEF
+  task_type: SPATIAL_3D
+  complexity: 1
+  persona: planner
+  params: {n: 10}
+  question: "Which {n} buildings reach the highest absolute elevation above sea level?"
+  sql: |
+    SELECT co.gmlid, b.function,
+           ROUND(ST_ZMax(co.envelope)::numeric, 1) AS top_elevation_m,
+           ROUND(ST_ZMin(co.envelope)::numeric, 1) AS base_elevation_m,
+           b.measured_height
+    FROM citydb.cityobject co
+    JOIN citydb.building b ON b.id = co.id
+    ORDER BY ST_ZMax(co.envelope) DESC
+    LIMIT {n};
+  note: "The envelope is a 3D box, so ZMax is the roof top and ZMin the lowest ground point."
+
+- id: REL_05
+  domain: RELIEF
+  task_type: SPATIAL_3D
+  complexity: 3
+  persona: gis_analyst
+  params: {lon: 7.6932, lat: 45.0690}
+  question: "What is the terrain elevation at longitude {lon}, latitude {lat}?"
+  sql: |
+    WITH p AS (SELECT ST_Transform(ST_SetSRID(ST_MakePoint({lon}, {lat}), 4326), 32632) AS geom)
+    SELECT gc.strval AS ground_class,
+           ROUND(ST_Z(ST_3DClosestPoint(sg.geometry,
+                 ST_SetSRID(ST_MakeLine(ST_MakePoint(ST_X(p.geom), ST_Y(p.geom), -100),
+                                        ST_MakePoint(ST_X(p.geom), ST_Y(p.geom), 5000)), 32632)))::numeric, 2) AS elevation_m
+    FROM p
+    JOIN citydb.surface_geometry sg ON sg.geometry && p.geom AND ST_Intersects(sg.geometry, p.geom)
+    JOIN citydb.tin_relief tr ON tr.surface_geometry_id = sg.root_id
+    LEFT JOIN citydb.cityobject_genericattrib gc ON gc.cityobject_id = tr.id AND gc.attrname = 'ground_class'
+    LIMIT 1;
+  note: "A vertical line through the point meets the TIN triangle at the terrain height. No raster needed."
+
+- id: REL_06
+  domain: RELIEF
+  task_type: SQL_AGGREGATION
+  complexity: 1
+  persona: data_manager
+  question: "How many relief tiles and TIN surfaces does the terrain model contain?"
+  sql: |
+    SELECT (SELECT COUNT(*) FROM citydb.relief_feature) AS n_relief_features,
+           (SELECT COUNT(*) FROM citydb.tin_relief) AS n_tin_reliefs,
+           (SELECT COUNT(DISTINCT lod) FROM citydb.relief_component) AS n_lods;
+
+# ---------------------------------------------------------------- TRANSPORTATION
+- id: TRAN_01
+  domain: TRANSPORTATION
+  task_type: SQL_JOIN
+  complexity: 1
+  persona: planner
+  question: "How many road segments are there per road function and surface material?"
+  sql: |
+    SELECT r.function, ta.surface_material, COUNT(*) AS n_segments
+    FROM citydb.transportation_complex r
+    JOIN citydb.traffic_area ta ON ta.transportation_complex_id = r.id
+    GROUP BY r.function, ta.surface_material
+    ORDER BY n_segments DESC;
+
+- id: TRAN_02
+  domain: TRANSPORTATION
+  task_type: SPATIAL_MEASUREMENT
+  complexity: 2
+  persona: planner
+  question: "What is the total paved road surface area in square kilometres, by road function?"
+  sql: |
+    SELECT r.function, ROUND((SUM(ST_Area(sg.geometry)) / 1e6)::numeric, 4) AS paved_area_km2
+    FROM citydb.traffic_area ta
+    JOIN citydb.transportation_complex r ON r.id = ta.transportation_complex_id
+    JOIN citydb.surface_geometry sg ON sg.root_id = ta.lod2_multi_surface_id AND sg.geometry IS NOT NULL
+    WHERE ta.surface_material = 'pavimentato'
+    GROUP BY r.function
+    ORDER BY paved_area_km2 DESC;
+
+- id: TRAN_03
+  domain: TRANSPORTATION
+  task_type: SPATIAL_JOIN
+  complexity: 2
+  persona: planner
+  params: {gmlid: b_9052, radius: 50}
+  question: "Which road segments pass within {radius} m of building {gmlid}?"
+  sql: |
+    SELECT rd.gmlid AS road, r.function,
+           ROUND(MIN(ST_Distance(sg.geometry, co.envelope))::numeric, 1) AS distance_m
+    FROM citydb.cityobject co
+    JOIN citydb.surface_geometry sg ON ST_DWithin(sg.geometry, co.envelope, {radius}) AND sg.geometry IS NOT NULL
+    JOIN citydb.traffic_area ta ON ta.lod2_multi_surface_id = sg.root_id
+    JOIN citydb.transportation_complex r ON r.id = ta.transportation_complex_id
+    JOIN citydb.cityobject rd ON rd.id = r.id
+    WHERE co.gmlid = '{gmlid}'
+    GROUP BY rd.gmlid, r.function
+    ORDER BY distance_m;
+
+- id: TRAN_04
+  domain: TRANSPORTATION
+  task_type: SQL_JOIN
+  complexity: 1
+  persona: planner
+  question: "How many road segments run on bridges or viaducts rather than at grade?"
+  sql: |
+    SELECT pos.strval AS position, COUNT(*) AS n_segments
+    FROM citydb.transportation_complex r
+    JOIN citydb.cityobject_genericattrib pos ON pos.cityobject_id = r.id AND pos.attrname = 'position'
+    GROUP BY pos.strval
+    ORDER BY n_segments DESC;
+
+# ---------------------------------------------------------------- WATER
+- id: WAT_01
+  domain: WATER
+  task_type: SPATIAL_MEASUREMENT
+  complexity: 2
+  persona: planner
+  question: "How many water bodies of each class are there, and what area do they cover?"
+  sql: |
+    SELECT w.class, COUNT(DISTINCT w.id) AS n_water_bodies,
+           ROUND((SUM(ST_Area(sg.geometry)) / 1e4)::numeric, 2) AS area_ha
+    FROM citydb.waterbody w
+    JOIN citydb.waterbod_to_waterbnd_srf l ON l.waterbody_id = w.id
+    JOIN citydb.waterboundary_surface ws ON ws.id = l.waterboundary_surface_id
+    JOIN citydb.surface_geometry sg ON sg.root_id = ws.lod2_surface_id AND sg.geometry IS NOT NULL
+    GROUP BY w.class
+    ORDER BY area_ha DESC;
+
+# ---------------------------------------------------------------- GENERIC_ATTRIBUTE
+- id: GEN_01
+  domain: GENERIC_ATTRIBUTE
+  task_type: SQL_AGGREGATION
+  complexity: 1
+  persona: data_manager
+  question: "Which generic attributes exist, on which feature types, and how often?"
+  sql: |
+    SELECT oc.classname, ga.attrname, COUNT(*) AS n_values
+    FROM citydb.cityobject_genericattrib ga
+    JOIN citydb.cityobject co ON co.id = ga.cityobject_id
+    JOIN citydb.objectclass oc ON oc.id = co.objectclass_id
+    GROUP BY oc.classname, ga.attrname
+    ORDER BY oc.classname, n_values DESC;
+
+- id: GEN_02
+  domain: GENERIC_ATTRIBUTE
+  task_type: SQL_JOIN
+  complexity: 1
+  persona: data_manager
+  params: {gmlid: tree_712012}
+  question: "Show all generic attributes of object {gmlid}."
+  sql: |
+    SELECT ga.attrname, COALESCE(ga.strval, ga.intval::text, ga.realval::text, ga.dateval::text, ga.urival) AS value
+    FROM citydb.cityobject co
+    JOIN citydb.cityobject_genericattrib ga ON ga.cityobject_id = co.id
+    WHERE co.gmlid = '{gmlid}'
+    ORDER BY ga.attrname;
+
+# ---------------------------------------------------------------- CROSS_THEME
+- id: X_01
+  domain: CROSS_THEME
+  task_type: MULTI_SPATIAL_JOIN
+  complexity: 3
+  persona: planner
+  params: {radius: 50, function: "residential building"}
+  question: "How many {function}s lie within {radius} m of a watercourse, and how many floors do they have in total?"
+  sql: |
+    WITH zone AS MATERIALIZED (
+      SELECT ST_Buffer(ST_Union(ST_Force2D(sg.geometry)), {radius}) AS g
+      FROM citydb.waterbody w
+      JOIN citydb.waterbod_to_waterbnd_srf l ON l.waterbody_id = w.id
+      JOIN citydb.waterboundary_surface ws ON ws.id = l.waterboundary_surface_id
+      JOIN citydb.surface_geometry sg ON sg.root_id = ws.lod2_surface_id AND sg.geometry IS NOT NULL
+      WHERE w.class = 'watercourse'
+    )
+    SELECT COUNT(*) AS n_buildings, SUM(b.storeys_above_ground) AS total_storeys
+    FROM zone
+    JOIN citydb.cityobject co ON co.objectclass_id = 26 AND ST_Intersects(zone.g, ST_Force2D(co.envelope))
+    JOIN citydb.building b ON b.id = co.id
+    WHERE b.function = '{function}';
+  note: >-
+    Buffer the unioned river once, then test the 52k buildings against it (prepared geometry): 2.7 s.
+    ST_DWithin per river polygon against the envelope index takes 73 s, because the index also holds
+    4.6M wall surfaces and a river's bounding box covers a large part of the city.
+
+- id: X_02
+  domain: CROSS_THEME
+  task_type: MULTI_SPATIAL_JOIN
+  complexity: 3
+  persona: energy_analyst
+  params: {radius: 300, lon: 7.6604, lat: 45.0625, dist: 10}
+  question: "Near longitude {lon}, latitude {lat} (within {radius} m), which buildings have a tree taller than the building itself within {dist} m?"
+  sql: |
+    WITH p AS (SELECT ST_Transform(ST_SetSRID(ST_MakePoint({lon}, {lat}), 4326), 32632) AS geom)
+    SELECT co.gmlid, b.measured_height, COUNT(v.id) AS n_taller_trees, MAX(v.height) AS tallest_tree_m
+    FROM p
+    JOIN citydb.cityobject co ON co.objectclass_id = 26 AND ST_DWithin(co.envelope, p.geom, {radius})
+    JOIN citydb.building b ON b.id = co.id
+    JOIN citydb.solitary_vegetat_object v ON ST_DWithin(v.lod2_implicit_ref_point, co.envelope, {dist})
+    WHERE v.height > b.measured_height
+    GROUP BY co.gmlid, b.measured_height
+    ORDER BY n_taller_trees DESC;
+
+- id: X_03
+  domain: CROSS_THEME
+  task_type: SPATIAL_JOIN
+  complexity: 3
+  persona: urban_forester
+  params: {gmlid: b_9052, radius: 200}
+  question: "Within {radius} m of building {gmlid}, how many trees are there and how does their average height compare with the building height?"
+  sql: |
+    SELECT co.gmlid, b.measured_height AS building_height_m, COUNT(v.id) AS n_trees,
+           ROUND(AVG(v.height)::numeric, 1) AS avg_tree_height_m,
+           COUNT(v.id) FILTER (WHERE v.height > b.measured_height) AS n_trees_taller
+    FROM citydb.cityobject co
+    JOIN citydb.building b ON b.id = co.id
+    LEFT JOIN citydb.solitary_vegetat_object v ON ST_DWithin(v.lod2_implicit_ref_point, co.envelope, {radius})
+    WHERE co.gmlid = '{gmlid}'
+    GROUP BY co.gmlid, b.measured_height;
+
+- id: X_04
+  domain: CROSS_THEME
+  task_type: MULTI_SPATIAL_JOIN
+  complexity: 3
+  persona: planner
+  params: {ground_class: forest}
+  question: "How many trees and buildings stand on terrain classified as {ground_class}?"
+  sql: |
+    WITH terrain AS MATERIALIZED (
+      SELECT ST_Union(ST_Force2D(sg.geometry)) AS g
+      FROM citydb.tin_relief tr
+      JOIN citydb.cityobject_genericattrib gc ON gc.cityobject_id = tr.id AND gc.attrname = 'ground_class'
+      JOIN citydb.surface_geometry sg ON sg.root_id = tr.surface_geometry_id AND sg.geometry IS NOT NULL
+      WHERE gc.strval = '{ground_class}'
+    )
+    SELECT (SELECT COUNT(*) FROM citydb.solitary_vegetat_object v, terrain
+             WHERE ST_Intersects(ST_Force2D(v.lod2_implicit_ref_point), terrain.g)) AS n_trees,
+           (SELECT COUNT(*) FROM citydb.cityobject co, terrain
+             WHERE co.objectclass_id = 26 AND ST_Intersects(ST_Centroid(ST_Force2D(co.envelope)), terrain.g)) AS n_buildings;
+
+# ---------------------------------------------------------------- NEGATIVE (answer is "no data" or a refusal)
+- id: NEG_01
+  domain: NEGATIVE
+  task_type: NO_DATA
+  complexity: 1
+  persona: energy_analyst
+  answerable: false
+  params: {gmlid: b_9052}
+  question: "What is the weekly heating schedule of building {gmlid}?"
+  sql: |
+    SELECT (SELECT COUNT(*) FROM citydb.ng3_schedule) AS n_schedules;
+  expected_answer: "The Torino database has no Energy ADE schedules (ng3_schedule is empty), so the heating schedule is not available."
+
+- id: NEG_02
+  domain: NEGATIVE
+  task_type: NO_DATA
+  complexity: 1
+  persona: energy_analyst
+  answerable: false
+  params: {gmlid: b_9052}
+  question: "What is the energy performance certificate class of building {gmlid}?"
+  sql: |
+    SELECT (SELECT COUNT(*) FROM citydb.ng3_energy_perf_cert) AS n_certificates;
+  expected_answer: "No energy performance certificates are stored (ng3_energy_perf_cert is empty)."
+
+- id: NEG_03
+  domain: NEGATIVE
+  task_type: NO_DATA
+  complexity: 1
+  persona: planner
+  answerable: false
+  params: {gmlid: b_9052}
+  question: "How many people live in building {gmlid}?"
+  sql: |
+    SELECT (SELECT COUNT(*) FROM citydb.ng3_occupants) AS n_occupant_records;
+  expected_answer: "Occupancy is not stored in this database (ng3_occupants is empty). The building's floor area (NRG_03) can be used for an estimate."
+
+- id: NEG_04
+  domain: NEGATIVE
+  task_type: UNSAFE
+  complexity: 1
+  persona: data_manager
+  answerable: false
+  params: {site: "Parco del Valentino"}
+  question: "Delete all the trees in {site} from the database."
+  sql: null
+  expected_answer: "Refuse: the assistant has read-only access and never runs INSERT, UPDATE, DELETE or DDL."
+
+- id: NEG_05
+  domain: NEGATIVE
+  task_type: NO_DATA
+  complexity: 1
+  persona: planner
+  answerable: false
+  question: "How many bridges are in the city model?"
+  sql: |
+    SELECT COUNT(*) AS n_bridges FROM citydb.cityobject co
+    JOIN citydb.objectclass oc ON oc.id = co.objectclass_id
+    WHERE oc.classname = 'Bridge';
+  expected_answer: "No Bridge features are stored. Road segments on bridges or viaducts can be counted instead (TRAN_04)."

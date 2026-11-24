@@ -119,3 +119,6 @@ env_info_modeler/core_logic/bdtre/*.zip
 # URBEM archetype bundle (the extracted PDFs are tracked)
 env_info_modeler/core_logic/archetipi_urbem.zip
 env_info_modeler/core_logic/archetipi_urbem/archetipi_urbem.zip
+
+
+env_info_modeler/core_logic/dani_datasets/
