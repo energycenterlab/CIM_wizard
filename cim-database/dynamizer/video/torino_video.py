@@ -11,6 +11,11 @@ rendered deterministically in headless Chrome (SwiftShader WebGL): for each fram
 the clocks are set, the script waits until every layer has loaded its tiles and the add-ons have
 applied their colours, then takes a screenshot. Nothing on the server changes.
 
+Storyboard (v3): bird's view over the centre -> Parco del Valentino, the street trees through a
+year -> the Energy Center, its zones through a July day -> east across the Po to the hill, where
+the light comes from the sun and runs from dawn to the photo's time on 30 November (the slope in
+the photo is in view, so its tiles are loaded) -> down to eye level on the west bank.
+
 The flight ends on the west bank of the Po near Ponte Balbis, 1.7 m above the riverside path,
 looking at Ponte Isabella and the hill: the viewpoint of the photo in <out_dir>/po_photo.jpg (PHOTO=
 to use another file). The camera pose and lens were fitted to the photo (EYE below). The last
@@ -34,7 +39,7 @@ import tempfile
 import time
 import urllib.request
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
@@ -71,84 +76,116 @@ EYE = {"lon": 7.678601, "lat": 45.042403, "z": 216.97, "heading": 69.0, "pitch":
        "target": (7.685702, 45.044329, 262.58), "range": 600.0, "fov": 49.22, "ground": 215.27}
 PHOTO_BOX = (160, 0, 960, 720)       # x, y, w, h of the photo's frame inside the video frame
 
+# The daylight shot circles this point on the hill's west slope, 1.5 km from the photo's camera in
+# the photo's direction (lon, lat, alt [m]; the ground is about 370 m there). The camera stays over
+# the west bank, 1.6 km away and 700 m up: the river at the bottom of the frame, the slope seen in
+# the photo in the middle, the crest and the sky at the top. So the slope's tiles load before the
+# camera goes down to the photo's viewpoint, which is almost straight below the end of the orbit.
+HILL = (7.6965, 45.0450, 370.0)
+
 # ---------------------------------------------------------------------------------------------
-# Storyboard. Camera keyframes orbit a target: (t [s], lon, lat, alt [m], heading, pitch [deg],
-# range [m], horizontal fov [deg]). Every channel is interpolated with PCHIP (smooth, no
-# overshoot); range in log. From the Energy Center on, the camera keeps turning left.
+# Storyboard (v3). Camera keyframes orbit a target: (t [s], lon, lat, alt [m], heading, pitch
+# [deg], range [m], horizontal fov [deg]). Every channel is interpolated with PCHIP (smooth, no
+# overshoot); range in log. The camera turns right until the end of the Valentino orbit, then left.
 # ---------------------------------------------------------------------------------------------
 CAMERA = [
-    # establishing: almost top-down over the centre, turning and tilting towards the horizon
-    (0.0,  7.6800, 45.0665, 240, 10,   -50, 2000, 60),
-    (6.0,  7.6835, 45.0685, 245, 40,   -40, 1600, 60),
+    # bird's view: almost top-down over the centre, turning and tilting towards the horizon
+    (0.0,  7.6800, 45.0665, 240, 10,  -50, 2000, 60),
+    (6.0,  7.6835, 45.0685, 245, 40,  -40, 1600, 60),
     # Piazza Castello and the Mole
-    (10.0, 7.6870, 45.0700, 260, 70,   -27, 1100, 60),
-    (14.0, 7.6915, 45.0695, 290, 105,  -18, 620,  60),
+    (10.0, 7.6870, 45.0700, 260, 70,  -27, 1100, 60),
+    (14.0, 7.6915, 45.0695, 290, 105, -18, 620,  60),
+    # south along the Po to Parco del Valentino; orbit the castle while the trees run through a year
+    (16.0, 7.6895, 45.0610, 245, 150, -38, 900,  60),
+    (18.0, 7.6862, 45.0545, 240, 190, -30, 800,  60),
+    (23.5, 7.6862, 45.0535, 240, 260, -28, 640,  60),
+    (29.0, 7.6855, 45.0515, 238, 330, -30, 700,  60),
     # west across the city to the Energy Center (Politecnico); orbit while a July day runs
-    (17.5, 7.6740, 45.0670, 260, 190,  -48, 1150, 60),
-    (21.0, 7.6566, 45.0675, 255, 215,  -33, 185,  60),
-    (30.0, 7.6564, 45.0675, 255, 140,  -31, 170,  60),
-    # south-east to Parco del Valentino; slow orbit while the trees run through a year
-    (32.5, 7.6730, 45.0600, 250, 50,   -52, 1250, 60),
-    (35.0, 7.6862, 45.0545, 240, -30,  -30, 800,  60),
-    (40.5, 7.6862, 45.0535, 240, -100, -28, 640,  60),
-    (46.0, 7.6855, 45.0515, 238, -170, -30, 700,  60),
-    # down the Po over Ponte Isabella, round to the west bank, down to eye level
-    (50.0, 7.6849, 45.0450, 222, -210, -28, 750,  60),
-    (53.5, *EYE["target"], -285, -12, 600, 56),
-    (56.5, *EYE["target"], EYE["heading"], EYE["pitch"], EYE["range"], EYE["fov"]),
-    (57.8, *EYE["target"], EYE["heading"], EYE["pitch"], EYE["range"], EYE["fov"]),
+    (31.5, 7.6730, 45.0600, 250, 290, -50, 1250, 60),
+    (34.5, 7.6566, 45.0675, 255, 215, -33, 185,  60),
+    (44.0, 7.6564, 45.0675, 255, 140, -31, 170,  60),
+    # east-south-east across the city and the Po to the hill
+    (47.0, 7.6780, 45.0560, 240, 128, -42, 1400, 60),
+    # daylight: orbit the hill's west slope while the sun runs from dawn to the photo's time
+    (50.0, *HILL, 120, -12, 1600, 60),
+    (56.0, *HILL, 95,  -11, 1600, 60),
+    (62.0, *HILL, 69,  -10, 1600, 60),
+    # back over the river to the west bank, down to eye level, facing the hill as in the photo
+    (64.5, *EYE["target"], EYE["heading"], -10, 600, 56),
+    (67.5, *EYE["target"], EYE["heading"], EYE["pitch"], EYE["range"], EYE["fov"]),
+    (69.0, *EYE["target"], EYE["heading"], EYE["pitch"], EYE["range"], EYE["fov"]),
 ]
-T_ARRIVE = 56.5
-EYE_TILES = (52.0, EYE["ground"])    # from this time on, load the KML tiles around a low camera
-DURATION = 67.5
+T_ARRIVE = 67.5
+# Low-camera tile frame (EYE_FRAME_JS): from time t on, the KML tiles in the view wedge, up to
+# `range` ahead, while the camera is less than `above` metres over the river: (t, range, above).
+# The daylight orbit flies 490 m over it; at eye level the wedge is the one that worked in v2.
+EYE_TILES = [(48.0, 3000, 700), (64.5, 2500, 450)]
+DURATION = 79.0
 
-# Cesium clock (Energy Center zones, windows, street lamps): (t0, t1, iso0, iso1) linear pieces,
-# held between. Daytime throughout; the sky and the light do not follow it (see SETUP_JS).
-CLOCK = [
-    (0.0,  19.5, "2025-07-21T06:00:00Z", "2025-07-21T06:00:00Z"),   # 21 July 2025, 07:00 UTC+1
-    (19.5, 30.0, "2025-07-21T06:00:00Z", "2025-07-21T19:00:00Z"),   # zones 07:00 -> 20:00
-    (30.5, DURATION, "2026-11-30T11:00:00Z", "2026-11-30T11:00:00Z"),   # Mon 30 Nov 2026, 12:00
+# The light: a light that follows the camera, as in v2, until SUN_ON[0]; then it turns into the
+# sunlight at the Cesium clock time by SUN_ON[1], with the sky and shadows following it.
+# SUN=0 keeps the camera light throughout; SHADOWS=0 renders the sunlight without shadows.
+SUN_ON = (47.5, 50.0)
+SUN_DAY = "2026-11-30"                 # the day of the photo comparison (Monday)
+SUN_FROM = "08:15"                     # local time (UTC+1) at the start of the daylight shot: sun 3° up
+DAYLIGHT = (50.0, 61.5)                # the clock runs SUN_FROM -> the photo's time in this window
+DEFAULT_PHOTO_TIME = "12:00"           # local; PHOTO_TIME=HH:MM or the photo's EXIF time overrides it
+
+# Cesium clock (Energy Center zones, windows, street lamps, and the sun from SUN_ON on):
+# (t0, t1, iso0, iso1) linear pieces, held between. The daylight piece is added by clock_pieces().
+CLOCK_FIXED = [
+    (0.0,  33.5, "2025-07-21T06:00:00Z", "2025-07-21T06:00:00Z"),   # 21 July 2025, 07:00 UTC+1
+    (33.5, 44.0, "2025-07-21T06:00:00Z", "2025-07-21T19:00:00Z"),   # zones 07:00 -> 20:00
 ]
-# Tree time (crown colours, yearly cycle): July while the zones run, then a year and four months
-# to 30 November, the date the model is compared with the photo.
+CLOCK_JUMP = 46.8                      # to 30 November, once the Energy Center is out of view
+# Tree time (crown colours, yearly cycle): a year at Valentino, from July back to July, so the
+# trees are in leaf for the July day at the Energy Center; then on to 30 November on the way to the hill.
 TREE_CLOCK = [
-    (0.0,  33.5, "2025-07-21T11:00:00Z", "2025-07-21T11:00:00Z"),
-    (33.5, 34.5, "2025-07-21T11:00:00Z", "2025-09-15T11:00:00Z"),
-    (34.5, 37.5, "2025-09-15T11:00:00Z", "2025-12-10T11:00:00Z"),   # autumn colours, slower
-    (37.5, 38.5, "2025-12-10T11:00:00Z", "2026-03-10T11:00:00Z"),   # bare
-    (38.5, 41.0, "2026-03-10T11:00:00Z", "2026-05-25T11:00:00Z"),   # blossom and leaf-out
-    (41.0, 42.0, "2026-05-25T11:00:00Z", "2026-09-15T11:00:00Z"),
-    (42.0, 45.5, "2026-09-15T11:00:00Z", "2026-11-30T11:00:00Z"),   # autumn again, to 30 Nov
+    (0.0,  19.0, "2025-07-21T11:00:00Z", "2025-07-21T11:00:00Z"),
+    (19.0, 20.0, "2025-07-21T11:00:00Z", "2025-09-15T11:00:00Z"),
+    (20.0, 23.0, "2025-09-15T11:00:00Z", "2025-12-10T11:00:00Z"),   # autumn colours, slower
+    (23.0, 24.0, "2025-12-10T11:00:00Z", "2026-03-10T11:00:00Z"),   # bare
+    (24.0, 26.5, "2026-03-10T11:00:00Z", "2026-05-25T11:00:00Z"),   # blossom and leaf-out
+    (26.5, 27.5, "2026-05-25T11:00:00Z", "2026-07-21T11:00:00Z"),   # summer again
+    (44.5, 45.5, "2026-07-21T11:00:00Z", "2026-09-15T11:00:00Z"),
+    (45.5, 49.0, "2026-09-15T11:00:00Z", "2026-11-30T11:00:00Z"),   # autumn, to 30 November
 ]
 
-# Captions: (t_in, t_out, heading, detail). Fade 0.6 s.
+# Captions: (t_in, t_out, heading, detail). Fade 0.6 s. "%PHOTO_TIME%" and "%SHADOWS%" are replaced
+# (see caption_text: with SUN=0 the daylight caption says the light follows the camera).
 CAPTIONS = [
     (0.6, 8.5, "Torino digital twin",
      "3DCityDB 4.4 · CityGML 2.0 · Energy ADE 3.0 · Dynamizer ADE"),
-    (9.0, 15.5, "Buildings, windows, roads and landmarks",
+    (9.0, 14.8, "Buildings, windows, roads and landmarks",
      "LoD2 city model + 3D Tiles landmarks: Piazza Castello, Mole Antonelliana"),
-    (19.5, 30.0, "Energy Center: 41 thermal zones, 21 July 2025",
+    (17.0, 29.5, "104,969 street trees through the year",
+     "Parco del Valentino · 36 crown colour classes, one Dynamizer each (TimeseriesML keyframes)"),
+    (33.0, 44.0, "Energy Center: 41 thermal zones, 21 July 2025",
      "Zone air temperature 07:00–20:00 (EnergyPlus) · zone → Dynamizer → SensorConnection → cim_ts"),
-    (33.5, 46.5, "104,969 street trees through the year",
-     "36 crown colour classes · one Dynamizer each (TimeseriesML keyframes)"),
-    (47.5, 57.8, "Down to eye level by the Po",
+    (44.6, 49.6, "Across the Po to the hill",
+     "Tree colours on to 30 November · the hill's buildings, relief and trees"),
+    (50.4, 61.8, "Daylight on the hill, 30 November",
+     "Light from the sun's position at the clock time, dawn to %PHOTO_TIME%%SHADOWS%"),
+    (63.0, 69.0, "Down to eye level by the Po",
      "West bank near Ponte Balbis, 1.7 m above the path · Ponte Isabella and the hill ahead"),
 ]
-TREE_CHIP = (33.5, 46.8)       # date + season chip with tree swatches
-EC_CHIP = (19.5, 30.0)         # time chip with temperature legend
-WIPE = (58.0, 60.0)            # model -> photo, inside the photo's frame
-SPLIT = (61.0, 61.6)           # fade to photo | model side by side, held to the end
+TREE_CHIPS = [(17.5, 29.8), (44.3, 49.6)]   # date + season chip with tree swatches
+EC_CHIP = (33.0, 44.0)                      # time chip with temperature legend
+SUN_CHIP = (50.0, 66.8)                     # time of day + sun position
+WIPE = (T_ARRIVE + 1.5, T_ARRIVE + 3.5)     # model -> photo, inside the photo's frame
+SPLIT = (T_ARRIVE + 4.5, T_ARRIVE + 5.1)    # fade to photo | model side by side, held to the end
 
 COMPARE_TEXT = {
     "title": "Photo and digital twin from the same viewpoint",
     "sub": "Po, west bank near Ponte Balbis · eye height 1.7 m · heading 69° · 38° lens (phone 2×)",
     "photo": "late November",
-    "model": "30 November, tree colours from the Dynamizers",
+    "model": "30 November, %PHOTO_TIME% · sunlight at that time, tree colours from the Dynamizers",
     "notes": ["In both: the river and its banks, the far bank and the hill with its villas; "
               "Ponte Isabella is in the same place, but the model has only its flat road deck",
               "Not in the model: the woods on the hill (only the 104,969 street trees are mapped), "
               "the bridge's arches, reflections and clouds"],
 }
+OUTPUT = "torino_digital_twin_v3.mp4"
 
 
 @dataclass
@@ -162,8 +199,10 @@ class Frame:
     cap_alpha: float
     chip: str | None
     chip_alpha: float
-    eye: float | None        # ground height for the eye-level tile frame, or None
+    eye: tuple | None        # (ground height, range, max height above it) for the low-camera tile frame
     compare: dict | None     # {"wipe": 0..1, "shade": 0..1, "split": 0..1} in the last seconds
+    sun: float = 0.0         # 0: light follows the camera, 1: sunlight at the clock time
+    shadows: bool = False
 
 
 def _iso(dt: datetime) -> str:
@@ -172,6 +211,47 @@ def _iso(dt: datetime) -> str:
 
 def _parse(iso: str) -> datetime:
     return datetime.fromisoformat(iso.replace("Z", "+00:00"))
+
+
+def _local(hhmm: str) -> datetime:
+    """HH:MM local time (UTC+1, as the add-ons) on SUN_DAY."""
+    return datetime.fromisoformat(f"{SUN_DAY}T{hhmm}:00+01:00")
+
+
+def photo_time(out: Path) -> tuple[str, str]:
+    """(HH:MM local, where it came from): PHOTO_TIME, else the photo's EXIF time, else 12:00.
+    The final view is lit by the sun at that time of day on SUN_DAY."""
+    if os.environ.get("PHOTO_TIME"):
+        hhmm, src = os.environ["PHOTO_TIME"].strip()[:5], "PHOTO_TIME"
+    else:
+        hhmm, src = DEFAULT_PHOTO_TIME, "default"
+        p = photo_path(out)
+        if p.exists():
+            from PIL import Image
+            exif = Image.open(p).getexif()
+            raw = exif.get_ifd(0x8769).get(36867) or exif.get(306)   # DateTimeOriginal, DateTime
+            if raw and len(str(raw).split()) == 2:
+                hhmm, src = str(raw).split()[1][:5], f"EXIF of {p.name} ({raw})"
+    t = _local(hhmm)   # validates HH:MM
+    lo, hi = _local("09:15"), _local("16:20")
+    if not lo <= t <= hi:   # keep a daylight run of an hour or more, and the sun up at the end
+        t = min(max(t, lo), hi)
+        src += f", clamped to {t:%H:%M}"
+    return t.strftime("%H:%M"), src
+
+
+def clock_pieces(photo_hhmm: str) -> list:
+    """The Cesium clock: CLOCK_FIXED, then 30 November from CLOCK_JUMP, the sun running from
+    SUN_FROM (or an hour before the photo's time, if earlier) to the photo's time in DAYLIGHT."""
+    end = _local(photo_hhmm)
+    start = min(_local(SUN_FROM), end - timedelta(hours=1))
+    return CLOCK_FIXED + [
+        (CLOCK_JUMP, DAYLIGHT[0], _iso(start), _iso(start)),
+        (DAYLIGHT[0], DAYLIGHT[1], _iso(start), _iso(end)),
+    ]
+
+
+CLOCK = clock_pieces(DEFAULT_PHOTO_TIME)
 
 
 def clock_at(t: float, pieces=None) -> str:
@@ -209,11 +289,21 @@ def compare_at(t: float) -> dict | None:
             "split": ease((t - SPLIT[0]) / (SPLIT[1] - SPLIT[0]))}
 
 
-def build_frames() -> list[Frame]:
+def caption_text(detail: str, photo_hhmm: str, sun_on: bool, shadows_on: bool) -> str:
+    if "%SHADOWS%" in detail and not sun_on:
+        return f"Dawn to {photo_hhmm} on the clock; the light follows the camera (SUN=0)"
+    return detail.replace("%PHOTO_TIME%", photo_hhmm).replace("%SHADOWS%", ", with shadows" if shadows_on else "")
+
+
+def build_frames(photo_hhmm: str = DEFAULT_PHOTO_TIME) -> list[Frame]:
+    global CLOCK
+    CLOCK = clock_pieces(photo_hhmm)
     k = np.array(CAMERA, dtype=float)
     ts = k[:, 0]
     chans = [k[:, 1], k[:, 2], k[:, 3], np.unwrap(np.radians(k[:, 4])), k[:, 5], np.log(k[:, 6]), k[:, 7]]
     interps = [PchipInterpolator(ts, c) for c in chans]
+    sun_on = os.environ.get("SUN", "1") != "0"
+    shadows_on = os.environ.get("SHADOWS", "1") != "0"
     frames = []
     n = int(round(DURATION * FPS))
     for i in range(n):
@@ -225,14 +315,19 @@ def build_frames() -> list[Frame]:
         for c in CAPTIONS:
             a = fade(t, c[0], c[1])
             if a > 0:
-                cap, ca = (c[2], c[3]), a
+                cap, ca = (c[2], caption_text(c[3], photo_hhmm, sun_on, shadows_on)), a
         chip, cha = None, 0.0
-        if fade(t, *TREE_CHIP) > 0:
-            chip, cha = "tree", fade(t, *TREE_CHIP)
-        elif fade(t, *EC_CHIP) > 0:
-            chip, cha = "ec", fade(t, *EC_CHIP)
-        eye = EYE_TILES[1] if t >= EYE_TILES[0] else None
-        frames.append(Frame(i, t, cam, clock_at(t), clock_at(t, TREE_CLOCK), cap, ca, chip, cha, eye, compare_at(t)))
+        for kind, windows in (("tree", TREE_CHIPS), ("ec", [EC_CHIP]), ("sun", [SUN_CHIP])):
+            for w in windows:
+                if fade(t, *w) > 0:
+                    chip, cha = kind, fade(t, *w)
+        eye = None
+        for t0, rng, above in EYE_TILES:
+            if t >= t0:
+                eye = (EYE["ground"], rng, above)
+        sun = ease((t - SUN_ON[0]) / (SUN_ON[1] - SUN_ON[0])) if sun_on else 0.0
+        frames.append(Frame(i, t, cam, clock_at(t), clock_at(t, TREE_CLOCK), cap, ca, chip, cha, eye,
+                            compare_at(t), sun, shadows_on and sun >= 0.5))
     return frames
 
 
@@ -274,6 +369,10 @@ OVERLAY_CSS = """
 #film .sw i { width: 16px; height: 16px; border-radius: 3px; border: 1px solid #0007; flex: none; }
 #film .bar { height: 12px; margin-top: 10px; border-radius: 2px; }
 #film .ticks { display: flex; justify-content: space-between; font-size: 12px; color: #d7e3ea; margin-top: 3px; font-variant-numeric: tabular-nums; }
+#film .day { position: relative; height: 10px; margin: 12px 0 2px; border-radius: 5px;
+  background: linear-gradient(90deg, #2b3a55, #f4a261 12%, #ffe8a3 30%, #fff6d8 50%, #ffe8a3 70%, #f4a261 88%, #2b3a55); }
+#film .day i { position: absolute; top: -4px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%;
+  background: #ffd54f; border: 2px solid #fff; box-shadow: 0 0 8px #ffb300; }
 #film .cmp { position: absolute; inset: 0; z-index: 2; }
 #film .cmp .bars { position: absolute; inset: 0; background: #0b0f14; opacity: 0;
   -webkit-mask: linear-gradient(90deg, #000 160px, transparent 160px, transparent 1120px, #000 1120px); }
@@ -364,6 +463,17 @@ OVERLAY_JS = r"""
         extra.innerHTML = '<div class="bar" style="background:linear-gradient(90deg,' + PAL.join(',') + ')"></div>' +
           '<div class="ticks"><span>' + r[0].toFixed(0) + ' °C</span><span>' + ((r[0] + r[1]) / 2).toFixed(0) +
           '</span><span>' + r[1].toFixed(0) + ' °C</span></div>';
+      } else if (o.chip === 'sun') {
+        const hm = ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2);
+        chip.querySelector('.when').textContent = d.getUTCDate() + ' ' + MONTHS_LONG[d.getUTCMonth()] + ' · ' + hm;
+        const sn = window.__sun;
+        chip.querySelector('.sub').textContent = sn
+          ? 'sun ' + Math.max(0, sn.el).toFixed(0) + '° above the horizon, azimuth ' + sn.az.toFixed(0) + '° · UTC+1'
+          : 'local time (UTC+1)';
+        // the day from 07:00 to 18:00, sunrise and sunset near the ends
+        const f = Math.max(0, Math.min(1, (d.getUTCHours() * 60 + d.getUTCMinutes() - 420) / 660));
+        extra.innerHTML = '<div class="day"><i style="left:' + (100 * f).toFixed(1) + '%"></i></div>' +
+          '<div class="ticks"><span>07:00</span><span>12:30</span><span>18:00</span></div>';
       }
     }
   };
@@ -371,11 +481,11 @@ OVERLAY_JS = r"""
 })()
 """
 
-# Eye-level shots: the client's KML tiling manager picks tiles where the screen corners hit the bare
+# Low shots: the client's KML tiling manager picks tiles where the screen corners hit the bare
 # globe (height 0), hundreds of metres ahead of a camera standing on the relief, so the tiles
-# around the viewer never load. While window.__eyeFrame = {ground, range} is set and the camera is
-# within 450 m of that ground, the frame is the view wedge from 300 m behind the camera to `range`
-# ahead, nearest tiles first.
+# around the viewer never load. While window.__eyeFrame = {ground, range, above} is set and the
+# camera is within `above` m (default 450) of that ground, the frame is the view wedge from 300 m
+# behind the camera to `range` ahead, nearest tiles first.
 EYE_FRAME_JS = r"""
 (() => {
   if (CitydbKmlTilingManager.prototype.__eyePatched) return true;
@@ -384,7 +494,7 @@ EYE_FRAME_JS = r"""
     const ef = window.__eyeFrame, cam = cesiumViewer.camera;
     if (!ef) return orig.call(this);
     const c = cam.positionCartographic;
-    if (c.height - ef.ground > 450) return orig.call(this);
+    if (c.height - ef.ground > (ef.above || 450)) return orig.call(this);
     const lon = Cesium.Math.toDegrees(c.longitude), lat = Cesium.Math.toDegrees(c.latitude);
     const mLat = 111320, mLon = 111320 * Math.cos(c.latitude), hd = cam.heading;
     const half = (cam.frustum.fov || 1.2) / 2 + 0.15, R = ef.range || 2500, back = 300;
@@ -421,8 +531,17 @@ SETUP_JS = r"""
   // no specular sky light on the zones (it washes their colours out to pastels)
   if (window.dynamizerTime && dynamizerTime.state.tileset)
     dynamizerTime.state.tileset.imageBasedLighting.imageBasedLightingFactor = new Cesium.Cartesian2(1.0, 0.0);
-  // a light that follows the camera (set per frame), so the faces in view are always lit
+  // a light that follows the camera (set per frame), so the faces in view are always lit; from
+  // SUN_ON it turns into the sunlight (FRAME_JS)
   s.light = new Cesium.DirectionalLight({direction: new Cesium.Cartesian3(0, 0, -1), intensity: %LIGHT%});
+  // shadows of the sunlight (switched on per frame): cascaded over 5 km, lighter than the default.
+  // A 4096 map: at 2048 the relief striped itself with shadow acne under the low November sun
+  // (tested on Cesium 1.110 with the Copernicus DEM as terrain); soft shadows only add dither.
+  s.shadowMap.size = 4096;
+  s.shadowMap.softShadows = false;
+  s.shadowMap.maximumDistance = 5000.0;
+  s.shadowMap.darkness = %SHADOW_DARKNESS%;
+  s.shadowMap.fadingEnabled = true;
   return true;
 })()
 """
@@ -457,24 +576,60 @@ WHY_JS = r"""
 
 FRAME_JS = r"""
 ((o) => {
-  const v = cesiumViewer, cam = v.camera, c = o.cam;
-  window.__eyeFrame = o.eye === null ? null : {ground: o.eye, range: 2500};
-  cam.frustum.fov = Cesium.Math.toRadians(c[6]);
-  cam.lookAt(Cesium.Cartesian3.fromDegrees(c[0], c[1], c[2]),
-             new Cesium.HeadingPitchRange(Cesium.Math.toRadians(c[3]), Cesium.Math.toRadians(c[4]), c[5]));
-  cam.lookAtTransform(Cesium.Matrix4.IDENTITY);
-  // light from above, behind and a little left of the camera
-  const up = Cesium.Ellipsoid.WGS84.geodeticSurfaceNormal(cam.positionWC, new Cesium.Cartesian3());
+  const C = Cesium, v = cesiumViewer, s = v.scene, cam = v.camera, c = o.cam;
+  window.__eyeFrame = o.eye === null ? null : {ground: o.eye[0], range: o.eye[1], above: o.eye[2]};
+  cam.frustum.fov = C.Math.toRadians(c[6]);
+  cam.lookAt(C.Cartesian3.fromDegrees(c[0], c[1], c[2]),
+             new C.HeadingPitchRange(C.Math.toRadians(c[3]), C.Math.toRadians(c[4]), c[5]));
+  cam.lookAtTransform(C.Matrix4.IDENTITY);
+  v.clock.currentTime = C.JulianDate.fromIso8601(o.clock);
+  // camera light: from above, behind and a little left of the camera
+  const up = C.Ellipsoid.WGS84.geodeticSurfaceNormal(cam.positionWC, new C.Cartesian3());
   const d = cam.directionWC, r = cam.rightWC;
-  const L = new Cesium.Cartesian3(d.x * 0.45 + r.x * 0.35 - up.x * 0.85,
-                                  d.y * 0.45 + r.y * 0.35 - up.y * 0.85,
-                                  d.z * 0.45 + r.z * 0.35 - up.z * 0.85);
-  v.scene.light.direction = Cesium.Cartesian3.normalize(L, L);
-  v.clock.currentTime = Cesium.JulianDate.fromIso8601(o.clock);
+  const L = new C.Cartesian3(d.x * 0.45 + r.x * 0.35 - up.x * 0.85,
+                             d.y * 0.45 + r.y * 0.35 - up.y * 0.85,
+                             d.z * 0.45 + r.z * 0.35 - up.z * 0.85);
+  C.Cartesian3.normalize(L, L);
+  let intensity = o.light, colour = C.Color.WHITE;
+  window.__sun = null;
+  if (o.sun > 0) {
+    // the sun at the clock time, computed as Cesium does for its own sun (UniformState)
+    const t = v.clock.currentTime;
+    let m = C.Transforms.computeIcrfToFixedMatrix(t, new C.Matrix3());
+    if (!m) m = C.Transforms.computeTemeToPseudoFixedMatrix(t, new C.Matrix3());
+    const sun = C.Simon1994PlanetaryPositions.computeSunPositionInEarthInertialFrame(t, new C.Cartesian3());
+    C.Matrix3.multiplyByVector(m, sun, sun);
+    C.Cartesian3.normalize(sun, sun);                                   // towards the sun
+    const lo = cam.positionCartographic.longitude, la = cam.positionCartographic.latitude;
+    const east = new C.Cartesian3(-Math.sin(lo), Math.cos(lo), 0);
+    const north = new C.Cartesian3(-Math.sin(la) * Math.cos(lo), -Math.sin(la) * Math.sin(lo), Math.cos(la));
+    const el = C.Math.toDegrees(Math.asin(C.Cartesian3.dot(sun, up)));
+    const az = (C.Math.toDegrees(Math.atan2(C.Cartesian3.dot(sun, east), C.Cartesian3.dot(sun, north))) + 360) % 360;
+    window.__sun = {el: el, az: az};
+    // blend the camera light into the sunlight, which travels away from the sun
+    C.Cartesian3.lerp(L, C.Cartesian3.negate(sun, sun), o.sun, L);
+    C.Cartesian3.normalize(L, L);
+    // a low sun is weaker and warmer
+    const low = Math.max(0, Math.min(1, (12 - el) / 12)) * o.sun;
+    colour = new C.Color(1.0, 1.0 - 0.16 * low, 1.0 - 0.38 * low, 1.0);
+    const sunI = o.sunLight * (0.65 + 0.35 * Math.max(0, Math.min(1, el / 20)));
+    intensity = o.light + (sunI - o.light) * o.sun;
+  }
+  s.light.direction = L;
+  s.light.intensity = intensity;
+  s.light.color = colour;
+  // with the sunlight on, the sky and the globe are lit by it (scene light); before, a daytime sky
+  const lit = o.sun > 0;
+  if (s.globe.enableLighting !== lit) {
+    s.globe.enableLighting = lit;
+    s.globe.dynamicAtmosphereLighting = lit;
+    s.globe.dynamicAtmosphereLightingFromSun = false;
+  }
+  if (v.shadows !== o.shadows) v.shadows = o.shadows;
   if (window.treePhenology && treePhenology.state.classes.length) {
     treePhenology.state.lastStyle = 0; treePhenology.update(Date.parse(o.tree));
   }
-  v.scene.requestRender();
+  s.requestRender();
   return true;
 })(%ARGS%)
 """
@@ -500,7 +655,10 @@ def launch():
 
 
 def photo_path(out: Path) -> Path:
-    return Path(os.environ.get("PHOTO", out / "po_photo.jpg"))
+    if os.environ.get("PHOTO"):
+        return Path(os.environ["PHOTO"])
+    p = out / "po_photo.jpg"
+    return p if p.exists() else HERE / "build" / "po_photo.jpg"   # where v2 kept it
 
 
 def data_url(path: Path, size: tuple[int, int], crop_box=None) -> str:
@@ -523,7 +681,8 @@ def open_scene(cdp: CDP, first: Frame, out: Path) -> None:
          240, "the Torino add-ons never started")
     cdp.js("try { splashController.closeSplashWindow(jQuery) } catch (e) {} true")
     cdp.js(EYE_FRAME_JS)
-    cdp.js(SETUP_JS.replace("%LIGHT%", os.environ.get("LIGHT", "1.25")))
+    cdp.js(SETUP_JS.replace("%LIGHT%", os.environ.get("LIGHT", "1.25"))
+                   .replace("%SHADOW_DARKNESS%", os.environ.get("SHADOW_DARKNESS", "0.45")))
     cdp.js(OVERLAY_JS.replace("%CSS%", json.dumps(OVERLAY_CSS)).replace("%TEXT%", json.dumps(COMPARE_TEXT)))
     photo = photo_path(out)
     if photo.exists():
@@ -555,7 +714,9 @@ def model_snapshot(cdp: CDP, out: Path) -> None:
 
 def render(cdp: CDP, fr: Frame, path: Path, out: Path, settle_timeout: float = 25.0, extra: float = 0.0) -> dict:
     t0 = time.time()
-    args = {"cam": fr.cam, "clock": fr.clock, "tree": fr.tree, "eye": fr.eye}
+    args = {"cam": fr.cam, "clock": fr.clock, "tree": fr.tree, "eye": fr.eye, "sun": round(fr.sun, 4),
+            "shadows": fr.shadows, "light": float(os.environ.get("LIGHT", "1.25")),
+            "sunLight": float(os.environ.get("SUN_LIGHT", "1.8"))}
     cdp.js(FRAME_JS.replace("%ARGS%", json.dumps(args)))
     cdp.js("window.__film.set(%s); true" % json.dumps(film_state(fr)))
     time.sleep(MIN_WAIT + extra)  # the KML tiling managers react to a view change after 100-200 ms
@@ -614,12 +775,18 @@ def compare_still(out: Path) -> None:
 
 def main() -> None:
     mode = sys.argv[1] if len(sys.argv) > 1 else "stills"
-    out = Path(sys.argv[2] if len(sys.argv) > 2 else HERE / "build")
+    out = Path(sys.argv[2] if len(sys.argv) > 2 else HERE / "build" / "v3")
     out.mkdir(parents=True, exist_ok=True)
-    frames = build_frames()
+    hhmm, src = photo_time(out)
+    COMPARE_TEXT["model"] = (COMPARE_TEXT["model"].replace("%PHOTO_TIME%", hhmm) if os.environ.get("SUN") != "0"
+                             else "30 November, tree colours from the Dynamizers")
+    frames = build_frames(hhmm)
+    if mode in ("stills", "frames"):
+        print(f"final view lit for {hhmm} on {SUN_DAY} ({src}); sunlight {'off' if os.environ.get('SUN') == '0' else 'on'}, "
+              f"shadows {'off' if os.environ.get('SHADOWS') == '0' else 'on'}; {len(frames)} frames", flush=True)
 
     if mode == "encode":
-        mp4 = out / "torino_digital_twin.mp4"
+        mp4 = out / OUTPUT
         subprocess.run([ffmpeg_exe(), "-y", "-loglevel", "error", "-framerate", str(FPS),
                         "-i", str(out / "frames" / "f%05d.jpg"),
                         "-vf", f"fade=t=in:st=0:d=0.8,fade=t=out:st={DURATION - 1.0}:d=1.0,"
@@ -634,7 +801,7 @@ def main() -> None:
 
     if mode == "stills":
         keys = [int(round(c[0] * FPS)) for c in CAMERA]
-        keys += [int(round(t * FPS)) for t in [float(x) for x in os.environ.get("EXTRA", "25 37 44 52 55 59 63").split()]]
+        keys += [int(round(t * FPS)) for t in [float(x) for x in os.environ.get("EXTRA", "8 21 25 27 38 46 48 53 59 63 66 70.5 74").split()]]
         todo = [frames[min(k, len(frames) - 1)] for k in sorted(set(keys))]
         dest = out / "stills"
     else:
