@@ -1,0 +1,7 @@
+# Experiment 3: four slow jobs writing chain files into a folder shared by two runs.
+SH = workflow.basedir + "/shared"
+rule all:
+    input: expand(SH + "/chain/{i}.json", i=range(4))
+rule slow:
+    output: SH + "/chain/{i}.json"
+    shell: "sleep 6; echo '{{\"by\": \"'$PWD'\"}}' > {output}"

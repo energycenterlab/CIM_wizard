@@ -1,0 +1,36 @@
+# One batch. Same file with the local executor (no service) or --executor cimw (the warm pool).
+import os, sys
+sys.path.insert(0, workflow.basedir)
+import steps
+
+CHUNKS = [f"k{i:02d}" for i in range(config["nchunks"])]
+SHARED = config["shared"]          # chains shared by every batch that needs them
+
+
+def call(rule, wildcards, params, output):
+    steps.run({"rule": rule, "wildcards": dict(wildcards), "params": dict(params),
+               "output": [os.path.abspath(o) for o in output]})
+
+
+rule all:
+    input: expand("written/{chunk}.json", chunk=CHUNKS)
+
+rule height:
+    output: SHARED + "/height/{chunk}.json"
+    resources: mem_mb=600
+    params: work_s=1.0
+    run: call("height", wildcards, params, output)
+
+rule volume:
+    input: SHARED + "/height/{chunk}.json"
+    output: "volume/{chunk}.json"
+    resources: mem_mb=400
+    params: work_s=0.5
+    run: call("volume", wildcards, params, output)
+
+rule write:
+    input: "volume/{chunk}.json"
+    output: "written/{chunk}.json"
+    resources: mem_mb=200
+    params: work_s=0.2, fail=config.get("fail", "")
+    run: call("write", wildcards, params, output)

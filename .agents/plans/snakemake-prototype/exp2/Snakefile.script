@@ -1,0 +1,6 @@
+N = config["nchunks"]
+rule all:
+    input: expand("work/geo/{i}.json", i=range(N))
+rule geo:
+    output: "work/geo/{i}.json"
+    script: "step_geo.py"

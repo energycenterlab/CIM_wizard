@@ -165,19 +165,19 @@ curl -s -o /dev/null -w "%{http_code}\n" http://130.192.238.11:28000/data/MODEL_
 
 ## 6. New city layer without the replaced buildings (server)
 
-Next micro version, e.g. `torino_v2.5`. Keep every id removed in earlier
-versions (the 11 of v2.4 in `landmarks/excluded_buildings_v2.4.txt`) and add
+Next micro version, e.g. `torino_v2.6`. Keep every id removed in earlier
+versions (the 12 of v2.5 in `landmarks/excluded_buildings_v2.5.txt`) and add
 the new ones. `LOD=halod` keeps the Energy Center at its highest LoD (since
 v2.2). With 90+ ids the SQL is easiest to pass from a small script; the one
-used for v2.4 is `~/cim/cim-database/export_v2.4.sh` on the server (copy it,
+used for v2.5 is `~/cim/cim-database/export_v2.5.sh` on the server (copy it,
 change the name and the list). Run in `~/cim/cim-database`:
 
 ```bash
-mkdir -p webmap-data/torino_v2.5
+mkdir -p webmap-data/torino_v2.6
 ```
 
 ```bash
-EXPORT_NAME=torino_v2.5 LOD=halod EXPORT_SQL="SELECT id FROM citydb.cityobject WHERE objectclass_id = 26 AND gmlid NOT IN ('b_18734','b_46609', ... ,'b_XXXXX')" docker compose -f docker-compose.impexp-vis.yml run --rm export-vis
+EXPORT_NAME=torino_v2.6 LOD=halod EXPORT_SQL="SELECT id FROM citydb.cityobject WHERE objectclass_id = 26 AND gmlid NOT IN ('b_18734','b_46609', ... ,'b_XXXXX')" docker compose -f docker-compose.impexp-vis.yml run --rm export-vis
 ```
 
 About 20-25 minutes. Expected at the end: `bldg:Building:` = (52,003 - number
@@ -253,6 +253,7 @@ base / the registration (see the note on crops below).
 | `borgo_medievale` | 7.6849424862532345 | 45.04891035857182 | 213.63 | 119 x 176 x 42 | 5.1 MB |
 | `capocino` | 7.697441093 | 45.059485238 | 255.19 | 158 x 148 x 66 | 3.1 MB |
 | `castello_valentino` | 7.686174211 | 45.054125510 | 219.07 | 260 x 347 x 46 | 10.8 MB |
+| `energy_center` | 7.656417711 | 45.067513653 | 251.00 ** | 59 x 68 x 24 | 0.06 MB |
 | `porta_nuova` | 7.677978677 | 45.061491112 | 219.97 | 276 x 296 x 53 | 11.8 MB |
 | `piazza_castello_extention` | 7.687784792 | 45.072305721 | 229.95 | 455 x 527 x 72 | 10.7 MB |
 | `lingotto` | 7.665469007 | 45.032245327 | 227.84 | 396 x 645 x 53 | 21.4 MB |
@@ -325,6 +326,37 @@ Notes:
   2 m. Expect 30-80% of the model within 1.5 m of the DSM; much lower means a
   wrong guess or a radius that does not reach the site. Then run
   `glb_ground_height.py` with the printed lon/lat for `--height`.
+- ** `energy_center` is not a capture: it is built from the OpenStudio gbXML
+  energy model `landmarks/dani/Energy_Center_model.xml` by
+  `gbxml_to_glb.py`, which fits the model's roof outline onto the footprints
+  of `b_42145` + `b_42410` (IoU 0.93, rotation 2.70 deg, no mirror; it agrees
+  with the LoD3 Energy Center in the database within 0.5 m) and writes flat
+  colours: grey walls, red roofs, blue windows (pushed 5 cm out of the wall).
+  Since 26 Nov 2026 every **thermal zone is a selectable object** (41 zones,
+  `EXT_mesh_features` + `EXT_structural_metadata`): each zone is a closed
+  shell in its own pastel colour (a wall between two zones is written once
+  for each), windows are blue glass. Clicking a zone shows its properties:
+  `gmlid` (zone id, e.g. `TZ_NWP1OUT`), zone and space name, floor area,
+  volume, bottom/top height, exterior wall / roof / below-ground / window
+  areas, number of exterior windows, whether it touches the outside, the
+  gbXML load densities and, from `landmarks/dani/EC_IdealLoads.idf`, zone
+  lists, thermostat, heating/cooling setpoint schedules (with their value
+  range), HVAC (ideal loads) and people / lighting / equipment densities.
+  **The layer must use Thematic data source = Embedded** (`ds=Embedded` in a
+  link); with the default Google Sheets the info box stays at "Loading
+  feature information...". 7 zones are fully enclosed (no exterior wall or
+  roof) and 4 lie partly below ground: click the zone in front and use
+  **Hide selected objects** to reach them (switch off `torino_relief` for the
+  basement). Placed with `--base origin --height
+  251.00`: the gbXML z = 0 is the ground floor, and 251.00 m is both the
+  database ground height and the DTM there. To rebuild after the gbXML
+  changes:
+
+  ```bash
+  /home/matia/anaconda3/envs/webgis/bin/python gbxml_to_glb.py landmarks/dani/Energy_Center_model.xml landmarks/energy_center.glb --footprints b_42145 b_42410 --idf landmarks/dani/EC_IdealLoads.idf
+  /home/matia/anaconda3/envs/webgis/bin/python glb_to_tileset.py landmarks/energy_center.glb tiles/energy_center --lon 7.656417711 --lat 45.067513653 --height 251.00 --heading 0 --anchor origin --base origin
+  rsync -a tiles/energy_center/ eclabuser@130.192.238.11:cim/cim-database/webmap-data/energy_center/
+  ```
 - Superseded (still on the server, not in the current link): `intesa_tower`
   (7.661694093642254, 45.07083660016373, 231.53; 953 x 609 m, 31 MB) and
   `piemonte_torre` (7.6613578787471255, 45.02658797316862, 204.21; 630 x 611 m,
@@ -345,7 +377,13 @@ Notes:
   same micro version as the city layer (the older `torino_windows` still
   contains the towers). The current all-layers link is in
   `landmarks/viewer_link.txt`.
-- **torino_v2.4** (17 Nov 2026, current) = the v2.2 six + the buildings
+- **torino_v2.5** (26 Nov 2026, current) = v2.4 minus the LoD3 Energy
+  Center from the database (`bldg_a7cc5b1b-d29d-465e-a472-d679d9f963d6`,
+  lineage `energy_center_v1_lod3`), so the Energy Center is drawn only by the
+  `energy_center` layer and can be switched on and off. 12 ids, listed in
+  `landmarks/excluded_buildings_v2.5.txt`. The windows layer is unchanged: use
+  `torino_windows_v2.4` (the Energy Center has no windows there).
+- **torino_v2.4** (17 Nov 2026, superseded) = the v2.2 six + the buildings
   with at least half of their footprint under the new crops: 11 ids
   (`b_18734`, `b_46609` at Intesa; `b_27662`, `b_55262` and five small
   neighbours at Piemonte; none under Porta Susa, whose station is not in the

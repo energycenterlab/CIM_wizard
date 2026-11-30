@@ -26,14 +26,16 @@ def test_every_operation_has_one_request_in_its_tag_folder():
     }
     assert requests == operations
     assert len(_requests(collection)) == len(operations)
-    assert [folder["name"].lower() for folder in collection["item"]] == ["meta", "buildings", "export", "validate", "visualizer"]
+    assert [folder["name"].lower() for folder in collection["item"]] == [
+        "meta", "buildings", "export", "validate", "visualizer", "dynamizer"]
 
 
 def test_requests_are_ready_to_send():
     collection = builder.build_collection(app.openapi())
     assert collection["info"]["schema"] == builder.COLLECTION_SCHEMA
     variables = {variable["key"]: variable["value"] for variable in collection["variable"]}
-    assert variables == {"baseUrl": "http://localhost:8012", "gmlid": "b_83", "file_name": "energy-ade3-gateway.ext.json"}
+    assert variables == {"baseUrl": "http://localhost:8012", "gmlid": "b_83",
+                         "file_name": "energy-ade3-gateway.ext.json", "series_id": "1"}
     for item in _requests(collection):
         url = item["request"]["url"]
         assert url["raw"].startswith("{{baseUrl}}/")

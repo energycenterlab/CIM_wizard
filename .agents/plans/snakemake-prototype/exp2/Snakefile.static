@@ -1,0 +1,14 @@
+# Chunks decided by the planner before the run: a static list in the config.
+STEPS = ["footprint", "height", "storeys", "volume"]
+wildcard_constraints:
+    step="|".join(STEPS)
+CHUNKS = [f"k{i:02d}" for i in range(1, config["nchunks"] + 1)]
+rule all:
+    input: expand("work/written/{chunk}.json", chunk=CHUNKS)
+rule step:
+    output: "work/{step}/{chunk}.json"
+    shell: "echo '{{}}' > {output}"
+rule write:
+    input: expand("work/{step}/{{chunk}}.json", step=STEPS)
+    output: "work/written/{chunk}.json"
+    shell: "echo '{{}}' > {output}"

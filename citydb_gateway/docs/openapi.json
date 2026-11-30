@@ -1095,6 +1095,517 @@
         }
       }
     },
+    "/api/v1/dynamizer/objects/{gmlid}": {
+      "get": {
+        "tags": [
+          "dynamizer"
+        ],
+        "summary": "Dynamizers of a city object",
+        "description": "The Dynamizer ADE objects nested in one city object: which attribute each one overrides\n(`attributeRef`), for which time span, and where its values come from (`sensorConnection`).",
+        "operationId": "get_object_dynamizers_api_v1_dynamizer_objects__gmlid__get",
+        "parameters": [
+          {
+            "name": "gmlid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "gml:id of the city object, e.g. a thermal zone",
+              "examples": [
+                "TZ_LAB"
+              ],
+              "title": "Gmlid"
+            },
+            "description": "gml:id of the city object, e.g. a thermal zone"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Object Dynamizers Api V1 Dynamizer Objects  Gmlid  Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dynamizer/series/{series_id}": {
+      "get": {
+        "tags": [
+          "dynamizer"
+        ],
+        "summary": "One time series",
+        "description": "Values of one series. This is the `linkToObservation` target of the Dynamizers' SensorConnections.",
+        "operationId": "get_series_api_v1_dynamizer_series__series_id__get",
+        "parameters": [
+          {
+            "name": "series_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "cim_ts series id (= SensorConnection.sensorID)",
+              "examples": [
+                1
+              ],
+              "title": "Series Id"
+            },
+            "description": "cim_ts series id (= SensorConnection.sensorID)"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exclusive start (ISO 8601; UTC if no offset). Default: first value",
+              "title": "From"
+            },
+            "description": "Exclusive start (ISO 8601; UTC if no offset). Default: first value"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive end. Default: start + 7 days",
+              "title": "To"
+            },
+            "description": "Inclusive end. Default: start + 7 days"
+          },
+          {
+            "name": "every",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mean over bins of this ISO 8601 duration (PT1H, P1D); default: raw values",
+              "title": "Every"
+            },
+            "description": "Mean over bins of this ISO 8601 duration (PT1H, P1D); default: raw values"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Series Api V1 Dynamizer Series  Series Id  Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Selection or upload too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dynamizer/frames/options": {
+      "get": {
+        "tags": [
+          "dynamizer"
+        ],
+        "summary": "What can be coloured",
+        "description": "Properties and runs available for /dynamizer/frames, with unit, zone count, step and time span.",
+        "operationId": "get_frame_options_api_v1_dynamizer_frames_options_get",
+        "parameters": [
+          {
+            "name": "building",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "gml:id of the building whose thermal zones carry Dynamizers",
+              "examples": [
+                "bldg_a7cc5b1b-d29d-465e-a472-d679d9f963d6"
+              ],
+              "title": "Building"
+            },
+            "description": "gml:id of the building whose thermal zones carry Dynamizers"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Frame Options Api V1 Dynamizer Frames Options Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dynamizer/frames": {
+      "get": {
+        "tags": [
+          "dynamizer"
+        ],
+        "summary": "Zone values over time (for the 3D viewer)",
+        "description": "A zones x times matrix of one property for a building's thermal zones, resolved through\ntheir Dynamizers (zone -> Dynamizer -> SensorConnection -> cim_ts). `values[i][k]` is zone\n`zones[i]` at `times[k]`; each time is the end of its interval. `run_range` is the min/max\nover the whole run, for a colour legend that does not change while the clock moves.",
+        "operationId": "get_frames_api_v1_dynamizer_frames_get",
+        "parameters": [
+          {
+            "name": "building",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "gml:id of the building whose thermal zones carry Dynamizers",
+              "examples": [
+                "bldg_a7cc5b1b-d29d-465e-a472-d679d9f963d6"
+              ],
+              "title": "Building"
+            },
+            "description": "gml:id of the building whose thermal zones carry Dynamizers"
+          },
+          {
+            "name": "property",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "cim_ts property, see /dynamizer/frames/options",
+              "default": "air_temperature",
+              "title": "Property"
+            },
+            "description": "cim_ts property, see /dynamizer/frames/options"
+          },
+          {
+            "name": "run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Run id; required when the property has several runs",
+              "title": "Run"
+            },
+            "description": "Run id; required when the property has several runs"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exclusive start (ISO 8601; UTC if no offset). Default: start of the run",
+              "title": "From"
+            },
+            "description": "Exclusive start (ISO 8601; UTC if no offset). Default: start of the run"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive end. Default: from + 7 days",
+              "title": "To"
+            },
+            "description": "Inclusive end. Default: from + 7 days"
+          },
+          {
+            "name": "every",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mean over bins of this ISO 8601 duration (PT1H, P1D); default: the series step",
+              "title": "Every"
+            },
+            "description": "Mean over bins of this ISO 8601 duration (PT1H, P1D); default: the series step"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Frames Api V1 Dynamizer Frames Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Selection or upload too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dynamizer/appearance": {
+      "get": {
+        "tags": [
+          "dynamizer"
+        ],
+        "summary": "Appearance Dynamizers (e.g. seasonal tree colours)",
+        "description": "Dynamizers that override an appearance attribute over time, such as the `diffuseColor` of\nan X3DMaterial, with their inline time series (`dynamicData`, a TimeseriesML TVP document in\nthe database) parsed into points. The street trees have one per crown colour class: each\ntree's crown uses its class material (tree attribute `crown_colour_class`), so the class\nDynamizer recolours all of its trees. With `at`, `valueAt` holds the linearly interpolated\nvalue (and `hex` for colours) and the phase (`comment`) of the nearer keyframe.",
+        "operationId": "get_appearance_dynamizers_api_v1_dynamizer_appearance_get",
+        "parameters": [
+          {
+            "name": "lineage",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only Dynamizers with this lineage",
+              "examples": [
+                "dyn_tree_phenology_torino"
+              ],
+              "title": "Lineage"
+            },
+            "description": "Only Dynamizers with this lineage"
+          },
+          {
+            "name": "at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Also give each value at this time (ISO 8601; UTC if no offset). A series with attribute cycle=P1Y repeats every year.",
+              "examples": [
+                "2025-10-28T12:00:00+01:00"
+              ],
+              "title": "At"
+            },
+            "description": "Also give each value at this time (ISO 8601; UTC if no offset). A series with attribute cycle=P1Y repeats every year."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Appearance Dynamizers Api V1 Dynamizer Appearance Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -1239,6 +1750,10 @@
     {
       "name": "visualizer",
       "description": "The 3DCityDB 3D web map: tile layer catalogue, viewer links and picked-object attributes."
+    },
+    {
+      "name": "dynamizer",
+      "description": "Dynamizer ADE time series: a city object's Dynamizers, one series (the SensorConnection target) and zones x times frames for the 3D viewer."
     }
   ],
   "servers": [

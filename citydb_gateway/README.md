@@ -12,6 +12,10 @@ A read-only FastAPI gateway over the Torino **3DCityDB 4.4** database (`citydb-v
 | | `GET /api/v1/export/cityjson?…&ade=true` | CityJSON 2.0 (+ `EnergyADE3` extension), EPSG:32632 |
 | QA | `POST /api/v1/validate/citygml` (upload; `engine=lxml\|xmlschema`) | XSD report: CityGML 2.0 + GML 3.1.1 + Energy ADE 3.0 beta 7, offline |
 | | `POST /api/v1/validate/cityjson` (upload) | CityJSON 2.0 schema + extension + reference checks, offline |
+| Time series (Dynamizer ADE) | `GET /api/v1/dynamizer/objects/{gmlid}` | the Dynamizers of a city object: attributeRef, time span, SensorConnection |
+| | `GET /api/v1/dynamizer/series/{series_id}?from=&to=&every=` | one cim_ts series (the SensorConnection's `linkToObservation`) |
+| | `GET /api/v1/dynamizer/frames?building=&property=&from=&to=&every=` | zones × times matrix for the 3D viewer, resolved zone → Dynamizer → SensorConnection → cim_ts; `/frames/options` lists properties |
+| | `GET /api/v1/dynamizer/appearance?lineage=&at=` | appearance Dynamizers (e.g. the 36 tree crown colour classes) with their inline TVP keyframes; `at` adds the interpolated value (yearly cycle) |
 | Ops | `GET /health`, `GET /api/v1/meta` | status; version, SRS, ADEs, object counts, extent |
 
 Interactive docs: `/docs`.

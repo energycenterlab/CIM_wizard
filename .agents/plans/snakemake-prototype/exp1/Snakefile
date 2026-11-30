@@ -1,0 +1,29 @@
+# Experiment 1: inputs and outputs are only small manifests; the steps talk to the DB themselves.
+import os, sys
+sys.path.insert(0, workflow.basedir)
+import steps
+
+CHUNKS = ["c1", "c2", "c3"]
+
+rule all:
+    input: expand("work/written/{chunk}.json", chunk=CHUNKS)
+
+rule read_chunk:          # no input file at all: it reads the DB
+    output: "work/read/{chunk}.json"
+    run: steps.read_chunk(wildcards.chunk, output[0])
+
+rule height:
+    input: "work/read/{chunk}.json"
+    output: "work/height/{chunk}.json"
+    params: factor=config.get("factor", 1.0)
+    run: steps.height(wildcards.chunk, output[0], params.factor)
+
+rule volume:
+    input: "work/read/{chunk}.json", "work/height/{chunk}.json"
+    output: "work/volume/{chunk}.json"
+    run: steps.volume(wildcards.chunk, output[0])
+
+rule write:
+    input: "work/height/{chunk}.json", "work/volume/{chunk}.json"
+    output: "work/written/{chunk}.json"
+    run: steps.write(wildcards.chunk, output[0], idempotent=os.environ.get("UPSERT", "1") == "1", crash_before_marker=os.environ.get("CRASH") == wildcards.chunk)

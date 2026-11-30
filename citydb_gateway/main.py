@@ -17,7 +17,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.api_docs import API_DESCRIPTION, TAGS, errors
 from app.db import build_engine
-from app.routers import buildings, export, meta, validate, vis
+from app.routers import buildings, dynamizer, export, meta, validate, vis
 from app.settings import get_settings
 
 settings = get_settings()
@@ -47,7 +47,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for module in (meta, buildings, export, validate, vis):
+for module in (meta, buildings, export, validate, vis, dynamizer):
     app.include_router(module.router, prefix=settings.API_PREFIX)
 
 

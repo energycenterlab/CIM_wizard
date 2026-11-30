@@ -60,6 +60,7 @@ TAGS: list[dict[str, str]] = [
     {"name": "export", "description": "CityGML 2.0 + Energy ADE 3.0 and CityJSON 2.0 of a building selection, for simulators."},
     {"name": "validate", "description": "Offline validation of uploaded CityGML (XSD) and CityJSON files."},
     {"name": "visualizer", "description": "The 3DCityDB 3D web map: tile layer catalogue, viewer links and picked-object attributes."},
+    {"name": "dynamizer", "description": "Dynamizer ADE time series: a city object's Dynamizers, one series (the SensorConnection target) and zones x times frames for the 3D viewer."},
 ]
 
 

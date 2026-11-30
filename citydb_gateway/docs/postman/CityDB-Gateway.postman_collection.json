@@ -60,7 +60,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"version\": {\n    \"citydb\": \"4.4.0\",\n    \"postgis\": \"3.2.3\",\n    \"postgres\": \"13.8 (Debian 13.8-1.pgdg110+1)\"\n  },\n  \"srs\": {\n    \"srid\": 32632,\n    \"gml_srs_name\": \"urn:ogc:def:crs:EPSG::32632\"\n  },\n  \"ades\": [\n    {\n      \"adeid\": \"eaa08c955c0796c238e134a979f4170b\",\n      \"name\": \"Energy ADE\",\n      \"description\": \"Database schema for the 3DCityDB 4.x\",\n      \"version\": \"3.0 beta 7 (2025-10-14)\",\n      \"db_prefix\": \"ng3\"\n    }\n  ],\n  \"building_count\": 52003,\n  \"object_counts\": [\n    {\n      \"objectclass_id\": 34,\n      \"classname\": \"BuildingWallSurface\",\n      \"count\": 4617618\n    },\n    {\n      \"objectclass_id\": 38,\n      \"classname\": \"BuildingWindow\",\n      \"count\": 1406058\n    }\n  ],\n  \"building_extent_4326\": {\n    \"type\": \"Polygon\",\n    \"coordinates\": [\n      [\n        [\n          7.580357,\n          45.0061066\n        ],\n        [\n          7.5770677,\n          45.1387885\n        ]\n      ]\n    ]\n  }\n}"
+              "body": "{\n  \"version\": {\n    \"citydb\": \"4.4.0\",\n    \"postgis\": \"3.2.3\",\n    \"postgres\": \"13.8 (Debian 13.8-1.pgdg110+1)\"\n  },\n  \"srs\": {\n    \"srid\": 32632,\n    \"gml_srs_name\": \"urn:ogc:def:crs:EPSG::32632\"\n  },\n  \"ades\": [\n    {\n      \"adeid\": \"eaa08c955c0796c238e134a979f4170b\",\n      \"name\": \"Energy ADE\",\n      \"description\": \"Database schema for the 3DCityDB 4.x\",\n      \"version\": \"3.0 beta 7 (2025-10-14)\",\n      \"db_prefix\": \"ng3\"\n    },\n    {\n      \"adeid\": \"f882a8a8199198d7d4d80dc9ca27eb01\",\n      \"name\": \"Dynamizer ADE\",\n      \"description\": \"CityGML 2.0 Dynamizer ADE 1.0 (TUM)\",\n      \"version\": \"1.0\",\n      \"db_prefix\": \"dym\"\n    }\n  ],\n  \"building_count\": 52003,\n  \"object_counts\": [\n    {\n      \"objectclass_id\": 34,\n      \"classname\": \"BuildingWallSurface\",\n      \"count\": 4617618\n    },\n    {\n      \"objectclass_id\": 38,\n      \"classname\": \"BuildingWindow\",\n      \"count\": 1406058\n    }\n  ],\n  \"building_extent_4326\": {\n    \"type\": \"Polygon\",\n    \"coordinates\": [\n      [\n        [\n          7.580357,\n          45.0061066\n        ],\n        [\n          7.5770677,\n          45.1387885\n        ]\n      ]\n    ]\n  }\n}"
             }
           ]
         },
@@ -1221,6 +1221,449 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ae96c008-9a8e-5b91-aca0-ed0e4de2ccd3",
+      "name": "Dynamizer",
+      "description": "Dynamizer ADE time series: a city object's Dynamizers, one series (the SensorConnection target) and zones x times frames for the 3D viewer.",
+      "item": [
+        {
+          "id": "b8fd1d6b-5e15-594a-8684-2bafe7e35109",
+          "name": "Dynamizers of a city object",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dynamizer/objects/{{gmlid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dynamizer",
+                "objects",
+                "{{gmlid}}"
+              ]
+            },
+            "description": "The Dynamizer ADE objects nested in one city object: which attribute each one overrides\n(`attributeRef`), for which time span, and where its values come from (`sensorConnection`)."
+          },
+          "response": [
+            {
+              "id": "38113b43-cef2-53dd-a719-4ec75ad92c6b",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/dynamizer/objects/{{gmlid}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "dynamizer",
+                    "objects",
+                    "{{gmlid}}"
+                  ]
+                },
+                "description": "The Dynamizer ADE objects nested in one city object: which attribute each one overrides\n(`attributeRef`), for which time span, and where its values come from (`sensorConnection`)."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "content-type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"gmlid\": \"b_83\",\n  \"count\": 0,\n  \"dynamizers\": []\n}"
+            }
+          ]
+        },
+        {
+          "id": "142c78a4-321f-55e7-bf76-b23d849f116e",
+          "name": "One time series",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dynamizer/series/{{series_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dynamizer",
+                "series",
+                "{{series_id}}"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "",
+                  "description": "Exclusive start (ISO 8601; UTC if no offset). Default: first value",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "description": "Inclusive end. Default: start + 7 days",
+                  "disabled": true
+                },
+                {
+                  "key": "every",
+                  "value": "",
+                  "description": "Mean over bins of this ISO 8601 duration (PT1H, P1D); default: raw values",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Values of one series. This is the `linkToObservation` target of the Dynamizers' SensorConnections."
+          },
+          "response": [
+            {
+              "id": "7e427594-bc07-51b4-aa81-d0d06251f166",
+              "name": "200 OK (shortened)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/dynamizer/series/{{series_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "dynamizer",
+                    "series",
+                    "{{series_id}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "from",
+                      "value": "",
+                      "description": "Exclusive start (ISO 8601; UTC if no offset). Default: first value",
+                      "disabled": true
+                    },
+                    {
+                      "key": "to",
+                      "value": "",
+                      "description": "Inclusive end. Default: start + 7 days",
+                      "disabled": true
+                    },
+                    {
+                      "key": "every",
+                      "value": "",
+                      "description": "Mean over bins of this ISO 8601 duration (PT1H, P1D); default: raw values",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Values of one series. This is the `linkToObservation` target of the Dynamizers' SensorConnections."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "content-type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"series\": {\n    \"id\": 1,\n    \"feature_gmlid\": \"TZ_STAIRS\",\n    \"property\": \"air_temperature\",\n    \"uom\": \"Cel\",\n    \"run\": \"ec_idealloads_2025\",\n    \"source\": \"simulation\",\n    \"source_detail\": \"EC_IdealLoads.csv: TZ STAIRS:Zone Air Temperature [C](TimeStep)\",\n    \"step_s\": 900,\n    \"ts_meaning\": \"interval_end\",\n    \"first_ts\": \"2024-12-31T23:15:00Z\",\n    \"last_ts\": \"2025-12-31T23:00:00Z\",\n    \"n\": 35040\n  },\n  \"from\": \"2024-12-31T23:00:00Z\",\n  \"to\": \"2025-01-07T23:00:00Z\",\n  \"every\": null,\n  \"times\": [\n    \"2024-12-31T23:15:00Z\",\n    \"2024-12-31T23:30:00Z\"\n  ],\n  \"values\": [\n    10.9145,\n    10.8889\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "id": "cb469104-c252-5ec0-9d71-8ce568d28561",
+          "name": "What can be coloured",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dynamizer/frames/options?building=bldg_a7cc5b1b-d29d-465e-a472-d679d9f963d6",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dynamizer",
+                "frames",
+                "options"
+              ],
+              "query": [
+                {
+                  "key": "building",
+                  "value": "bldg_a7cc5b1b-d29d-465e-a472-d679d9f963d6",
+                  "description": "gml:id of the building whose thermal zones carry Dynamizers (required)",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Properties and runs available for /dynamizer/frames, with unit, zone count, step and time span."
+          },
+          "response": [
+            {
+              "id": "f1622c82-30ca-5f39-b3df-fe6a4c91ebf4",
+              "name": "200 OK (shortened)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/dynamizer/frames/options?building=bldg_a7cc5b1b-d29d-465e-a472-d679d9f963d6",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "dynamizer",
+                    "frames",
+                    "options"
+                  ],
+                  "query": [
+                    {
+                      "key": "building",
+                      "value": "bldg_a7cc5b1b-d29d-465e-a472-d679d9f963d6",
+                      "description": "gml:id of the building whose thermal zones carry Dynamizers (required)",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "Properties and runs available for /dynamizer/frames, with unit, zone count, step and time span."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "content-type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"building\": \"bldg_a7cc5b1b-d29d-465e-a472-d679d9f963d6\",\n  \"options\": [\n    {\n      \"property\": \"air_temperature\",\n      \"run\": \"ec_idealloads_2025\",\n      \"uom\": \"Cel\",\n      \"zones\": 41,\n      \"step\": \"PT15M\",\n      \"ts_meaning\": \"interval_end\",\n      \"first\": \"2024-12-31T23:15:00Z\",\n      \"last\": \"2025-12-31T23:00:00Z\",\n      \"min\": 4.213817092397853,\n      \"max\": 33.90030410474723\n    },\n    {\n      \"property\": \"cooling_setpoint\",\n      \"run\": \"ec_idealloads_2025\",\n      \"uom\": \"Cel\",\n      \"zones\": 41,\n      \"step\": \"PT15M\",\n      \"ts_meaning\": \"interval_end\",\n      \"first\": \"2024-12-31T23:15:00Z\",\n      \"last\": \"2025-12-31T23:00:00Z\",\n      \"min\": 0.0,\n      \"max\": 28.000000000000004\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "id": "28bca47f-0e48-572c-b1e7-443249ca3861",
+          "name": "Zone values over time (for the 3D viewer)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dynamizer/frames?building=bldg_a7cc5b1b-d29d-465e-a472-d679d9f963d6",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dynamizer",
+                "frames"
+              ],
+              "query": [
+                {
+                  "key": "building",
+                  "value": "bldg_a7cc5b1b-d29d-465e-a472-d679d9f963d6",
+                  "description": "gml:id of the building whose thermal zones carry Dynamizers (required)",
+                  "disabled": false
+                },
+                {
+                  "key": "property",
+                  "value": "air_temperature",
+                  "description": "cim_ts property, see /dynamizer/frames/options (default: air_temperature)",
+                  "disabled": true
+                },
+                {
+                  "key": "run",
+                  "value": "",
+                  "description": "Run id; required when the property has several runs",
+                  "disabled": true
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "description": "Exclusive start (ISO 8601; UTC if no offset). Default: start of the run",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "description": "Inclusive end. Default: from + 7 days",
+                  "disabled": true
+                },
+                {
+                  "key": "every",
+                  "value": "",
+                  "description": "Mean over bins of this ISO 8601 duration (PT1H, P1D); default: the series step",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "A zones x times matrix of one property for a building's thermal zones, resolved through\ntheir Dynamizers (zone -> Dynamizer -> SensorConnection -> cim_ts). `values[i][k]` is zone\n`zones[i]` at `times[k]`; each time is the end of its interval. `run_range` is the min/max\nover the whole run, for a colour legend that does not change while the clock moves."
+          },
+          "response": [
+            {
+              "id": "6039a204-234e-5984-8f90-1726be4611e0",
+              "name": "200 OK (shortened)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/dynamizer/frames?building=bldg_a7cc5b1b-d29d-465e-a472-d679d9f963d6",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "dynamizer",
+                    "frames"
+                  ],
+                  "query": [
+                    {
+                      "key": "building",
+                      "value": "bldg_a7cc5b1b-d29d-465e-a472-d679d9f963d6",
+                      "description": "gml:id of the building whose thermal zones carry Dynamizers (required)",
+                      "disabled": false
+                    },
+                    {
+                      "key": "property",
+                      "value": "air_temperature",
+                      "description": "cim_ts property, see /dynamizer/frames/options (default: air_temperature)",
+                      "disabled": true
+                    },
+                    {
+                      "key": "run",
+                      "value": "",
+                      "description": "Run id; required when the property has several runs",
+                      "disabled": true
+                    },
+                    {
+                      "key": "from",
+                      "value": "",
+                      "description": "Exclusive start (ISO 8601; UTC if no offset). Default: start of the run",
+                      "disabled": true
+                    },
+                    {
+                      "key": "to",
+                      "value": "",
+                      "description": "Inclusive end. Default: from + 7 days",
+                      "disabled": true
+                    },
+                    {
+                      "key": "every",
+                      "value": "",
+                      "description": "Mean over bins of this ISO 8601 duration (PT1H, P1D); default: the series step",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "A zones x times matrix of one property for a building's thermal zones, resolved through\ntheir Dynamizers (zone -> Dynamizer -> SensorConnection -> cim_ts). `values[i][k]` is zone\n`zones[i]` at `times[k]`; each time is the end of its interval. `run_range` is the min/max\nover the whole run, for a colour legend that does not change while the clock moves."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "content-type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"building\": \"bldg_a7cc5b1b-d29d-465e-a472-d679d9f963d6\",\n  \"property\": \"air_temperature\",\n  \"run\": \"ec_idealloads_2025\",\n  \"uom\": \"Cel\",\n  \"ts_meaning\": \"interval_end\",\n  \"step\": \"PT15M\",\n  \"every\": \"PT15M\",\n  \"from\": \"2024-12-31T23:00:00Z\",\n  \"to\": \"2025-01-07T23:00:00Z\",\n  \"zones\": [\n    \"TZ_ARCH0\",\n    \"TZ_ARCHPI\"\n  ],\n  \"series_ids\": [\n    79,\n    106\n  ],\n  \"times\": [\n    \"2024-12-31T23:15:00Z\",\n    \"2024-12-31T23:30:00Z\"\n  ],\n  \"values\": [\n    [\n      14.267,\n      14.24\n    ],\n    [\n      12.194,\n      12.165\n    ]\n  ],\n  \"window_range\": [\n    7.219,\n    25.301\n  ],\n  \"run_range\": [\n    4.213817092397853,\n    33.90030410474723\n  ],\n  \"run_span\": [\n    \"2024-12-31T23:15:00Z\",\n    \"2025-12-31T23:00:00Z\"\n  ],\n  \"resolved_via\": \"thermal zone -> dym_dynamizer -> dym_sensorconnection -> cim_ts\"\n}"
+            }
+          ]
+        },
+        {
+          "id": "4afdace4-629f-5e99-bfe0-9adc6f6e15ce",
+          "name": "Appearance Dynamizers (e.g. seasonal tree colours)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dynamizer/appearance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dynamizer",
+                "appearance"
+              ],
+              "query": [
+                {
+                  "key": "lineage",
+                  "value": "dyn_tree_phenology_torino",
+                  "description": "Only Dynamizers with this lineage",
+                  "disabled": true
+                },
+                {
+                  "key": "at",
+                  "value": "2025-10-28T12:00:00+01:00",
+                  "description": "Also give each value at this time (ISO 8601; UTC if no offset). A series with attribute cycle=P1Y repeats every year.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Dynamizers that override an appearance attribute over time, such as the `diffuseColor` of\nan X3DMaterial, with their inline time series (`dynamicData`, a TimeseriesML TVP document in\nthe database) parsed into points. The street trees have one per crown colour class: each\ntree's crown uses its class material (tree attribute `crown_colour_class`), so the class\nDynamizer recolours all of its trees. With `at`, `valueAt` holds the linearly interpolated\nvalue (and `hex` for colours) and the phase (`comment`) of the nearer keyframe."
+          },
+          "response": [
+            {
+              "id": "6554b17e-4e7d-5664-97f6-6612d14bb88a",
+              "name": "200 OK (shortened)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/dynamizer/appearance",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "dynamizer",
+                    "appearance"
+                  ],
+                  "query": [
+                    {
+                      "key": "lineage",
+                      "value": "dyn_tree_phenology_torino",
+                      "description": "Only Dynamizers with this lineage",
+                      "disabled": true
+                    },
+                    {
+                      "key": "at",
+                      "value": "2025-10-28T12:00:00+01:00",
+                      "description": "Also give each value at this time (ISO 8601; UTC if no offset). A series with attribute cycle=P1Y repeats every year.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Dynamizers that override an appearance attribute over time, such as the `diffuseColor` of\nan X3DMaterial, with their inline time series (`dynamicData`, a TimeseriesML TVP document in\nthe database) parsed into points. The street trees have one per crown colour class: each\ntree's crown uses its class material (tree attribute `crown_colour_class`), so the class\nDynamizer recolours all of its trees. With `at`, `valueAt` holds the linearly interpolated\nvalue (and `hex` for colours) and the phase (`comment`) of the nearer keyframe."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "content-type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"lineage\": null,\n  \"at\": null,\n  \"count\": 36,\n  \"dynamizers\": [\n    {\n      \"gmlid\": \"DYN_tree_leaf_ash_walnut\",\n      \"name\": \"crown colour of Ash & walnut (2688 trees)\",\n      \"description\": \"last to leaf out, first to drop\",\n      \"lineage\": \"dyn_tree_phenology_torino\",\n      \"attributeRef\": \"//app:X3DMaterial[@gml:id='mat_leaf_ash_walnut']/app:diffuseColor\",\n      \"target\": {\n        \"type\": \"X3DMaterial\",\n        \"gmlid\": \"mat_leaf_ash_walnut\",\n        \"attribute\": \"diffuseColor\"\n      },\n      \"startTime\": \"2025-01-01T00:00:00+01:00\",\n      \"endTime\": \"2026-01-01T00:00:00+01:00\",\n      \"attributes\": {\n        \"run\": \"tree_phenology_torino_v1\",\n        \"uom\": \"X3D RGB 0..1\",\n        \"cycle\": \"P1Y\",\n        \"label\": \"Ash & walnut\",\n        \"source\": \"model\",\n        \"species\": \"Fraxinus excelsior (1362); Juglans nigra (594); Pterocarya fraxinifolia (296); Fraxinus angustifolia (137); Fraxinus spp (107); Juglans regia (76); Fraxinus ornus (39); Alnus glutinosa (34); Fraxinus excelsior pendula (30); Pterocarya stenoptera (5); Fraxinus americana (3); Alnus incana (3); Alnus spaethii (2)\",\n        \"leafHabit\": \"deciduous broadleaf\",\n        \"treeCount\": \"2688\",\n        \"colourClass\": \"ash_walnut\",\n        \"sourceDetail\": \"cim-database/dynamizer/trees/phenology.py: Torino street-tree phenology calendar (typical dates, not observations)\",\n        \"interpolation\": \"Continuous (linear between keyframes)\",\n        \"targetMaterial\": \"mat_leaf_ash_walnut\",\n        \"observationProperty\": \"crown_colour\"\n      },\n      \"dynamicData\": {\n        \"gmlid\": \"TS_tree_leaf_ash_walnut_2025\",\n        \"interpolation\": \"Continuous\",\n        \"uom\": \"X3D colour (app:Color): red green blue, 0..1\",\n        \"points\": [\n          {\n            \"time\": \"2025-01-01T00:00:00+01:00\",\n            \"value\": [\n              0.4863,\n              0.4627,\n              0.4314\n            ],\n            \"comment\": \"bare\",\n            \"hex\": \"#7c766e\"\n          },\n          {\n            \"time\": \"2025-04-20T00:00:00+01:00\",\n            \"value\": [\n              0.4863,\n              0.4627,\n              0.4314\n            ],\n            \"comment\": \"bare\",\n            \"hex\": \"#7c766e\"\n          }\n        ]\n      }\n    },\n    {\n      \"gmlid\": \"DYN_tree_leaf_beech_hornbeam\",\n      \"name\": \"crown colour of Beech, hornbeam, zelkova (5039 trees)\",\n      \"description\": \"vivid fresh green in April, orange-copper autumn\",\n      \"lineage\": \"dyn_tree_phenology_torino\",\n      \"attributeRef\": \"//app:X3DMaterial[@gml:id='mat_leaf_beech_hornbeam']/app:diffuseColor\",\n      \"target\": {\n        \"type\": \"X3DMaterial\",\n        \"gmlid\": \"mat_leaf_beech_hornbeam\",\n        \"attribute\": \"diffuseColor\"\n      },\n      \"startTime\": \"2025-01-01T00:00:00+01:00\",\n      \"endTime\": \"2026-01-01T00:00:00+01:00\",\n      \"attributes\": {\n        \"run\": \"tree_phenology_torino_v1\",\n        \"uom\": \"X3D RGB 0..1\",\n        \"cycle\": \"P1Y\",\n        \"label\": \"Beech, hornbeam, zelkova\",\n        \"source\": \"model\",\n        \"species\": \"Carpinus betulus pyramidalis (2262); Carpinus betulus (1874); Fagus sylvatica (579); Ostrya carpinifolia (231); Fagus sylvatica pendula (32); Zelkova carpinifolia (30); Fagus spp (12); Zelkova serrata (9); Fagus sylvatica asplenifolia (7); Serrata (3)\",\n        \"leafHabit\": \"deciduous broadleaf\",\n        \"treeCount\": \"5039\",\n        \"colourClass\": \"beech_hornbeam\",\n        \"sourceDetail\": \"cim-database/dynamizer/trees/phenology.py: Torino street-tree phenology calendar (typical dates, not observations)\",\n        \"interpolation\": \"Continuous (linear between keyframes)\",\n        \"targetMaterial\": \"mat_leaf_beech_hornbeam\",\n        \"observationProperty\": \"crown_colour\"\n      },\n      \"dynamicData\": {\n        \"gmlid\": \"TS_tree_leaf_beech_hornbeam_2025\",\n        \"interpolation\": \"Continuous\",\n        \"uom\": \"X3D colour (app:Color): red green blue, 0..1\",\n        \"points\": [\n          {\n            \"time\": \"2025-01-01T00:00:00+01:00\",\n            \"value\": [\n              0.5412,\n              0.5059,\n              0.4706\n            ],\n            \"comment\": \"bare\",\n            \"hex\": \"#8a8178\"\n          },\n          {\n            \"time\": \"2025-04-08T00:00:00+01:00\",\n            \"value\": [\n              0.5412,\n              0.5059,\n              0.4706\n            ],\n            \"comment\": \"bare\",\n            \"hex\": \"#8a8178\"\n          }\n        ]\n      }\n    }\n  ]\n}"
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
@@ -1237,6 +1680,11 @@
     {
       "key": "file_name",
       "value": "energy-ade3-gateway.ext.json",
+      "type": "string"
+    },
+    {
+      "key": "series_id",
+      "value": "1",
       "type": "string"
     }
   ]

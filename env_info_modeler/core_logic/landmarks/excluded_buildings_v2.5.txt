@@ -1,0 +1,14 @@
+# gml:ids left out of torino_v2.5 (use with torino_windows_v2.4)
+# v2.4 list + the LoD3 Energy Center from the database (now its own layer: energy_center)
+b_18734
+b_46609
+b_27662
+b_55262
+b_42145
+b_42410
+b_30861
+b_4219
+b_50291
+b_54158
+b_58363
+bldg_a7cc5b1b-d29d-465e-a472-d679d9f963d6

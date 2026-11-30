@@ -1,0 +1,20 @@
+# Chunks decided inside the run: a checkpoint.
+STEPS = ["footprint", "height", "storeys", "volume"]
+wildcard_constraints:
+    step="|".join(STEPS)
+checkpoint make_chunks:
+    output: "work/chunks.txt"
+    shell: "seq -f 'k%02g' 1 {config[nchunks]} > {output}"
+def chunk_list(wc):
+    return open(checkpoints.make_chunks.get().output[0]).read().split()
+rule step:
+    input: "work/chunks.txt"
+    output: "work/{step}/{chunk}.json"
+    shell: "echo '{{}}' > {output}"
+rule write:
+    input: expand("work/{step}/{{chunk}}.json", step=STEPS)
+    output: "work/written/{chunk}.json"
+    shell: "echo '{{}}' > {output}"
+rule all:
+    input: lambda wc: expand("work/written/{chunk}.json", chunk=chunk_list(wc))
+    default_target: True
