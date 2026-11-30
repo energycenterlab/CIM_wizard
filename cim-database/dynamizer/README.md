@@ -108,6 +108,8 @@ WHERE z.gmlid = 'TZ_LAB' AND d.attributeref LIKE '%airTemperature%'
 
 **URL parameters:** `dyn_property`, `dyn_range=year|week`, `dyn_min`/`dyn_max`, `dyn_building`,
 `dyn_layer`, `dyn_gateway`, `dyn_utc_offset`, plus the client's own `dayTime`.
+- `dyn_cycle=week` maps a clock time outside the 2025 run to the run's same weekday and time of day,
+  within 3 days of the same date, and leaves the clock alone. The all-in-one page (section 9) uses it.
 
 **Test:** `python viewer/test_headless.py <out_dir>` runs headless Chrome with SwiftShader WebGL
 against the deployed page. It checks:
@@ -139,3 +141,52 @@ See `trees/README.md`.
 ## 6. Fly-over video
 
 `video/torino_video.py` renders a 56-second fly-over of the Torino twin from the live web client (buildings, landmarks, the trees through a year, the Energy Center zones over a July day) with headless Chrome. See `video/README.md`.
+
+## 7. Window lights: weather file + EUReCA schedules
+
+The Torino EPW (TMYx 2011–2025, Caselle) is in the database as an Energy ADE `WeatherStation` with 10
+hourly `WeatherData` series, and EUReCA's lighting and occupancy profiles as an Energy ADE
+`ScheduleLibrary`. From the two, every building's windows get a light class (EUReCA use × 4 groups)
+and each of the 12 classes a Dynamizer on its window material:
+- **Colours:** light blue by day, yellow at night while the lights are on, dark blue once they are off.
+- **Gateway:** `GET /api/v1/dynamizer/appearance?lineage=dyn_window_lights_torino` (step series, `ConstSucc`).
+- **Viewer:** `:28000/data/window-time/` (windows glow at night; the tree colours are on the same page).
+
+See `windows/README.md`.
+
+## 8. Street lamps
+
+51,090 street lamps (833 from OpenStreetMap, the rest placed along OSM's lit roads) are city furniture in
+the live database. One Dynamizer, `DYN_street_lamp_light`, switches their light on from dusk to dawn
+from the same weather-station daylight series as the windows. They show on the window-lights page.
+See `../public_lighting/README.md`.
+
+## 9. Everything on one page
+
+**Page:** http://130.192.238.11:28000/data/torino-time/ (links in `torino-time/viewer_link_torino_time.txt`).
+It shows all four Dynamizer sets on one Cesium clock, over the full Torino scene:
+
+| Layer | What changes | Dynamizers (lineage) | Add-on |
+|---|---|---|---|
+| Street trees (3D Tiles) | crown colour by season | `dyn_tree_phenology_torino` | `/data/tree-time/tree-phenology.js` |
+| Windows (KML/glTF) | daylight / lights on / lights off | `dyn_window_lights_torino` | `/data/window-time/window-lights.js` |
+| Street lamps (3D Tiles) | lit from dusk to dawn | `dyn_street_lamps_torino` | `/data/window-time/street-lamps.js` |
+| Energy Center zones (3D Tiles) | temperature or loads, every 15 min | `dyn_ec_idealloads_2025` | `/data/ec-time/dynamizer-time.js` |
+
+- The add-ons are the files the single-topic pages publish. The page only adds `torino-time.js`:
+  - it stacks the panels: windows and lamps on the left, trees and the Energy Center on the right;
+  - each panel folds to its title (▾);
+  - the timeline shows the clock's day and follows the clock to another day.
+- **Night:** the windows add-on darkens the city.
+  - The Energy Center zones then glow with 60% of their own colour, so the legend still reads.
+  - The tree crowns keep some sky light, so they show grey instead of black.
+- **Years:** trees, windows and lamps repeat every year (their series are 2026 with `cycle=P1Y`).
+  The Energy Center has one simulated year, 2025, so the page sets `dyn_cycle=week`.
+  - On 30 Nov 2026 (a Monday) it shows Monday 1 Dec 2025 at the same time. Its panel names the run day.
+  - At the very end of the year, where 2025 has no later day of that weekday, it wraps to the start
+    of the run: Thu 31 Dec 2026 shows Thu 2 Jan 2025.
+- **Republish:** `torino-time/publish.sh` (it checks that the four add-ons are on the server; their
+  own `publish.sh` scripts put them there).
+- **Test:** `python torino-time/test_headless.py <out_dir>` opens the page in headless Chrome. At six
+  times of 2026 it checks every tree class colour, window class state, the lamp state and the Energy
+  Center zone values against the gateway, and that the panels do not overlap. It writes screenshots.

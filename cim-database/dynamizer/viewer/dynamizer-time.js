@@ -13,6 +13,11 @@
  *   dyn_property  cim_ts property            (default air_temperature)
  *   dyn_min, dyn_max  fixed legend range
  *   dyn_utc_offset    hours for the time label (default 1 = EnergyPlus standard time, Torino)
+ *   dyn_cycle     week = a clock time outside the run shows the run's same weekday and time of day,
+ *                 within 3 days of the same date, wrapping at the year's end (so the 2025 run
+ *                 plays along a 2026 clock); the
+ *                 clock is then left as it is. A page can set the default with
+ *                 window.dynamizerTimeDefaults = {cycle: 'week'} before this script.
  *   dayTime       (client's own) ISO time to open at, e.g. 2025-07-21T11:00:00Z
  */
 (function () {
@@ -26,6 +31,7 @@
         fixedMin: qs.has('dyn_min') ? parseFloat(qs.get('dyn_min')) : null,
         fixedMax: qs.has('dyn_max') ? parseFloat(qs.get('dyn_max')) : null,
         utcOffsetH: qs.has('dyn_utc_offset') ? parseFloat(qs.get('dyn_utc_offset')) : 1,
+        cycle: qs.get('dyn_cycle') || ((window.dynamizerTimeDefaults || {}).cycle) || '',
         windowDays: 7,
         defaultTime: '2025-07-21T11:00:00Z'
     };
@@ -190,6 +196,22 @@
         }).catch(function (e) { state.loadingKey = null; setStatus('error: ' + e.message); return false; });
     }
 
+    var WEEK = 7 * 864e5;
+    function runTime(tMs) {  // dyn_cycle=week: the run's same weekday and time of day nearest the same date
+        var span = state.runSpan;
+        if (CFG.cycle !== 'week' || !span || (tMs > span[0] - 900e3 && tMs <= span[1])) return tMs;
+        var off = CFG.utcOffsetH * 3600e3, d = new Date(tMs + off);
+        var runYear = new Date(span[0] - 900e3 + off).getUTCFullYear();
+        var sameDate = Date.UTC(runYear, d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(),
+                                d.getUTCSeconds(), d.getUTCMilliseconds()) - off;
+        var m = tMs + Math.round((sameDate - tMs) / WEEK) * WEEK;
+        if (m > span[1]) m -= 52 * WEEK;               // past the run's end: wrap to its start (the year repeats)
+        else if (m <= span[0] - 900e3) m += 52 * WEEK;
+        while (m > span[1]) m -= WEEK;
+        while (m <= span[0] - 900e3) m += WEEK;
+        return m;
+    }
+
     function indexAt(tMs) {  // first time >= t (each time is the end of its interval)
         var a = state.timesMs, lo = 0, hi = a.length - 1;
         if (!a.length || tMs > a[hi] || tMs <= a[0] - 900e3) return -1;
@@ -199,7 +221,8 @@
 
     function onTick(clock) {
         if (!state.tileset || !state.on) return;
-        var tMs = Cesium.JulianDate.toDate(clock.currentTime).getTime();
+        var clockMs = Cesium.JulianDate.toDate(clock.currentTime).getTime(), tMs = runTime(clockMs);
+        state.clockMs = clockMs; state.runMs = tMs;
         var span = state.runSpan;
         if (span && (tMs <= span[0] - 900e3 || tMs > span[1])) {
             if (state.k !== -2) { state.k = -2; applyColours(); setTime(tMs, 'outside the run ' + span.map(fmtDay).join(' – ')); }
@@ -209,6 +232,7 @@
             if (!ready) return;
             var k = indexAt(tMs);
             if (k !== state.k) { state.k = k; applyColours(); setTime(tMs); updateHover(); }
+            else if (ui.cycle && tMs !== clockMs && ui.cycle.dataset.ms !== String(tMs)) setTime(tMs);
         });
     }
 
@@ -227,6 +251,14 @@
         if (note) { ui.time.textContent = fmt(tMs, true) + ' ' + tz + ' · ' + note; return; }
         var end = state.timesMs[state.k];
         ui.time.textContent = fmt(tMs, true) + ' ' + tz + '  (interval ' + fmt(end - 900e3) + '–' + fmt(end) + ')';
+        if (ui.cycle) {
+            var mapped = state.clockMs !== undefined && tMs !== state.clockMs;
+            ui.cycle.dataset.ms = String(tMs);
+            ui.cycle.textContent = mapped ? 'run day ' + new Date(tMs + CFG.utcOffsetH * 3600e3).toLocaleDateString('en-GB',
+                {timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'}) +
+                ': same weekday and time as the clock' : '';
+            ui.cycle.style.display = mapped ? '' : 'none';
+        }
     }
     function drawLegend() {
         var c = ui.legend, ctx = c.getContext('2d'), stops = PALETTES[paletteName(CFG.property)];
@@ -275,6 +307,7 @@
         ui.rmax = el('input', 'width:52px;background:#333;color:#eee;border:1px solid #555'); ui.rmax.type = 'number'; ui.rmax.step = 'any';
         rr.appendChild(ui.rangeMode); rr.appendChild(ui.rmin); rr.appendChild(ui.rmax); p.appendChild(rr);
         ui.time = el('div', 'font-variant-numeric:tabular-nums'); p.appendChild(ui.time);
+        if (CFG.cycle === 'week') { ui.cycle = el('div', 'color:#aaa;font-size:11px'); p.appendChild(ui.cycle); }
         ui.hover = el('div', 'color:#ffd54f;font-variant-numeric:tabular-nums'); p.appendChild(ui.hover);
         var op = el('label', 'display:flex;align-items:center;gap:6px;margin-top:4px');
         op.appendChild(document.createTextNode('opacity'));
@@ -317,6 +350,7 @@
     }
 
     function setUpClock() {
+        if (CFG.cycle === 'week') return;  // any clock time maps into the run; leave the clock to the page
         var clock = cesiumViewer.clock, span = state.runSpan;
         var t = Cesium.JulianDate.toDate(clock.currentTime).getTime();
         clock.startTime = Cesium.JulianDate.fromDate(new Date(span[0] - 900e3));
@@ -361,7 +395,7 @@
             setInterval(function () { if (state.k >= 0) applyColours(); }, 1000);  // re-apply after (de)selection
             onTick(cesiumViewer.clock);
         }).catch(function (e) { setStatus('gateway: ' + e.message); });
-        window.dynamizerTime = { state: state, cfg: CFG, apply: applyColours };  // for debugging / tests
+        window.dynamizerTime = { state: state, cfg: CFG, apply: applyColours, runTime: runTime };  // for debugging / tests
     }
 
     var tries = 0, timer = setInterval(function () {

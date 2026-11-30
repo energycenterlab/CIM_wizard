@@ -151,9 +151,13 @@ def parse_tvp(document: str | None) -> dict[str, Any] | None:
     }
 
 
+_STEP = {"ConstSucc", "constantInSucceedingInterval"}  # each value holds until the next point
+
+
 def value_at(series: dict[str, Any], at: datetime, cycle_years: int | None) -> dict[str, Any] | None:
-    """Linear value at `at`, with the comment (phase) of the nearer point. With cycle_years the
-    series repeats, so any date maps into its span by whole years."""
+    """Value at `at`: linear with the comment (phase) of the nearer point, or for a step series
+    (interpolation ConstSucc) the value and comment of the last point at or before `at`. With
+    cycle_years the series repeats, so any date maps into its span by whole years."""
     pts = [(datetime.fromisoformat(p["time"]), p) for p in series["points"]]
     if not pts or not isinstance(pts[0][1]["value"], (list, float)):
         return None
@@ -168,6 +172,9 @@ def value_at(series: dict[str, Any], at: datetime, cycle_years: int | None) -> d
             t = t.replace(year=t.year + cycle_years)
     if t < first or t > last:
         return None
+    if series.get("interpolation") in _STEP:
+        t0, p0 = [(ti, p) for ti, p in pts if ti <= t][-1]
+        return {"time": t.isoformat(), "value": p0["value"], "comment": p0["comment"]}
     for (t0, p0), (t1, p1) in zip(pts, pts[1:]):
         if t0 <= t <= t1:
             f = (t - t0).total_seconds() / ((t1 - t0).total_seconds() or 1)
