@@ -70,7 +70,7 @@ SELECT c.gmlid, coalesce(v.species, ''), coalesce(v.class, ''), v.height, v.crow
        (SELECT jsonb_object_agg(g.attrname, g.strval) FROM citydb.cityobject_genericattrib g
          WHERE g.cityobject_id = v.id AND g.datatype = 1) AS attrs
 FROM citydb.solitary_vegetat_object v
-JOIN citydb.cityobject c ON c.id = v.id AND c.lineage = %s
+JOIN citydb.cityobject c ON c.id = v.id AND c.lineage = ANY(%s)
 JOIN citydb.implicit_geometry ig ON ig.id = v.lod2_implicit_rep_id
 ORDER BY c.gmlid
 """
@@ -281,6 +281,9 @@ def main() -> None:
     ap.add_argument("out", type=Path)
     ap.add_argument("--host", default="130.192.238.11")
     ap.add_argument("--port", type=int, default=65432)
+    ap.add_argument("--lineage", action="append",
+                    help="tree lineage(s) to include; repeat for more (default: the census trees). "
+                         "Add torino_hill_trees_chm for the hill trees of hill_trees.py")
     ap.add_argument("--limit-cells", type=int, default=0, help="only the first N cells (testing)")
     a = ap.parse_args()
     t0 = time.time()
@@ -288,7 +291,7 @@ def main() -> None:
     conn = psycopg2.connect(host=a.host, port=a.port, dbname="citydb", user="cim_wizard_user",
                             password=L.password(), application_name="trees_to_3dtiles")
     with conn, conn.cursor() as cur:
-        cur.execute(TREE_SQL, (L.TREE_LINEAGE,))
+        cur.execute(TREE_SQL, (a.lineage or [L.TREE_LINEAGE],))
         rows = cur.fetchall()
         base = sorted({"proto_" + (r[10] or {}).get("shape_group", "") for r in rows})
         cur.execute(PROTO_SQL, (base,))

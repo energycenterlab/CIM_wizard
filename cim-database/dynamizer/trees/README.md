@@ -158,3 +158,61 @@ python cim-database/dynamizer/trees/viewer/test_headless.py <out_dir>
 The headless test runs real Chrome with SwiftShader against the deployed page. On 12 Apr, 15 Jul,
 28 Oct and 12 Nov 2025 and on 20 Jan 2027, it checks that every loaded tree has its class colour from
 the gateway (4,293 trees, 36 classes in view). It also picks a tree and saves screenshots.
+
+## 4. Hill trees (woods across the Po) and the photo viewpoint
+
+The census trees stop at the street and park trees the City manages, so the hill across the Po
+from Ponte Isabella was bare in the model where the photo shows woods. `hill_trees.py` adds those
+trees from a LiDAR canopy height model (CHM = DSM − DTM):
+
+- **Tops:** local maxima of the CHM. The search window is half the crown width expected for the
+  height (a tall tree needs a wider window). Flat plateaus count once.
+- **Kept values:**
+
+  | Field | Where it comes from |
+  |---|---|
+  | position, ground height, height | measured: CHM top and the DTM under it |
+  | crown diameter | Popescu et al. 2003 deciduous allometry, recorded in `dimension_source` |
+  | species | NULL |
+  | colour class | `unknown` ("species not recorded", generic deciduous calendar) |
+
+- **Removed tops:** on a building footprint, or within 3 m of a census tree. Optionally, anything
+  outside a woodland polygon file (`--woodland`, GeoJSON in EPSG:4326, e.g. the BDTRE vegetation
+  areas).
+- **Stored as:** `veg:SolitaryVegetationObject`s with lineage `torino_hill_trees_chm`, gmlid
+  `hilltree_<uuid5(source, x/y rounded to 0.5 m in EPSG:32632)>`.
+- **Shape:** each tree takes the broadleaf `proto_<group>__unknown` whose census median height is
+  closest. It is scaled per metre exactly like the census trees of that group.
+- **Default area:** Valentino to Sassi, from the Po up to the ridge (`--bbox` changes it).
+
+**Input:** a first-return DSM and a DTM on the same grid, as GeoTIFFs in EPSG:32632.
+- The regional Piemonte DSM/DTM (ICE 2009–2011, 5 m) works.
+- A 5 m grid merges neighbouring crowns, so the woods come out thinner than they are. Use a 1–2 m
+  product where you have one.
+- `--source` names the product and is stored on every tree.
+
+```bash
+python cim-database/dynamizer/trees/hill_trees.py --dsm dsm.tif --dtm dtm.tif --source piemonte_ice_dsm5m \
+       --geojson /tmp/hill_trees.geojson                   # detect only: check the points in QGIS
+python cim-database/dynamizer/trees/hill_trees.py ... --load            # dry run in the DB (rolls back)
+python cim-database/dynamizer/trees/hill_trees.py ... --load --commit   # keep (--replace to redo)
+python cim-database/dynamizer/trees/hill_trees.py --revert --commit     # remove all hill trees
+python cim-database/dynamizer/trees/trees_to_3dtiles.py /tmp/torino_trees_3dtiles \
+       --lineage torino_v2_trees --lineage torino_hill_trees_chm
+cim-database/dynamizer/trees/viewer/publish.sh /tmp/torino_trees_3dtiles
+```
+
+`tree-phenology.js` colours the hill trees with the `unknown` class, so they follow the seasons with
+the rest.
+
+**Photo viewpoint:** `?view=po_photo` (`viewer/photo-view.js`) puts the camera at the pose fitted to
+the Po photo (`EYE` in `video/torino_video.py`):
+- west bank, 1.7 m above the path;
+- heading 69°, 4.4° up;
+- 28.9° vertical field of view (phone 2×), whatever the window's shape.
+
+It also makes the KML tiles around an eye-level camera load. The link (30 Nov 2026, 12:00) is the
+last one in `viewer/viewer_link_tree_time.txt`.
+
+**Distance limit:** tree cells load within about 2 km of the camera (`GE_CELL`), which covers the
+slope in the photo. Trees on the ridge further back need a larger `GE_CELL`.

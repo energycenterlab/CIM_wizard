@@ -4,7 +4,7 @@
 #   cim-database/dynamizer/trees/viewer/publish.sh [tiles_dir]
 #
 # - Takes the index.html that the running web map container serves (citydb-442-webmap), adds
-#   <base href="/3dwebclient/"> and loads tree-phenology.js after script.js, and puts both in
+#   <base href="/3dwebclient/"> and loads tree-phenology.js and photo-view.js after script.js, and puts both in
 #   webmap-data/tree-time: http://130.192.238.11:28000/data/tree-time/index.html?<viewer parameters>.
 #   The stock client and its container are not changed.
 # - With tiles_dir (output of trees_to_3dtiles.py), also syncs the instanced tree layer to
@@ -24,12 +24,13 @@ s = open(src, encoding="utf-8").read()
 assert s.count("<head>") == 1 and s.count('<script src="script.js"></script>') == 1, "client index.html changed; check the patch"
 s = s.replace("<head>", '<head>\n    <base href="/3dwebclient/">  <!-- added: page lives in /data/tree-time/ -->', 1)
 s = s.replace('<script src="script.js"></script>',
-              '<script src="script.js"></script>\n<script src="/data/tree-time/tree-phenology.js"></script>  <!-- added -->', 1)
+              '<script src="script.js"></script>\n<script src="/data/tree-time/tree-phenology.js"></script>  <!-- added -->'
+              '\n<script src="/data/tree-time/photo-view.js"></script>  <!-- added: ?view=po_photo -->', 1)
 open(dst, "w", encoding="utf-8").write(s)
 EOF
 rm "$HERE/index.stock.html"
 ssh "$HOST" "mkdir -p $PAGE_DIR"
-rsync -a "$HERE/index.html" "$HERE/tree-phenology.js" "$HOST:$PAGE_DIR/"
+rsync -a "$HERE/index.html" "$HERE/tree-phenology.js" "$HERE/photo-view.js" "$HOST:$PAGE_DIR/"
 echo "published: http://130.192.238.11:28000/data/tree-time/index.html"
 
 if [ $# -ge 1 ]; then
