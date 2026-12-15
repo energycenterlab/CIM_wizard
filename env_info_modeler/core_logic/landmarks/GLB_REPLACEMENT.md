@@ -383,6 +383,11 @@ Notes:
   `energy_center` layer and can be switched on and off. 12 ids, listed in
   `landmarks/excluded_buildings_v2.5.txt`. The windows layer is unchanged: use
   `torino_windows_v2.4` (the Energy Center has no windows there).
+  To show the IFC-rooted Energy Center instead of the gbXML/IDF zones, use
+  `torino_v2.4` and leave out `energy_center` (no zone colouring then):
+  http://130.192.238.11:28000/data/torino-time/ifc-energy-center.html (the
+  full links are at the end of
+  `cim-database/dynamizer/torino-time/viewer_link_torino_time.txt`).
 - **torino_v2.4** (17 Nov 2026, superseded) = the v2.2 six + the buildings
   with at least half of their footprint under the new crops: 11 ids
   (`b_18734`, `b_46609` at Intesa; `b_27662`, `b_55262` and five small

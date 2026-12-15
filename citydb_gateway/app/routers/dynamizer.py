@@ -233,8 +233,11 @@ def get_appearance_dynamizers(
     an X3DMaterial, with their inline time series (`dynamicData`, a TimeseriesML TVP document in
     the database) parsed into points. The street trees have one per crown colour class: each
     tree's crown uses its class material (tree attribute `crown_colour_class`), so the class
-    Dynamizer recolours all of its trees. With `at`, `valueAt` holds the linearly interpolated
-    value (and `hex` for colours) and the phase (`comment`) of the nearer keyframe."""
+    Dynamizer recolours all of its trees. The window lights (lineage `dyn_window_lights_torino`)
+    have one per light class, a step series (interpolation `ConstSucc`) of day / lit / dark.
+    With `at`, `valueAt` holds the value at that time (and `hex` for colours): linearly
+    interpolated with the phase (`comment`) of the nearer keyframe, or for a step series the
+    value and comment of the last point at or before `at`."""
     rows = read_appearance_dynamizers(conn, lineage)
     when = _utc(at)
     for d in rows:

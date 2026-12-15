@@ -3,7 +3,7 @@
   "info": {
     "title": "CityDB Gateway",
     "summary": "Read-only API over the Torino 3DCityDB: GeoJSON/JSON, CityGML + Energy ADE, CityJSON, validation and 3D layers.",
-    "description": "Read-only HTTP API over the Torino city model stored in **3DCityDB 4.4** with the\n**Energy ADE 3.0 (beta 7)**. About 52,000 buildings with LoD2 walls, roofs and grounds,\nLoD3 windows, and Energy ADE content (thermal zones, thermal boundaries, constructions).\n\n## Base URL\nEvery route is under `/api/v1`, except `/health`. Interactive docs are at `/docs`.\n\n## Selecting buildings\n`/buildings` and both export routes share three query parameters, combined with AND:\n\n| Parameter | Meaning |\n|---|---|\n| `bbox` | `minLon,minLat,maxLon,maxLat` in EPSG:4326, e.g. `7.7356,45.0474,7.7386,45.0504` |\n| `gmlid` | Building gml:id, e.g. `b_83`. Repeat it for several: `?gmlid=b_83&gmlid=b_6` |\n| `function` | Exact building function: `residential building`, `office building`, `building for education and research` |\n\nExports are capped at **2,000 buildings** (500 with `validate=true`). A larger selection\nreturns 413; whole-city exports belong to the 3DCityDB Importer/Exporter.\n\n## Coordinates\n- GeoJSON and JSON routes (`/buildings…`): **EPSG:4326** longitude/latitude (RFC 7946).\n- CityGML and CityJSON exports: the storage CRS **EPSG:32632** (UTM zone 32N), orthometric heights.\n\n## Errors\nErrors are JSON: `{\"detail\": \"<message>\"}`.\n\n| Status | When |\n|---|---|\n| 400 | A parameter is malformed (bad `bbox`, empty `gmlid`) |\n| 404 | Unknown gml:id, or the selection matches no building |\n| 413 | The selection or the upload is too large |\n| 422 | A parameter has the wrong type or is out of range |\n| 502 | The 3D web map is unreachable (visualizer routes) |\n| 503 | The database is unreachable (`/health`) |\n\nThe API needs no authentication and never writes to the database.\n",
+    "description": "Read-only HTTP API over the Torino city model stored in **3DCityDB 4.4** with the\n**Energy ADE 3.0 (beta 7)**. About 52,000 buildings with LoD2 walls, roofs and grounds,\nLoD3 windows, and Energy ADE content (thermal zones, thermal boundaries, constructions).\n\n## Base URL\nEvery route is under `/api/v1`, except `/health`. Interactive docs are at `/docs`.\n\n## Selecting buildings\n`/buildings`, both export routes and `/eureca/contracts` share four query parameters, combined with AND:\n\n| Parameter | Meaning |\n|---|---|\n| `bbox` | `minLon,minLat,maxLon,maxLat` in EPSG:4326, e.g. `7.7356,45.0474,7.7386,45.0504` |\n| `gmlid` | Building gml:id, e.g. `b_83`. Repeat it for several: `?gmlid=b_83&gmlid=b_6` |\n| `function` | Exact building function: `residential building`, `office building`, `building for education and research` |\n| `citymodel` | gml:id of a CityModel stored in 3DCityDB, e.g. `torino_dt_v2.5` (all 52,003 buildings); `/meta` lists them |\n\nExports are capped at **2,000 buildings** (500 with `validate=true`). A larger selection\nreturns 413; whole-city exports belong to the 3DCityDB Importer/Exporter.\n\n## Coordinates\n- GeoJSON and JSON routes (`/buildings…`): **EPSG:4326** longitude/latitude (RFC 7946).\n- CityGML and CityJSON exports: the storage CRS **EPSG:32632** (UTM zone 32N), orthometric heights.\n\n## Errors\nErrors are JSON: `{\"detail\": \"<message>\"}`.\n\n| Status | When |\n|---|---|\n| 400 | A parameter is malformed (bad `bbox`, empty `gmlid`) |\n| 404 | Unknown gml:id, or the selection matches no building |\n| 413 | The selection or the upload is too large |\n| 422 | A parameter has the wrong type or is out of range |\n| 502 | The 3D web map is unreachable (visualizer routes), or the GTT feed (transit routes) |\n| 503 | The database is unreachable (`/health`) |\n\nThe API needs no authentication and never writes to the database.\n",
     "version": "0.1.0"
   },
   "paths": {
@@ -103,7 +103,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Building gml:id; repeat for several",
+              "description": "Building gml:id; repeat or comma-separate for several",
               "examples": [
                 [
                   "b_83"
@@ -111,7 +111,7 @@
               ],
               "title": "Gmlid"
             },
-            "description": "Building gml:id; repeat for several"
+            "description": "Building gml:id; repeat or comma-separate for several"
           },
           {
             "name": "function",
@@ -133,6 +133,27 @@
               "title": "Function"
             },
             "description": "Exact building function, e.g. 'residential building'"
+          },
+          {
+            "name": "citymodel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "gml:id of a CityModel: only its buildings (list in /meta)",
+              "examples": [
+                "torino_dt_v2.5"
+              ],
+              "title": "Citymodel"
+            },
+            "description": "gml:id of a CityModel: only its buildings (list in /meta)"
           }
         ],
         "responses": {
@@ -361,7 +382,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Building gml:id; repeat for several",
+              "description": "Building gml:id; repeat or comma-separate for several",
               "examples": [
                 [
                   "b_83"
@@ -369,7 +390,7 @@
               ],
               "title": "Gmlid"
             },
-            "description": "Building gml:id; repeat for several"
+            "description": "Building gml:id; repeat or comma-separate for several"
           },
           {
             "name": "function",
@@ -391,6 +412,27 @@
               "title": "Function"
             },
             "description": "Exact building function, e.g. 'residential building'"
+          },
+          {
+            "name": "citymodel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "gml:id of a CityModel: only its buildings (list in /meta)",
+              "examples": [
+                "torino_dt_v2.5"
+              ],
+              "title": "Citymodel"
+            },
+            "description": "gml:id of a CityModel: only its buildings (list in /meta)"
           }
         ],
         "responses": {
@@ -518,7 +560,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Building gml:id; repeat for several",
+              "description": "Building gml:id; repeat or comma-separate for several",
               "examples": [
                 [
                   "b_83"
@@ -526,7 +568,7 @@
               ],
               "title": "Gmlid"
             },
-            "description": "Building gml:id; repeat for several"
+            "description": "Building gml:id; repeat or comma-separate for several"
           },
           {
             "name": "function",
@@ -548,6 +590,27 @@
               "title": "Function"
             },
             "description": "Exact building function, e.g. 'residential building'"
+          },
+          {
+            "name": "citymodel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "gml:id of a CityModel: only its buildings (list in /meta)",
+              "examples": [
+                "torino_dt_v2.5"
+              ],
+              "title": "Citymodel"
+            },
+            "description": "gml:id of a CityModel: only its buildings (list in /meta)"
           }
         ],
         "responses": {
@@ -862,7 +925,7 @@
             }
           },
           "502": {
-            "description": "3D web map unreachable",
+            "description": "Upstream unreachable (3D web map, GTT feed)",
             "content": {
               "application/json": {
                 "schema": {
@@ -963,7 +1026,7 @@
             }
           },
           "502": {
-            "description": "3D web map unreachable",
+            "description": "Upstream unreachable (3D web map, GTT feed)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1523,7 +1586,7 @@
           "dynamizer"
         ],
         "summary": "Appearance Dynamizers (e.g. seasonal tree colours)",
-        "description": "Dynamizers that override an appearance attribute over time, such as the `diffuseColor` of\nan X3DMaterial, with their inline time series (`dynamicData`, a TimeseriesML TVP document in\nthe database) parsed into points. The street trees have one per crown colour class: each\ntree's crown uses its class material (tree attribute `crown_colour_class`), so the class\nDynamizer recolours all of its trees. With `at`, `valueAt` holds the linearly interpolated\nvalue (and `hex` for colours) and the phase (`comment`) of the nearer keyframe.",
+        "description": "Dynamizers that override an appearance attribute over time, such as the `diffuseColor` of\nan X3DMaterial, with their inline time series (`dynamicData`, a TimeseriesML TVP document in\nthe database) parsed into points. The street trees have one per crown colour class: each\ntree's crown uses its class material (tree attribute `crown_colour_class`), so the class\nDynamizer recolours all of its trees. The window lights (lineage `dyn_window_lights_torino`)\nhave one per light class, a step series (interpolation `ConstSucc`) of day / lit / dark.\nWith `at`, `valueAt` holds the value at that time (and `hex` for colours): linearly\ninterpolated with the phase (`comment`) of the nearer keyframe, or for a step series the\nvalue and comment of the last point at or before `at`.",
         "operationId": "get_appearance_dynamizers_api_v1_dynamizer_appearance_get",
         "parameters": [
           {
@@ -1585,6 +1648,1093 @@
           },
           "400": {
             "description": "Malformed parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/transit/vehicles/live": {
+      "get": {
+        "tags": [
+          "transit"
+        ],
+        "summary": "Trams and buses now (GTT GPS, snapped to their routes)",
+        "description": "Every vehicle in GTT's GTFS-Realtime VehiclePositions feed, at most 10 s old on the server\n(GTT is polled at most every 10 s for all clients), joined with the static GTFS in `cim_transit`\n(trip, line, headsign, shape) and the fleet (`vehicles.txt` + `vehicle_categories.txt`).\n\n- **Snapping:** each GPS fix is moved to the nearest point of its trip's shape when it lies\n  within 50 m (GPS sits a median 4 m off). Where the shape passes twice (loops, two-way\n  streets), the pass that agrees with the GPS bearing wins. `dist_m` is the distance along the\n  shape; `heading` is the shape's direction there. A fix without a trip is matched to the\n  nearest shape of its route (`shape_guessed`). Unsnapped fixes keep the GPS position.\n- **Height `h`** (same z as the 3DCityDB objects): from the draped route curve\n  `route_<shape_id>` (`h_source` = `route`); outside the Comune, where the curves are clipped,\n  the curve's height carried along the shape (`extended`); otherwise the nearest route curve\n  (`shape_nearest`, `nearest_route`).\n- **Dropped:** fixes at 0,0, more than ~5 km outside the GTT network, more than 5 km from\n  their trip's shape (GPS errors), or older than 15 minutes; `dropped` counts them.\n- **Metro line 1** sends no GPS (driverless VAL), so it never appears here.\n- `fleet.model` names the generic 3D prototype for the vehicle's length\n  (`/data/torino_transit/vehicles/<model>.glb` on the web map).\n\nData: GTT S.p.A. open data, non-commercial use only, with attribution.",
+        "operationId": "get_live_vehicles_api_v1_transit_vehicles_live_get",
+        "parameters": [
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma list of tram, bus, metro, funicular; default all",
+              "examples": [
+                "tram,bus"
+              ],
+              "title": "Mode"
+            },
+            "description": "Comma list of tram, bus, metro, funicular; default all"
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "minLon,minLat,maxLon,maxLat in EPSG:4326 (snapped position)",
+              "examples": [
+                "7.57,45.00,7.78,45.14"
+              ],
+              "title": "Bbox"
+            },
+            "description": "minLon,minLat,maxLon,maxLat in EPSG:4326 (snapped position)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Live Vehicles Api V1 Transit Vehicles Live Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream unreachable (3D web map, GTT feed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/transit/shapes": {
+      "get": {
+        "tags": [
+          "transit"
+        ],
+        "summary": "Route paths in 3D (GTFS shapes with heights)",
+        "description": "The path a vehicle moves along: the GTFS shape, densified to 10 m, with the height of the\ndraped route curve `route_<shape_id>` in 3DCityDB (extended along the shape outside the Comune),\nthen simplified to `tol`. `coords` is flat `[lon, lat, h, ...]`; `d[i]` is the distance along\nthe shape at vertex i, in the same metres as `dist_m` of /transit/vehicles/live, so a viewer\ncan interpolate a vehicle between two fixes along the road. `h_source_m` says how many metres\nof the shape have each height source.",
+        "operationId": "get_shapes_api_v1_transit_shapes_get",
+        "parameters": [
+          {
+            "name": "shape_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "GTFS shape_id; repeat it or give a comma list (up to 100)",
+              "examples": [
+                "4UAs04AL05"
+              ],
+              "title": "Shape Id"
+            },
+            "description": "GTFS shape_id; repeat it or give a comma list (up to 100)"
+          },
+          {
+            "name": "tol",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 5.0,
+              "minimum": 0.0,
+              "description": "Simplification tolerance in metres (3D Douglas-Peucker)",
+              "default": 0.25,
+              "title": "Tol"
+            },
+            "description": "Simplification tolerance in metres (3D Douglas-Peucker)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Shapes Api V1 Transit Shapes Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eureca/contracts": {
+      "get": {
+        "tags": [
+          "eureca"
+        ],
+        "summary": "EuReCa contracts, paginated",
+        "description": "The JSON contracts the EuReCa simulator reads (Path B), one per building, in pages.\n\nGive `citymodel` (e.g. `torino_dt_v2.5`) to get every building of that city model; narrow it\nwith `bbox`, `gmlid` (repeatable) and `function` if needed, then page with\n`limit` and `offset`; `next` and `prev` are ready-made URLs. Each item of `contracts` is\na complete `<building id>.eureca.json`: `site`, `building`, `zones` with their `surfaces`\n(corners in metres, EPSG:32632, east/north/height; `wwr`; `window`; `construction` as layers\nor a U-value). `plant` is left out: the database holds no devices, so the run's plant applies.\n\nA page counts buildings of the selection. A building the contract cannot describe correctly\n(no thermal zone, no closed solid, no outer surface) is not emitted; it is listed in `refused`\nwith the reason, so `len(contracts) + len(refused)` equals `numberReturned`.\n`warnings` maps a building to values the database does not hold and EuReCa will fill on its\nown (for example a ground floor without a U-value: EuReCa uses 1.0).\nWith `gmlid`, `not_found` lists the ids that are not buildings (of the city model, if given).",
+        "operationId": "list_contracts_api_v1_eureca_contracts_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Contracts per page. Default and maximum are set by the server (`pagination.default_limit`, `pagination.max_limit` in the response).",
+              "title": "Limit"
+            },
+            "description": "Contracts per page. Default and maximum are set by the server (`pagination.default_limit`, `pagination.max_limit` in the response)."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Buildings to skip, for paging",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Buildings to skip, for paging"
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "minLon,minLat,maxLon,maxLat in EPSG:4326",
+              "examples": [
+                "7.7356,45.0474,7.7386,45.0504"
+              ],
+              "title": "Bbox"
+            },
+            "description": "minLon,minLat,maxLon,maxLat in EPSG:4326"
+          },
+          {
+            "name": "gmlid",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Building gml:id; repeat or comma-separate for several",
+              "examples": [
+                [
+                  "b_83"
+                ]
+              ],
+              "title": "Gmlid"
+            },
+            "description": "Building gml:id; repeat or comma-separate for several"
+          },
+          {
+            "name": "function",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact building function, e.g. 'residential building'",
+              "examples": [
+                "residential building"
+              ],
+              "title": "Function"
+            },
+            "description": "Exact building function, e.g. 'residential building'"
+          },
+          {
+            "name": "citymodel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "gml:id of a CityModel: only its buildings (list in /meta)",
+              "examples": [
+                "torino_dt_v2.5"
+              ],
+              "title": "Citymodel"
+            },
+            "description": "gml:id of a CityModel: only its buildings (list in /meta)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response List Contracts Api V1 Eureca Contracts Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Out of range, or the building has no valid EuReCa contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "eureca"
+        ],
+        "summary": "EuReCa contracts of a list of buildings",
+        "description": "The contracts of the buildings listed in the body (`buildings`: gml:ids, at most EURECA_LIST_MAX,\n10,000 by default), in the same page format as GET. Ids that are not buildings (or not in\n`citymodel`, when given) are listed in `not_found`. Contracts come in database order, a page at a\ntime: to get the next page, POST the same body to the `next` URL.",
+        "operationId": "list_contracts_for_buildings_api_v1_eureca_contracts_post",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Contracts per page (default and maximum as for GET)",
+              "title": "Limit"
+            },
+            "description": "Contracts per page (default and maximum as for GET)"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Buildings to skip, for paging",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Buildings to skip, for paging"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContractList",
+                "examples": [
+                  {
+                    "buildings": [
+                      "b_83",
+                      "b_0",
+                      "b_1"
+                    ],
+                    "citymodel": "torino_dt_v2.5"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response List Contracts For Buildings Api V1 Eureca Contracts Post"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Out of range, or the building has no valid EuReCa contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eureca/contracts/{gmlid}": {
+      "get": {
+        "tags": [
+          "eureca"
+        ],
+        "summary": "One EuReCa contract",
+        "description": "The contract of one building, the content of `<gml:id>.eureca.json`.\n\n422 when the building cannot be described correctly (the detail gives the reason);\n404 for an unknown gml:id. The values EuReCa fills on its own are reported by\n`/eureca/contracts?gmlid=<id>` under `warnings`.",
+        "operationId": "get_contract_api_v1_eureca_contracts__gmlid__get",
+        "parameters": [
+          {
+            "name": "gmlid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Building gml:id; the contract's building.id",
+              "examples": [
+                "b_83"
+              ],
+              "title": "Gmlid"
+            },
+            "description": "Building gml:id; the contract's building.id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Contract Api V1 Eureca Contracts  Gmlid  Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Out of range, or the building has no valid EuReCa contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clip/{format}": {
+      "get": {
+        "tags": [
+          "clip"
+        ],
+        "summary": "Clip the city model to a polygon (WKT in the URL)",
+        "description": "Everything inside the polygon: buildings (with windows and doors), terrain (TIN relief), roads\nand their traffic areas, railways (tram and metro tracks), street trees, city furniture (street\nlamps, transit stops, metro entrances), water bodies and generic objects (transit routes,\nmetro station halls).\n\nHow an object is taken:\n- **Cut at the polygon edge** (`cut=true`, default): terrain triangles, road and rail surfaces,\n  water surfaces, rail networks and transit routes. Cut pieces keep their exact height (the\n  height of the original plane or segment) and carry `clipped: true`.\n- **Whole, when its centre is inside**: buildings (centre of the envelope), trees, lamps, stops\n  and other implicit objects (reference point). An object on the edge belongs to exactly one of\n  two neighbouring polygons.\n- With `cut=false`, everything that touches the polygon is returned whole.\n\nFormats (`{format}` in the path):\n- `geojson`: RFC 7946 FeatureCollection, longitude/latitude (EPSG:4326) + height in metres.\n- `cityjson`: CityJSON 2.0, EPSG:32632, millimetre vertices; trees and lamps as geometry templates.\n- `citygml`: CityGML 2.0, EPSG:32632, streamed; trees and lamps as implicit geometries.\n- `glb`: a JSON manifest. It lists one GLB per layer (`/clip/glb/{clip_id}/{layer}.glb`), all in\n  one local frame (glTF y-up, metres: x = east, y = up, z = south) around the manifest's\n  `origin`, so the layers line up when loaded together (e.g. in three.js). Each GLB is built on\n  first request and cached.\n- `webmap`: a 3DCityDB web-map link that shows the clip's objects, taken from the\n  Importer/Exporter tiles of the last export (relief, roads and water as whole objects).\n  With `open=true` the answer is a redirect to the map.\n\n`glb` and `webmap` store the clip under an id (the same request gives the same id); it is kept\nfor CLIP_KEEP_HOURS after its last use. The polygon may be at most CLIP_MAX_AREA_KM2 (1 km² by\ndefault) and hold at most 2,000 buildings; a larger one returns 413.",
+        "operationId": "clip_get_api_v1_clip__format__get",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ClipFormat",
+              "description": "geojson, cityjson, citygml (one file); glb (manifest of one GLB per layer); webmap (3DCityDB web-map link)",
+              "examples": [
+                "geojson"
+              ]
+            },
+            "description": "geojson, cityjson, citygml (one file); glb (manifest of one GLB per layer); webmap (3DCityDB web-map link)"
+          },
+          {
+            "name": "polygon",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The polygon as WKT (POLYGON or MULTIPOLYGON) or as a GeoJSON geometry string",
+              "examples": [
+                "POLYGON((7.697 45.0635, 7.6992 45.0635, 7.6992 45.0651, 7.697 45.0651, 7.697 45.0635))"
+              ],
+              "title": "Polygon"
+            },
+            "description": "The polygon as WKT (POLYGON or MULTIPOLYGON) or as a GeoJSON geometry string"
+          },
+          {
+            "name": "srid",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "CRS of the polygon: 4326 (longitude, latitude; default) or 32632 (UTM 32N metres)",
+              "default": 4326,
+              "title": "Srid"
+            },
+            "description": "CRS of the polygon: 4326 (longitude, latitude; default) or 32632 (UTM 32N metres)"
+          },
+          {
+            "name": "layers",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated layers to include, default all: buildings, relief, roads, railways, vegetation, furniture, water, generic",
+              "examples": [
+                "buildings,relief,roads"
+              ],
+              "title": "Layers"
+            },
+            "description": "Comma-separated layers to include, default all: buildings, relief, roads, railways, vegetation, furniture, water, generic"
+          },
+          {
+            "name": "cut",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Cut relief, roads, railways, water and curves at the polygon edge. false: keep every object that touches the polygon whole",
+              "default": true,
+              "title": "Cut"
+            },
+            "description": "Cut relief, roads, railways, water and curves at the polygon edge. false: keep every object that touches the polygon whole"
+          },
+          {
+            "name": "ade",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Add the buildings' Energy ADE content (citygml and cityjson only)",
+              "default": false,
+              "title": "Ade"
+            },
+            "description": "Add the buildings' Energy ADE content (citygml and cityjson only)"
+          },
+          {
+            "name": "open",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "webmap only: answer with a redirect to the web map instead of JSON (for browsers)",
+              "default": false,
+              "title": "Open"
+            },
+            "description": "webmap only: answer with a redirect to the web map instead of JSON (for browsers)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "geojson, cityjson, citygml: the clipped city model. glb: the manifest of the per-layer GLBs. webmap: the web-map link.",
+            "content": {
+              "application/geo+json": {
+                "schema": {
+                  "type": "object"
+                }
+              },
+              "application/city+json": {
+                "schema": {
+                  "type": "object"
+                }
+              },
+              "application/gml+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Selection or upload too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Out of range, or the building has no valid EuReCa contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "clip"
+        ],
+        "summary": "Clip the city model to a polygon (GeoJSON body)",
+        "description": "Everything inside the polygon: buildings (with windows and doors), terrain (TIN relief), roads\nand their traffic areas, railways (tram and metro tracks), street trees, city furniture (street\nlamps, transit stops, metro entrances), water bodies and generic objects (transit routes,\nmetro station halls).\n\nHow an object is taken:\n- **Cut at the polygon edge** (`cut=true`, default): terrain triangles, road and rail surfaces,\n  water surfaces, rail networks and transit routes. Cut pieces keep their exact height (the\n  height of the original plane or segment) and carry `clipped: true`.\n- **Whole, when its centre is inside**: buildings (centre of the envelope), trees, lamps, stops\n  and other implicit objects (reference point). An object on the edge belongs to exactly one of\n  two neighbouring polygons.\n- With `cut=false`, everything that touches the polygon is returned whole.\n\nFormats (`{format}` in the path):\n- `geojson`: RFC 7946 FeatureCollection, longitude/latitude (EPSG:4326) + height in metres.\n- `cityjson`: CityJSON 2.0, EPSG:32632, millimetre vertices; trees and lamps as geometry templates.\n- `citygml`: CityGML 2.0, EPSG:32632, streamed; trees and lamps as implicit geometries.\n- `glb`: a JSON manifest. It lists one GLB per layer (`/clip/glb/{clip_id}/{layer}.glb`), all in\n  one local frame (glTF y-up, metres: x = east, y = up, z = south) around the manifest's\n  `origin`, so the layers line up when loaded together (e.g. in three.js). Each GLB is built on\n  first request and cached.\n- `webmap`: a 3DCityDB web-map link that shows the clip's objects, taken from the\n  Importer/Exporter tiles of the last export (relief, roads and water as whole objects).\n  With `open=true` the answer is a redirect to the map.\n\n`glb` and `webmap` store the clip under an id (the same request gives the same id); it is kept\nfor CLIP_KEEP_HOURS after its last use. The polygon may be at most CLIP_MAX_AREA_KM2 (1 km² by\ndefault) and hold at most 2,000 buildings; a larger one returns 413.\n\nThe body is a GeoJSON Polygon or MultiPolygon, a Feature, or a FeatureCollection (its polygons are merged).",
+        "operationId": "clip_post_api_v1_clip__format__post",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ClipFormat",
+              "description": "geojson, cityjson, citygml (one file); glb (manifest of one GLB per layer); webmap (3DCityDB web-map link)",
+              "examples": [
+                "geojson"
+              ]
+            },
+            "description": "geojson, cityjson, citygml (one file); glb (manifest of one GLB per layer); webmap (3DCityDB web-map link)"
+          },
+          {
+            "name": "srid",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "CRS of the polygon: 4326 (longitude, latitude; default) or 32632 (UTM 32N metres)",
+              "default": 4326,
+              "title": "Srid"
+            },
+            "description": "CRS of the polygon: 4326 (longitude, latitude; default) or 32632 (UTM 32N metres)"
+          },
+          {
+            "name": "layers",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated layers to include, default all: buildings, relief, roads, railways, vegetation, furniture, water, generic",
+              "examples": [
+                "buildings,relief,roads"
+              ],
+              "title": "Layers"
+            },
+            "description": "Comma-separated layers to include, default all: buildings, relief, roads, railways, vegetation, furniture, water, generic"
+          },
+          {
+            "name": "cut",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Cut relief, roads, railways, water and curves at the polygon edge. false: keep every object that touches the polygon whole",
+              "default": true,
+              "title": "Cut"
+            },
+            "description": "Cut relief, roads, railways, water and curves at the polygon edge. false: keep every object that touches the polygon whole"
+          },
+          {
+            "name": "ade",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Add the buildings' Energy ADE content (citygml and cityjson only)",
+              "default": false,
+              "title": "Ade"
+            },
+            "description": "Add the buildings' Energy ADE content (citygml and cityjson only)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "examples": [
+                  {
+                    "type": "Polygon",
+                    "coordinates": [
+                      [
+                        [
+                          7.697,
+                          45.0635
+                        ],
+                        [
+                          7.6992,
+                          45.0635
+                        ],
+                        [
+                          7.6992,
+                          45.0651
+                        ],
+                        [
+                          7.697,
+                          45.0651
+                        ],
+                        [
+                          7.697,
+                          45.0635
+                        ]
+                      ]
+                    ]
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "geojson, cityjson, citygml: the clipped city model. glb: the manifest of the per-layer GLBs. webmap: the web-map link.",
+            "content": {
+              "application/geo+json": {
+                "schema": {
+                  "type": "object"
+                }
+              },
+              "application/city+json": {
+                "schema": {
+                  "type": "object"
+                }
+              },
+              "application/gml+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Selection or upload too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Out of range, or the building has no valid EuReCa contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clip/glb/{clip_id}": {
+      "get": {
+        "tags": [
+          "clip"
+        ],
+        "summary": "GLB manifest of a stored clip",
+        "description": "The manifest `/clip/glb` returned: origin, axes and one GLB URL per layer.",
+        "operationId": "get_clip_manifest_api_v1_clip_glb__clip_id__get",
+        "parameters": [
+          {
+            "name": "clip_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Clip id from /clip/glb or /clip/webmap",
+              "examples": [
+                "9f715e60f9a564259920"
+              ],
+              "title": "Clip Id"
+            },
+            "description": "Clip id from /clip/glb or /clip/webmap"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Clip Manifest Api V1 Clip Glb  Clip Id  Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clip/glb/{clip_id}/{layer}.glb": {
+      "get": {
+        "tags": [
+          "clip"
+        ],
+        "summary": "One layer of a stored clip as GLB",
+        "description": "The GLB of one layer, in the clip's local frame (`X-Origin`, `asset.extras.origin`).\nEvery node is one city object, named with its gml:id; `extras` hold its class and attributes.",
+        "operationId": "get_clip_glb_api_v1_clip_glb__clip_id___layer__glb_get",
+        "parameters": [
+          {
+            "name": "clip_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Clip id from /clip/glb or /clip/webmap",
+              "examples": [
+                "9f715e60f9a564259920"
+              ],
+              "title": "Clip Id"
+            },
+            "description": "Clip id from /clip/glb or /clip/webmap"
+          },
+          {
+            "name": "layer",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "One of buildings, relief, roads, railways, vegetation, furniture, water, generic (those listed in the manifest)",
+              "examples": [
+                "buildings"
+              ],
+              "title": "Layer"
+            },
+            "description": "One of buildings, relief, roads, railways, vegetation, furniture, water, generic (those listed in the manifest)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "GLB",
+            "content": {
+              "model/gltf-binary": {}
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clip/webmap/{clip_id}": {
+      "get": {
+        "tags": [
+          "clip"
+        ],
+        "summary": "Web-map link of a stored clip",
+        "description": "The 3DCityDB web-map link of a clip (the same answer as `/clip/webmap`).",
+        "operationId": "get_clip_webmap_api_v1_clip_webmap__clip_id__get",
+        "parameters": [
+          {
+            "name": "clip_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Clip id from /clip/glb or /clip/webmap",
+              "examples": [
+                "9f715e60f9a564259920"
+              ],
+              "title": "Clip Id"
+            },
+            "description": "Clip id from /clip/glb or /clip/webmap"
+          },
+          {
+            "name": "open",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "webmap only: answer with a redirect to the web map instead of JSON (for browsers)",
+              "default": false,
+              "title": "Open"
+            },
+            "description": "webmap only: answer with a redirect to the web map instead of JSON (for browsers)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -1668,6 +2818,47 @@
           "file"
         ],
         "title": "Body_validate_cityjson_upload_api_v1_validate_cityjson_post"
+      },
+      "ClipFormat": {
+        "type": "string",
+        "enum": [
+          "geojson",
+          "cityjson",
+          "citygml",
+          "glb",
+          "webmap"
+        ],
+        "title": "ClipFormat"
+      },
+      "ContractList": {
+        "properties": {
+          "buildings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Buildings",
+            "description": "Building gml:ids, e.g. [\"b_83\", \"b_0\"]"
+          },
+          "citymodel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Citymodel",
+            "description": "Optional: only buildings of this city model count as found"
+          }
+        },
+        "type": "object",
+        "required": [
+          "buildings"
+        ],
+        "title": "ContractList"
       },
       "ErrorDetail": {
         "properties": {
@@ -1754,6 +2945,18 @@
     {
       "name": "dynamizer",
       "description": "Dynamizer ADE time series: a city object's Dynamizers, one series (the SensorConnection target) and zones x times frames for the 3D viewer."
+    },
+    {
+      "name": "eureca",
+      "description": "EuReCa simulator contracts: one JSON per building (site, zones, surfaces, constructions), paginated; page size is configurable per request and per deployment."
+    },
+    {
+      "name": "clip",
+      "description": "Cut the whole city model (buildings, terrain, roads, railways, trees, street furniture, water, transit routes) to a polygon, as GeoJSON, CityJSON, CityGML or GLB."
+    },
+    {
+      "name": "transit",
+      "description": "GTT public transport (non-commercial open data): live trams and buses from the GTFS-Realtime feed, snapped to their routes with heights from 3DCityDB, and the 3D route paths they move along."
     }
   ],
   "servers": [
@@ -1763,7 +2966,7 @@
     },
     {
       "url": "http://130.192.238.11:8012",
-      "description": "Gateway on 130.192.238.11 (once deployed)"
+      "description": "Gateway on 130.192.238.11"
     }
   ]
 }

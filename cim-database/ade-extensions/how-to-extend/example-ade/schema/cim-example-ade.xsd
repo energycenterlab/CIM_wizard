@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Teaching example: a tiny CityGML 2.0 ADE for the CIM project.
+  It shows the two things an ADE can do:
+    1. add a property to an existing class   -> cim:renovationYear on every (Abstract)Building
+    2. add a new feature type                -> cim:PVSystem, attached to a building through cim:pvSystem
+  Not registered in any database. See ../../README.md.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:gml="http://www.opengis.net/gml"
+           xmlns:core="http://www.opengis.net/citygml/2.0"
+           xmlns:bldg="http://www.opengis.net/citygml/building/2.0"
+           xmlns:cim="http://www.polito.it/cim/ade/example/1.0"
+           targetNamespace="http://www.polito.it/cim/ade/example/1.0"
+           elementFormDefault="qualified" attributeFormDefault="unqualified" version="1.0">
+
+  <xs:import namespace="http://www.opengis.net/gml" schemaLocation="http://schemas.opengis.net/gml/3.1.1/base/gml.xsd"/>
+  <xs:import namespace="http://www.opengis.net/citygml/2.0" schemaLocation="http://schemas.opengis.net/citygml/2.0/cityGMLBase.xsd"/>
+  <xs:import namespace="http://www.opengis.net/citygml/building/2.0" schemaLocation="http://schemas.opengis.net/citygml/building/2.0/building.xsd"/>
+
+  <!-- 1. A new attribute on an existing class: hook into the building's extension point -->
+  <xs:element name="renovationYear" type="xs:integer"
+              substitutionGroup="bldg:_GenericApplicationPropertyOfAbstractBuilding"/>
+
+  <!-- 2. A new feature type, derived from CityObject -->
+  <xs:element name="PVSystem" type="cim:PVSystemType" substitutionGroup="core:_CityObject"/>
+  <xs:complexType name="PVSystemType">
+    <xs:complexContent>
+      <xs:extension base="core:AbstractCityObjectType">
+        <xs:sequence>
+          <xs:element name="peakPower" type="gml:MeasureType" minOccurs="0"/>
+          <xs:element name="tilt" type="gml:MeasureType" minOccurs="0"/>
+          <xs:element name="installationYear" type="xs:integer" minOccurs="0"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <!-- ...and the property that attaches PV systems to a building (0..n) -->
+  <xs:element name="pvSystem" type="cim:PVSystemPropertyType"
+              substitutionGroup="bldg:_GenericApplicationPropertyOfAbstractBuilding"/>
+  <xs:complexType name="PVSystemPropertyType">
+    <xs:sequence minOccurs="0">
+      <xs:element ref="cim:PVSystem"/>
+    </xs:sequence>
+    <xs:attributeGroup ref="gml:AssociationAttributeGroup"/>
+  </xs:complexType>
+</xs:schema>

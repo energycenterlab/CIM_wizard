@@ -15,7 +15,8 @@ COPY main.py .
 COPY app ./app
 COPY schemas ./schemas
 
-RUN useradd --create-home --uid 1000 gateway
+RUN useradd --create-home --uid 1000 gateway \
+    && mkdir -p /var/cache/citydb_gateway/clips && chown -R gateway /var/cache/citydb_gateway
 USER gateway
 
 EXPOSE 8012

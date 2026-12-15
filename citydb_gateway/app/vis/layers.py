@@ -26,7 +26,7 @@ import httpx
 MASTER_SUFFIX = "_MasterJSON.json"
 _HREF = re.compile(r'href="(/data/[A-Za-z0-9_.\-/]+)"')
 # Folder names can contain dots (torino_v2.4), so a folder is anything without a file suffix.
-_FILE = re.compile(r"\.(json|kml|kmz|glb|gltf|dae|png|jpe?g|xml|txt|html?)$", re.IGNORECASE)
+_FILE = re.compile(r"\.(json|kml|kmz|glb|gltf|dae|png|jpe?g|xml|txt|html?|log|csv|zip|py|sh)$", re.IGNORECASE)
 LAYER_TYPE = "vis-masterjson"
 LAYER_DATA_TYPE = {"collada": "COLLADA/KML/glTF", "geometry": "COLLADA/KML/glTF", "extruded": "COLLADA/KML/glTF", "footprint": "COLLADA/KML/glTF"}
 
@@ -89,7 +89,11 @@ def scan_http(base_url: str, timeout_s: float = 10.0) -> list[VisLayer]:
         master_paths.extend(path for path in top if path.endswith(MASTER_SUFFIX))
         folders = [path for path in top if path.count("/") == 2 and not _FILE.search(path)]
         for folder in folders:
-            master_paths.extend(path for path in _listing(client, base, folder + "/") if path.endswith(MASTER_SUFFIX))
+            try:
+                listing = _listing(client, base, folder + "/")
+            except httpx.HTTPStatusError:  # a file the suffix list does not know, or an unreadable folder
+                continue
+            master_paths.extend(path for path in listing if path.endswith(MASTER_SUFFIX))
         layers = []
         for path in sorted(set(master_paths)):
             response = client.get(f"{base}{path}")

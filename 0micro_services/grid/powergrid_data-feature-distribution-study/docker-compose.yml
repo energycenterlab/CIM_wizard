@@ -1,0 +1,22 @@
+services:
+  db:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.db
+    ports:
+      - "5433:5432"    # 5433 on host avoids clash with a local PostgreSQL instance
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./data_powergridDBA:/backups:ro
+    environment:
+      POSTGRES_DB: National_PowerGrid_ITA
+      POSTGRES_USER: powergrid
+      POSTGRES_PASSWORD: powergrid
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U powergrid -d National_PowerGrid_ITA"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  pg_data:

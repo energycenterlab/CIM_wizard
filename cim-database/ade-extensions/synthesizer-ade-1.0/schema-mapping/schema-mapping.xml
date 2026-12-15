@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<schemaMapping xmlns="http://www.3dcitydb.org/database/schema/1.0">
+    <metadata>
+        <name>CIM Synthesizer ADE</name>
+        <version>1.0</version>
+        <description>Alternative city models (syntheses) and the provenance of estimated values</description>
+        <dbPrefix>syn</dbPrefix>
+    </metadata>
+    <applicationSchemas>
+        <schema id="syn" isADERoot="true">
+            <namespace context="citygml-2.0">http://www.polito.it/cim/ade/synthesizer/1.0</namespace>
+        </schema>
+    </applicationSchemas>
+    <complexTypes>
+        <complexType id="syn_ObjectOriginType" table="syn_objectorigin" objectClassId="14000" path="ObjectOrigin" schema="syn">
+            <complexAttribute minOccurs="1" maxOccurs="1" path="dataOrigin" schema="syn">
+                <attribute column="dataorigin_codespace" type="string" path="@codespace" schema="gml"/>
+                <attribute column="dataorigin" type="string" path="." schema="syn"/>
+            </complexAttribute>
+            <attribute column="confidence" type="double" maxOccurs="1" path="confidence" schema="syn"/>
+            <featureProperty target="syn_SynthesisMethodType" maxOccurs="1" path="generatedBy" schema="syn">
+                <join table="syn_synthesismethod" fromColumn="generatedby_id" toColumn="id" toRole="parent"/>
+            </featureProperty>
+            <featureProperty target="syn_SynthesisType" maxOccurs="1" path="generatedIn" schema="syn">
+                <join table="syn_synthesis" fromColumn="generatedin_id" toColumn="id" toRole="parent"/>
+            </featureProperty>
+            <attribute column="source" type="string" maxOccurs="1" path="source" schema="syn"/>
+        </complexType>
+        <complexType id="syn_AttributeEstimateType" table="syn_attributeestimate" objectClassId="14001" path="AttributeEstimate" schema="syn">
+            <attribute column="targetproperty" type="string" minOccurs="1" maxOccurs="1" path="targetProperty" schema="syn"/>
+            <attribute column="value" type="string" maxOccurs="1" path="value" schema="syn"/>
+            <complexAttribute maxOccurs="1" path="numericValue" schema="syn">
+                <attribute column="numericvalue_uom" type="string" path="@uom" schema="gml"/>
+                <attribute column="numericvalue" type="double" path="." schema="syn"/>
+            </complexAttribute>
+            <complexAttribute minOccurs="1" maxOccurs="1" path="dataOrigin" schema="syn">
+                <attribute column="dataorigin_codespace" type="string" path="@codespace" schema="gml"/>
+                <attribute column="dataorigin" type="string" path="." schema="syn"/>
+            </complexAttribute>
+            <attribute column="confidence" type="double" maxOccurs="1" path="confidence" schema="syn"/>
+            <complexAttribute maxOccurs="1" path="uncertainty" schema="syn">
+                <attribute column="uncertainty_uom" type="string" path="@uom" schema="gml"/>
+                <attribute column="uncertainty" type="double" path="." schema="syn"/>
+            </complexAttribute>
+            <attribute column="estimationdate" type="timestamp" maxOccurs="1" path="estimationDate" schema="syn"/>
+            <featureProperty target="syn_SynthesisMethodType" minOccurs="1" maxOccurs="1" path="method" schema="syn">
+                <join table="syn_synthesismethod" fromColumn="method_id" toColumn="id" toRole="parent"/>
+            </featureProperty>
+            <featureProperty target="syn_SynthesisType" minOccurs="1" maxOccurs="1" path="synthesis" schema="syn">
+                <join table="syn_synthesis" fromColumn="synthesis_id" toColumn="id" toRole="parent"/>
+            </featureProperty>
+            <attribute column="input" type="string" path="input" schema="syn"/>
+        </complexType>
+        <complexType id="syn_SynthesisStepType" table="syn_synthesisstep" objectClassId="14004" path="SynthesisStep" schema="syn">
+            <attribute column="stepnumber" type="integer" minOccurs="1" maxOccurs="1" path="stepNumber" schema="syn"/>
+            <featureProperty target="syn_SynthesisMethodType" minOccurs="1" maxOccurs="1" path="method" schema="syn">
+                <join table="syn_synthesismethod" fromColumn="method_id" toColumn="id" toRole="parent"/>
+            </featureProperty>
+            <attribute column="note" type="string" maxOccurs="1" path="note" schema="syn"/>
+        </complexType>
+        <complexType id="syn_MethodParameterType" table="syn_methodparameter" objectClassId="14005" path="MethodParameter" schema="syn">
+            <attribute column="name" type="string" minOccurs="1" maxOccurs="1" path="name" schema="syn"/>
+            <attribute column="value" type="string" minOccurs="1" maxOccurs="1" path="value" schema="syn"/>
+            <attribute column="uom" type="string" maxOccurs="1" path="uom" schema="syn"/>
+        </complexType>
+    </complexTypes>
+    <featureTypes>
+        <featureType id="syn_SynthesisMethodType" table="syn_synthesismethod" objectClassId="14002" path="SynthesisMethod" schema="syn">
+            <extension base="AbstractFeatureType">
+                <join table="cityobject" fromColumn="id" toColumn="id" toRole="parent"/>
+            </extension>
+            <complexAttribute minOccurs="1" maxOccurs="1" path="methodType" schema="syn">
+                <attribute column="methodtype_codespace" type="string" path="@codespace" schema="gml"/>
+                <attribute column="methodtype" type="string" path="." schema="syn"/>
+            </complexAttribute>
+            <attribute column="formula" type="string" maxOccurs="1" path="formula" schema="syn"/>
+            <attribute column="assumption" type="string" path="assumption" schema="syn"/>
+            <attribute column="targetproperty" type="string" path="targetProperty" schema="syn"/>
+            <complexProperty refType="syn_MethodParameterType" path="parameter" schema="syn">
+                <join table="syn_methodparameter" fromColumn="id" toColumn="synthesismethod_parameter_id" toRole="child"/>
+            </complexProperty>
+            <attribute column="softwarename" type="string" maxOccurs="1" path="softwareName" schema="syn"/>
+            <attribute column="softwareversion" type="string" maxOccurs="1" path="softwareVersion" schema="syn"/>
+            <attribute column="reference" type="string" path="reference" schema="syn"/>
+            <attribute column="inputdataset" type="string" path="inputDataset" schema="syn"/>
+        </featureType>
+        <featureType id="syn_SynthesisType" table="syn_synthesis" objectClassId="14003" path="Synthesis" schema="syn">
+            <extension base="AbstractCityObjectType">
+                <join table="cityobject" fromColumn="id" toColumn="id" toRole="parent"/>
+            </extension>
+            <complexAttribute maxOccurs="1" path="status" schema="syn">
+                <attribute column="status_codespace" type="string" path="@codespace" schema="gml"/>
+                <attribute column="status" type="string" path="." schema="syn"/>
+            </complexAttribute>
+            <attribute column="purpose" type="string" maxOccurs="1" path="purpose" schema="syn"/>
+            <attribute column="basemodel" type="string" maxOccurs="1" path="baseModel" schema="syn"/>
+            <featureProperty target="syn_SynthesisType" maxOccurs="1" path="parentSynthesis" schema="syn">
+                <join table="syn_synthesis" fromColumn="parentsynthesis_id" toColumn="id" toRole="parent"/>
+            </featureProperty>
+            <attribute column="creator" type="string" maxOccurs="1" path="creator" schema="syn"/>
+            <attribute column="randomseed" type="integer" maxOccurs="1" path="randomSeed" schema="syn"/>
+            <complexProperty refType="syn_SynthesisStepType" path="step" schema="syn">
+                <join table="syn_synthesisstep" fromColumn="id" toColumn="synthesis_step_id" toRole="child"/>
+            </complexProperty>
+        </featureType>
+    </featureTypes>
+    <propertyInjections>
+        <propertyInjection table="syn_cityobject" defaultBase="AbstractCityObjectType">
+            <join table="syn_cityobject" fromColumn="ID" toColumn="ID" toRole="child"/>
+            <complexProperty refType="syn_ObjectOriginType" path="origin" schema="syn">
+                <join table="syn_objectorigin" fromColumn="id" toColumn="cityobject_origin_id" toRole="child"/>
+            </complexProperty>
+            <complexProperty refType="syn_AttributeEstimateType" path="attributeEstimate" schema="syn">
+                <join table="syn_attributeestimate" fromColumn="id" toColumn="cityobject_attributeestim_id" toRole="child"/>
+            </complexProperty>
+        </propertyInjection>
+    </propertyInjections>
+</schemaMapping>

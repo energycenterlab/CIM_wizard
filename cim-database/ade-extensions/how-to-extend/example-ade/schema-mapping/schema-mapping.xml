@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<schemaMapping xmlns="http://www.3dcitydb.org/database/schema/1.0">
+    <metadata>
+        <name>CIM example ADE</name>
+        <version>1.0</version>
+        <description>Teaching example: renovationYear + PVSystem</description>
+        <dbPrefix>cimx</dbPrefix>
+    </metadata>
+    <applicationSchemas>
+        <schema id="cimx" isADERoot="true">
+            <namespace context="citygml-2.0">http://www.polito.it/cim/ade/example/1.0</namespace>
+        </schema>
+    </applicationSchemas>
+    <featureTypes>
+        <featureType id="cimx_PVSystemType" table="cimx_pvsystem" objectClassId="13000" path="PVSystem" schema="cimx">
+            <extension base="AbstractCityObjectType">
+                <join table="cityobject" fromColumn="id" toColumn="id" toRole="parent"/>
+            </extension>
+            <complexAttribute maxOccurs="1" path="peakPower" schema="cimx">
+                <attribute column="peakpower_uom" type="string" path="@uom" schema="gml"/>
+                <attribute column="peakpower" type="double" path="." schema="cimx"/>
+            </complexAttribute>
+            <complexAttribute maxOccurs="1" path="tilt" schema="cimx">
+                <attribute column="tilt_uom" type="string" path="@uom" schema="gml"/>
+                <attribute column="tilt" type="double" path="." schema="cimx"/>
+            </complexAttribute>
+            <attribute column="installationyear" type="integer" maxOccurs="1" path="installationYear" schema="cimx"/>
+        </featureType>
+    </featureTypes>
+    <propertyInjections>
+        <propertyInjection table="cimx_building" defaultBase="AbstractBuildingType">
+            <join table="cimx_building" fromColumn="ID" toColumn="ID" toRole="child"/>
+            <attribute column="renovationyear" type="integer" path="renovationYear" schema="cimx"/>
+            <featureProperty target="cimx_PVSystemType" relationType="association" path="pvSystem" schema="cimx">
+                <join table="cimx_pvsystem" fromColumn="id" toColumn="building_pvsystem_id" toRole="child"/>
+            </featureProperty>
+        </propertyInjection>
+    </propertyInjections>
+</schemaMapping>

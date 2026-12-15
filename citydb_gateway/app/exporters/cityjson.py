@@ -282,6 +282,38 @@ def _link(parent_key: str, child_key: str, parent: dict[str, Any], city_objects:
         parents.append(parent_key)
 
 
+def add_building_batch(
+    batch: Any,
+    pool: VertexPool,
+    city_objects: dict[str, Any],
+    libraries: dict[str, Any],
+    ids: IdRegistry,
+    ade: AdeWriter | None,
+) -> None:
+    """Add one database batch of buildings (app.exporters.citygml.load_batch) to a document."""
+    ade_names = _ade_surface_names(ade)
+    for building in batch.buildings:
+        building_id = building["id"]
+        key = ids.claim_or_fallback(building["gmlid"], f"bldg_{building_id}")
+        building_object: dict[str, Any] = {"type": "Building"}
+        attributes = building_attributes(building, batch.generic_attributes.get(building_id, []))
+        if attributes:
+            building_object["attributes"] = attributes
+        geometry = building_geometry(
+            batch.surfaces.get(building_id, []), batch.openings.get(building_id, []), pool, ade_names
+        )
+        if geometry:
+            building_object["geometry"] = geometry
+        city_objects[key] = building_object
+        if ade and batch.ade is not None:
+            ade_children = ade.building_children(batch.ade, building_id, ids)
+            add_ade_content(key, building_object, ade_children, city_objects)
+    if ade:
+        for member in ade.extra_members(batch.ade, ids):
+            library = member[0]
+            libraries[library.get(GML_ID)] = element_to_json(library)
+
+
 def build_cityjson(
     engine: Engine,
     building_ids: Sequence[int],
@@ -298,27 +330,7 @@ def build_cityjson(
     with engine.connect() as conn:
         for start in range(0, len(building_ids), batch_size):
             batch = load_batch(conn, building_ids[start : start + batch_size], ade)
-            ade_names = _ade_surface_names(ade)
-            for building in batch.buildings:
-                building_id = building["id"]
-                key = ids.claim_or_fallback(building["gmlid"], f"bldg_{building_id}")
-                building_object: dict[str, Any] = {"type": "Building"}
-                attributes = building_attributes(building, batch.generic_attributes.get(building_id, []))
-                if attributes:
-                    building_object["attributes"] = attributes
-                geometry = building_geometry(
-                    batch.surfaces.get(building_id, []), batch.openings.get(building_id, []), pool, ade_names
-                )
-                if geometry:
-                    building_object["geometry"] = geometry
-                city_objects[key] = building_object
-                if ade and batch.ade is not None:
-                    ade_children = ade.building_children(batch.ade, building_id, ids)
-                    add_ade_content(key, building_object, ade_children, city_objects)
-            if ade:
-                for member in ade.extra_members(batch.ade, ids):
-                    library = member[0]
-                    libraries[library.get(GML_ID)] = element_to_json(library)
+            add_building_batch(batch, pool, city_objects, libraries, ids, ade)
 
     document: dict[str, Any] = {
         "type": "CityJSON",

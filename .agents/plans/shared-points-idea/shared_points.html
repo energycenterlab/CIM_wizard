@@ -1,0 +1,162 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+:root { --ink:#0b0b0b; --ink2:#52514e; --ink3:#7d7c77; --line:#dedcd5; --card:#fcfcfb; --bg:#f2f1ec;
+        --orange:#eb6834; --blue:#2a78d6; --aqua:#1baf7a; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { width:1920px; height:1080px; background:var(--bg); color:var(--ink); font-family:"Noto Sans","DejaVu Sans",sans-serif;
+       padding:30px 56px 0; overflow:hidden; }
+h1 { font-size:44px; font-weight:700; letter-spacing:-0.5px; }
+.sub { font-size:21px; color:var(--ink2); margin-top:6px; }
+.main { display:grid; grid-template-columns:430px 1fr 1fr; gap:26px; margin-top:20px; height:590px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px 24px; position:relative; }
+.tag { display:inline-flex; align-items:center; gap:9px; font-size:15px; font-weight:700; letter-spacing:1.2px;
+        text-transform:uppercase; color:var(--ink2); }
+.sw { width:14px; height:14px; border-radius:4px; display:inline-block; }
+h2 { font-size:25px; font-weight:700; margin:8px 0 14px; line-height:1.2; }
+.cap { font-size:17px; color:var(--ink2); line-height:1.45; }
+.cap b { color:var(--ink); }
+table { border-collapse:collapse; font-family:"DejaVu Sans Mono",monospace; font-size:15.5px; }
+th { font-family:"Noto Sans",sans-serif; font-size:13px; font-weight:700; color:var(--ink3); text-transform:uppercase;
+      letter-spacing:0.8px; text-align:left; padding:0 10px 7px; border-bottom:1.5px solid var(--line); }
+td { padding:6px 10px; white-space:nowrap; border-bottom:1px solid #eceae4; }
+td.nm { font-family:"Noto Sans",sans-serif; font-size:15px; color:var(--ink2); }
+tr.more td { color:var(--ink3); padding:1px 10px; border-bottom:none; line-height:1; }
+.chip { background:rgba(27,175,122,0.20); border:1.5px solid var(--aqua); border-radius:6px; padding:0 4px; font-weight:700; }
+.ref { padding:0 6px; }
+.tbl { background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px 6px 8px; }
+.tname { font-family:"DejaVu Sans Mono",monospace; font-size:15px; font-weight:700; margin:0 0 6px 10px; }
+.tname span { font-family:"Noto Sans",sans-serif; font-weight:400; color:var(--ink3); font-size:14px; }
+#p10 td { background:rgba(27,175,122,0.20); font-weight:700; }
+#p10 td:first-child { box-shadow:inset 4px 0 0 var(--aqua); }
+.td-id, td.id { color:var(--ink); font-weight:700; }
+.pair { display:flex; gap:70px; align-items:flex-start; }
+.note { margin-top:14px; }
+.bottom { display:grid; grid-template-columns:540px 1fr 470px; gap:26px; margin-top:20px; }
+.bottom .card { padding:18px 24px; }
+.kpi { display:grid; grid-template-columns:120px auto auto auto; column-gap:22px; row-gap:10px; align-items:baseline; margin-top:12px; }
+.kpi .h { font-size:13px; font-weight:700; color:var(--ink3); text-transform:uppercase; letter-spacing:0.8px; display:flex; align-items:center; gap:7px; }
+.kpi .l { font-size:16px; color:var(--ink2); line-height:1.25; }
+.kpi .v { font-size:32px; font-weight:700; white-space:nowrap; }
+.kpi .v small { font-size:19px; }
+.kpi .d { white-space:nowrap; font-size:18px; font-weight:700; color:var(--ink); background:#e9f1fb; border-radius:8px; padding:2px 10px; }
+.bars { margin-top:14px; display:grid; grid-template-columns:120px 1fr; row-gap:12px; column-gap:14px; align-items:center; }
+.bars .l { font-size:16px; color:var(--ink2); text-align:right; }
+.bar { height:26px; border-radius:0 4px 4px 0; display:flex; align-items:center; }
+.bar + .v { font-size:18px; font-weight:700; margin-left:12px; white-space:nowrap; }
+.brow { display:flex; align-items:center; }
+ul { list-style:none; margin-top:12px; }
+li { font-size:16px; color:var(--ink2); line-height:1.4; margin-bottom:9px; padding-left:20px; position:relative; }
+li::before { content:""; position:absolute; left:2px; top:10px; width:8px; height:8px; border-radius:50%; background:var(--ink3); }
+li b { color:var(--ink); }
+.foot { font-size:14px; color:var(--ink3); margin-top:14px; }
+svg .lab { font:13px "Noto Sans",sans-serif; fill:#7d7c77; }
+svg .vno { font:700 14px "Noto Sans",sans-serif; fill:#2b2a27; }
+svg .pill { font:700 14px "DejaVu Sans Mono",monospace; fill:#0b0b0b; }
+#links { position:absolute; left:0; top:0; pointer-events:none; overflow:visible; }
+</style></head><body>
+<h1>Store each point once — let surfaces refer to it</h1>
+<div class="sub">3DCityDB writes a vertex inside every polygon that touches it. A shared point table + point references removes the repetition.</div>
+
+<div class="main">
+  <div class="card">
+    <div class="tag">Example building</div>
+    <h2 style="margin-bottom:0">8-vertex footprint · 6 storeys</h2>
+    <div style="margin:6px 0 0; text-align:center"><svg viewBox="0 0 430 560" width="369" height="480"><polygon points="50.0,448.0 98.3,494.7 98.3,436.7 50.0,390.0" fill="#ecebe6" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><polygon points="331.7,494.7 380.0,448.0 380.0,390.0 331.7,436.7" fill="#c4c3bc" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><polygon points="98.3,494.7 215.0,514.0 215.0,456.0 98.3,436.7" fill="#e0dfd9" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><polygon points="98.3,494.7 215.0,514.0 215.0,456.0 98.3,436.7" fill="#1baf7a" stroke="#1baf7a" stroke-width="2" stroke-linejoin="round" fill-opacity="0.30"/><polygon points="215.0,514.0 331.7,494.7 331.7,436.7 215.0,456.0" fill="#d2d1ca" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><polygon points="215.0,514.0 331.7,494.7 331.7,436.7 215.0,456.0" fill="#1baf7a" stroke="#1baf7a" stroke-width="2" stroke-linejoin="round" fill-opacity="0.30"/><polygon points="50.0,390.0 98.3,436.7 98.3,378.7 50.0,332.0" fill="#ecebe6" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><polygon points="331.7,436.7 380.0,390.0 380.0,332.0 331.7,378.7" fill="#c4c3bc" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><polygon points="98.3,436.7 215.0,456.0 215.0,398.0 98.3,378.7" fill="#e0dfd9" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><polygon points="98.3,436.7 215.0,456.0 215.0,398.0 98.3,378.7" fill="#1baf7a" stroke="#1baf7a" stroke-width="2" stroke-linejoin="round" fill-opacity="0.30"/><polygon points="215.0,456.0 331.7,436.7 331.7,378.7 215.0,398.0" fill="#d2d1ca" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><polygon points="215.0,456.0 331.7,436.7 331.7,378.7 215.0,398.0" fill="#1baf7a" stroke="#1baf7a" stroke-width="2" stroke-linejoin="round" fill-opacity="0.30"/><polygon points="50.0,332.0 98.3,378.7 98.3,320.7 50.0,274.0" fill="#ecebe6" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><polygon points="331.7,378.7 380.0,332.0 380.0,274.0 331.7,320.7" fill="#c4c3bc" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><polygon points="98.3,378.7 215.0,398.0 215.0,340.0 98.3,320.7" fill="#e0dfd9" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><polygon points="215.0,398.0 331.7,378.7 331.7,320.7 215.0,340.0" fill="#d2d1ca" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><polygon points="50.0,274.0 98.3,320.7 98.3,262.7 50.0,216.0" fill="#ecebe6" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><polygon points="331.7,320.7 380.0,274.0 380.0,216.0 331.7,262.7" fill="#c4c3bc" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><polygon points="98.3,320.7 215.0,340.0 215.0,282.0 98.3,262.7" fill="#e0dfd9" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><polygon points="215.0,340.0 331.7,320.7 331.7,262.7 215.0,282.0" fill="#d2d1ca" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><polygon points="50.0,216.0 98.3,262.7 98.3,204.7 50.0,158.0" fill="#ecebe6" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><polygon points="331.7,262.7 380.0,216.0 380.0,158.0 331.7,204.7" fill="#c4c3bc" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><polygon points="98.3,262.7 215.0,282.0 215.0,224.0 98.3,204.7" fill="#e0dfd9" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><polygon points="215.0,282.0 331.7,262.7 331.7,204.7 215.0,224.0" fill="#d2d1ca" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><polygon points="50.0,158.0 98.3,204.7 98.3,146.7 50.0,100.0" fill="#ecebe6" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><polygon points="331.7,204.7 380.0,158.0 380.0,100.0 331.7,146.7" fill="#c4c3bc" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><polygon points="98.3,204.7 215.0,224.0 215.0,166.0 98.3,146.7" fill="#e0dfd9" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><polygon points="215.0,224.0 331.7,204.7 331.7,146.7 215.0,166.0" fill="#d2d1ca" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><polygon points="98.3,146.7 215.0,166.0 331.7,146.7 380.0,100.0 331.7,53.3 215.0,34.0 98.3,53.3 50.0,100.0" fill="#f7f6f2" stroke="#5f5e59" stroke-width="1.3" stroke-linejoin="round" /><circle cx="50.0" cy="448.0" r="3.6" fill="#2b2a27"/><circle cx="98.3" cy="494.7" r="3.6" fill="#2b2a27"/><circle cx="215.0" cy="514.0" r="3.6" fill="#2b2a27"/><circle cx="331.7" cy="494.7" r="3.6" fill="#2b2a27"/><circle cx="380.0" cy="448.0" r="3.6" fill="#2b2a27"/><circle cx="50.0" cy="390.0" r="3.6" fill="#2b2a27"/><circle cx="98.3" cy="436.7" r="3.6" fill="#2b2a27"/><circle cx="215.0" cy="456.0" r="3.6" fill="#2b2a27"/><circle cx="331.7" cy="436.7" r="3.6" fill="#2b2a27"/><circle cx="380.0" cy="390.0" r="3.6" fill="#2b2a27"/><circle cx="50.0" cy="332.0" r="3.6" fill="#2b2a27"/><circle cx="98.3" cy="378.7" r="3.6" fill="#2b2a27"/><circle cx="215.0" cy="398.0" r="3.6" fill="#2b2a27"/><circle cx="331.7" cy="378.7" r="3.6" fill="#2b2a27"/><circle cx="380.0" cy="332.0" r="3.6" fill="#2b2a27"/><circle cx="50.0" cy="274.0" r="3.6" fill="#2b2a27"/><circle cx="98.3" cy="320.7" r="3.6" fill="#2b2a27"/><circle cx="215.0" cy="340.0" r="3.6" fill="#2b2a27"/><circle cx="331.7" cy="320.7" r="3.6" fill="#2b2a27"/><circle cx="380.0" cy="274.0" r="3.6" fill="#2b2a27"/><circle cx="50.0" cy="216.0" r="3.6" fill="#2b2a27"/><circle cx="98.3" cy="262.7" r="3.6" fill="#2b2a27"/><circle cx="215.0" cy="282.0" r="3.6" fill="#2b2a27"/><circle cx="331.7" cy="262.7" r="3.6" fill="#2b2a27"/><circle cx="380.0" cy="216.0" r="3.6" fill="#2b2a27"/><circle cx="50.0" cy="158.0" r="3.6" fill="#2b2a27"/><circle cx="98.3" cy="204.7" r="3.6" fill="#2b2a27"/><circle cx="215.0" cy="224.0" r="3.6" fill="#2b2a27"/><circle cx="331.7" cy="204.7" r="3.6" fill="#2b2a27"/><circle cx="380.0" cy="158.0" r="3.6" fill="#2b2a27"/><circle cx="98.3" cy="146.7" r="3.6" fill="#2b2a27"/><circle cx="215.0" cy="166.0" r="3.6" fill="#2b2a27"/><circle cx="331.7" cy="146.7" r="3.6" fill="#2b2a27"/><circle cx="380.0" cy="100.0" r="3.6" fill="#2b2a27"/><circle cx="331.7" cy="53.3" r="3.6" fill="#2b2a27"/><circle cx="215.0" cy="34.0" r="3.6" fill="#2b2a27"/><circle cx="98.3" cy="53.3" r="3.6" fill="#2b2a27"/><circle cx="50.0" cy="100.0" r="3.6" fill="#2b2a27"/><text x="392.0" y="453.0" class="lab">z0</text><text x="392.0" y="395.0" class="lab">z1</text><text x="392.0" y="337.0" class="lab">z2</text><text x="392.0" y="279.0" class="lab">z3</text><text x="392.0" y="221.0" class="lab">z4</text><text x="392.0" y="163.0" class="lab">z5</text><text x="392.0" y="105.0" class="lab">z6</text><text x="40.0" y="424.0" class="lab" text-anchor="end">s1</text><text x="40.0" y="366.0" class="lab" text-anchor="end">s2</text><text x="40.0" y="308.0" class="lab" text-anchor="end">s3</text><text x="40.0" y="250.0" class="lab" text-anchor="end">s4</text><text x="40.0" y="192.0" class="lab" text-anchor="end">s5</text><text x="40.0" y="134.0" class="lab" text-anchor="end">s6</text><text x="50.0" y="470.0" class="vno" text-anchor="middle">8</text><text x="90.3" y="516.7" class="vno" text-anchor="middle">1</text><text x="215.0" y="540.0" class="vno" text-anchor="middle">2</text><text x="339.7" y="516.7" class="vno" text-anchor="middle">3</text><text x="380.0" y="470.0" class="vno" text-anchor="middle">4</text><text x="156.7" y="538.3" class="lab" text-anchor="middle">wall 1</text><text x="273.3" y="538.3" class="lab" text-anchor="middle">wall 2</text><circle cx="215.0" cy="456.0" r="10" fill="#1baf7a" stroke="#fff" stroke-width="3"/><rect x="231.0" y="426.0" width="74" height="28" rx="14" fill="#fff" stroke="#1baf7a" stroke-width="2"/><text x="268.0" y="446.0" class="pill" text-anchor="middle">pt 10</text></svg></div>
+  </div>
+
+  <div class="card">
+    <div class="tag"><span class="sw" style="background:var(--orange)"></span>Today · 3DCityDB</div>
+    <h2>Every surface stores its own coordinates</h2>
+    <div class="tbl"><table>
+      <tr><th>surface</th><th>geometry · POLYGON Z</th></tr>
+      <tr><td class='nm'>wall 1 · s1</td><td>(x1 y1 z0, x2 y2 z0, <span class="chip">x2 y2 z1</span>, x1 y1 z1, x1 y1 z0)</td></tr><tr><td class='nm'>wall 2 · s1</td><td>(x2 y2 z0, x3 y3 z0, x3 y3 z1, <span class="chip">x2 y2 z1</span>, x2 y2 z0)</td></tr><tr><td class='nm'>wall 1 · s2</td><td>(x1 y1 z1, <span class="chip">x2 y2 z1</span>, x2 y2 z2, x1 y1 z2, x1 y1 z1)</td></tr><tr><td class='nm'>wall 2 · s2</td><td>(<span class="chip">x2 y2 z1</span>, x3 y3 z1, x3 y3 z2, x2 y2 z2, <span class="chip">x2 y2 z1</span>)</td></tr><tr class='more'><td class='nm'>⋮</td><td>⋮</td></tr><tr><td class='nm'>roof</td><td>(x1 y1 z6, x2 y2 z6, … , x8 y8 z6, x1 y1 z6)</td></tr><tr><td class='nm'>ground</td><td>(x1 y1 z0, x8 y8 z0, … , x2 y2 z0, x1 y1 z0)</td></tr>
+    </table></div>
+    <div class="cap note">Point 10 <span class="chip">x2 y2 z1</span> is written <b>5 times</b>: once in each of the
+      4 walls around it, plus once more because <i>wall 2 · s2</i> repeats its first point to close the ring.<br>
+      <b>50 polygons → 258 coordinate triples.</b></div>
+    <div class="cap" style="margin-top:18px; font-size:15px; color:var(--ink3); border-top:1px solid var(--line); padding-top:12px">
+      3DCityDB 4 keeps one <span style="font-family:'DejaVu Sans Mono'">surface_geometry</span> row per polygon (as above);
+      3DCityDB 5 packs a building's surfaces into one <span style="font-family:'DejaVu Sans Mono'">geometry_data</span> value,
+      but every polygon inside it still carries its own coordinates.</div>
+  </div>
+
+  <div class="card" id="prop">
+    <div class="tag"><span class="sw" style="background:var(--blue)"></span>Proposal · shared points</div>
+    <h2>Surfaces keep only point ids</h2>
+    <div class="pair">
+      <div class="tbl"><div class="tname">surface</div><table>
+        <tr><th>name</th><th>ring · pt_id</th></tr>
+        <tr><td class='nm'>wall 1 · s1</td><td>[1, 2, <span class="chip ref">10</span>, 9]</td></tr><tr><td class='nm'>wall 2 · s1</td><td>[2, 3, 11, <span class="chip ref">10</span>]</td></tr><tr><td class='nm'>wall 1 · s2</td><td>[9, <span class="chip ref">10</span>, 18, 17]</td></tr><tr><td class='nm'>wall 2 · s2</td><td>[<span class="chip ref">10</span>, 11, 19, 18]</td></tr><tr class='more'><td class='nm'>⋮</td><td>⋮</td></tr><tr><td class='nm'>roof</td><td>[49, 50, … , 56]</td></tr><tr><td class='nm'>ground</td><td>[1, 8, … , 2]</td></tr>
+      </table></div>
+      <div class="tbl"><div class="tname">point</div><table>
+        <tr><th>pt_id</th><th>x</th><th>y</th><th>z</th></tr>
+        <tr><td class='id'>1</td><td>x1</td><td>y1</td><td>z0</td></tr><tr><td class='id'>2</td><td>x2</td><td>y2</td><td>z0</td></tr><tr><td class='id'>3</td><td>x3</td><td>y3</td><td>z0</td></tr><tr class='more'><td>⋮</td><td></td><td></td><td></td></tr><tr><td class='id'>9</td><td>x1</td><td>y1</td><td>z1</td></tr><tr id='p10' class='hit'><td class='id'>10</td><td>x2</td><td>y2</td><td>z1</td></tr><tr><td class='id'>11</td><td>x3</td><td>y3</td><td>z1</td></tr><tr class='more'><td>⋮</td><td></td><td></td><td></td></tr><tr><td class='id'>18</td><td>x2</td><td>y2</td><td>z2</td></tr><tr class='more'><td>⋮</td><td></td><td></td><td></td></tr><tr><td class='id'>56</td><td>x8</td><td>y8</td><td>z6</td></tr>
+      </table></div>
+    </div>
+    <div class="cap note">Point 10 is <b>stored once</b> and referenced 4 times; rings close implicitly.<br>
+      <b>56 points (7 levels × 8) + 208 references.</b></div>
+    <svg id="links"></svg>
+  </div>
+</div>
+
+<div class="bottom">
+  <div class="card">
+    <div class="tag">One building</div>
+    <div class="kpi">
+      <div></div>
+      <div class="h"><span class="sw" style="background:var(--orange)"></span>Today</div>
+      <div class="h"><span class="sw" style="background:var(--blue)"></span>Shared</div>
+      <div></div>
+      <div class="l">Coordinate triples</div><div class="v">258</div><div class="v">56</div>
+        <div class="d">4.6× fewer</div>
+      <div class="l">Storage</div><div class="v">6.2 <small>KB</small></div><div class="v">2.2 <small>KB</small></div>
+        <div class="d">−65 %</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="tag">City scale · 50,000 such buildings</div>
+    <div class="bars">
+      <div class="l">Today</div>
+      <div class="brow"><div class="bar" style="width:300px;background:var(--orange)"></div>
+        <div class="v">310 MB · 12.9 M points</div></div>
+      <div class="l">Shared points</div>
+      <div class="brow"><div class="bar" style="width:105px;background:var(--blue)"></div>
+        <div class="v">109 MB · 2.8 M points</div></div>
+    </div>
+    <div class="cap" style="margin-top:16px">Each extra storey adds <b>40</b> coordinate triples today, only <b>8</b> with shared points —
+      the taller and bigger the city, the larger the gap. 1 M buildings: <b>6.2 GB → 2.2 GB</b>.</div>
+  </div>
+
+  <div class="card">
+    <div class="tag">Beyond storage</div>
+    <ul>
+      <li><b>Watertight by design</b> — adjacent surfaces share the exact same point: no gaps, no slivers.</li>
+      <li><b>Edit once</b> — move a point and every surface using it follows.</li>
+      <li><b>Proven idea</b> — CityJSON stores geometry this way (one shared vertex list).</li>
+    </ul>
+  </div>
+</div>
+<div class="foot">Walls split per storey: 8 × 6 = 48 walls + roof + ground = 50 surfaces. Coordinates: 3 × 8-byte doubles;
+  references: 4-byte point ids local to the building. PostGIS headers and row overheads not counted.</div>
+
+<script>
+(function () {
+  const card = document.getElementById('prop'), svg = document.getElementById('links');
+  const cr = card.getBoundingClientRect();
+  svg.setAttribute('width', cr.width); svg.setAttribute('height', cr.height);
+  const target = document.querySelector('#p10 td').getBoundingClientRect();
+  const stbl = document.querySelector('#prop .tbl').getBoundingClientRect();
+  const tx = target.left - cr.left - 4, ty = target.top + target.height / 2 - cr.top;
+  let d = '';
+  document.querySelectorAll('.chip.ref').forEach(ch => {
+    const r = ch.getBoundingClientRect();
+    const sx = stbl.right - cr.left + 1, sy = r.top + r.height / 2 - cr.top;
+    const mx = (sx + tx) / 2;
+    d += `<path d="M${sx},${sy} C${mx},${sy} ${mx},${ty} ${tx},${ty}" fill="none" stroke="#1baf7a" stroke-width="2.2"/>`;
+    d += `<circle cx="${sx}" cy="${sy}" r="3" fill="#1baf7a"/>`;
+  });
+  d += `<path d="M${tx},${ty} l-9,-5 v10 z" fill="#1baf7a"/>`;
+  svg.innerHTML = d;
+})();
+</script>
+</body></html>

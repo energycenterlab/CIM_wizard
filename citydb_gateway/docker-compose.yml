@@ -18,10 +18,16 @@ services:
       GATEWAY_PUBLIC_BASE_URL: ${GATEWAY_PUBLIC_BASE_URL:-http://130.192.238.11:8012}
       VIS_DATA_DIR: /data/webmap-data
       VIS_PUBLIC_BASE_URL: ${VIS_PUBLIC_BASE_URL:-http://130.192.238.11:28000}
+      # Stored clips (/clip/glb, /clip/webmap) live on a volume, so they survive redeploys.
+      CLIP_CACHE_DIR: /var/cache/citydb_gateway/clips
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
       - ${WEBMAP_DATA_DIR:-/home/eclabuser/cim/cim-database/webmap-data}:/data/webmap-data:ro
+      - clip-cache:/var/cache/citydb_gateway
     ports:
       - "${GATEWAY_PORT:-8012}:8012"
     restart: unless-stopped
+
+volumes:
+  clip-cache:

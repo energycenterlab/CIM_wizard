@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import HTTPException, Query
 
-from app.api_docs import EXAMPLE_BBOX, EXAMPLE_FUNCTION, EXAMPLE_GMLID
+from app.api_docs import EXAMPLE_BBOX, EXAMPLE_CITYMODEL, EXAMPLE_FUNCTION, EXAMPLE_GMLID
 from app.citydb.buildings import BuildingSelection
 from app.settings import get_settings
 
@@ -61,18 +61,23 @@ def _non_empty(values: list[str] | None, name: str) -> tuple[str, ...] | None:
 
 def building_selection(
     bbox: str | None = Query(None, description="minLon,minLat,maxLon,maxLat in EPSG:4326", examples=[EXAMPLE_BBOX]),
-    gmlid: list[str] | None = Query(None, description="Building gml:id; repeat for several", examples=[[EXAMPLE_GMLID]]),
+    gmlid: list[str] | None = Query(None, description="Building gml:id; repeat or comma-separate for several", examples=[[EXAMPLE_GMLID]]),
     function: str | None = Query(None, description="Exact building function, e.g. 'residential building'",
                                  examples=[EXAMPLE_FUNCTION]),
+    citymodel: str | None = Query(None, description="gml:id of a CityModel: only its buildings (list in /meta)",
+                                  examples=[EXAMPLE_CITYMODEL]),
 ) -> BuildingSelection:
     """FastAPI dependency turning query parameters into a BuildingSelection."""
-    gmlids = _non_empty(gmlid, "gmlid")
+    # gmlid may be repeated and/or comma-separated: ?gmlid=b_1,b_2&gmlid=b_3
+    gmlids = _non_empty([part.strip() for value in gmlid for part in value.split(",")] if gmlid else None, "gmlid")
     functions = _non_empty([function] if function is not None else None, "function")
+    citymodels = _non_empty([citymodel] if citymodel is not None else None, "citymodel")
     parsed = parse_bbox(bbox)
     clamped = clamp_bbox(parsed, get_settings().CRS_AREA_OF_USE_4326) if parsed is not None else None
     return BuildingSelection(
         gmlids=gmlids,
         bbox_4326=clamped,
         function=functions[0] if functions else None,
+        citymodel=citymodels[0] if citymodels else None,
         matches_nothing=parsed is not None and clamped is None,
     )

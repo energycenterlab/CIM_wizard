@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- CIM Synthesizer ADE 1.0 code list. Use it as the codeSpace of a gml:CodeType value:
+     <syn:status codeSpace="http://www.polito.it/cim/ade/synthesizer/1.0/codelists/SynthesisStatus.xml">active</syn:status> -->
+<gml:Dictionary xmlns:gml="http://www.opengis.net/gml" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengis.net/gml http://schemas.opengis.net/gml/3.1.1/base/gml.xsd" gml:id="SynthesisStatus">
+  <gml:description>Life cycle of a Synthesis.</gml:description>
+  <gml:name>SynthesisStatus</gml:name>
+  <gml:dictionaryEntry>
+    <gml:Definition gml:id="SynthesisStatus_1">
+      <gml:description>Being built; values may still change.</gml:description>
+      <gml:name>draft</gml:name>
+    </gml:Definition>
+  </gml:dictionaryEntry>
+  <gml:dictionaryEntry>
+    <gml:Definition gml:id="SynthesisStatus_2">
+      <gml:description>Complete and in use.</gml:description>
+      <gml:name>active</gml:name>
+    </gml:Definition>
+  </gml:dictionaryEntry>
+  <gml:dictionaryEntry>
+    <gml:Definition gml:id="SynthesisStatus_3">
+      <gml:description>Replaced by a newer Synthesis; kept for traceability.</gml:description>
+      <gml:name>superseded</gml:name>
+    </gml:Definition>
+  </gml:dictionaryEntry>
+  <gml:dictionaryEntry>
+    <gml:Definition gml:id="SynthesisStatus_4">
+      <gml:description>No longer used.</gml:description>
+      <gml:name>archived</gml:name>
+    </gml:Definition>
+  </gml:dictionaryEntry>
+</gml:Dictionary>

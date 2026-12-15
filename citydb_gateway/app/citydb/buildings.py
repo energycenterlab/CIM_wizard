@@ -39,6 +39,7 @@ class BuildingSelection:
     gmlids: tuple[str, ...] | None = None
     bbox_4326: tuple[float, float, float, float] | None = None
     function: str | None = None
+    citymodel: str | None = None  # gml:id of a CityModel (citymodel + cityobject_member)
     matches_nothing: bool = False  # e.g. a bbox entirely outside the storage CRS's area of use
 
 
@@ -49,6 +50,9 @@ _SELECT_IDS_SQL = """
     WHERE c.objectclass_id IN (25, 26)
       AND (CAST(:no_gmlids AS boolean) OR c.gmlid = ANY(:gmlids))
       AND (CAST(:function AS text) IS NULL OR b.function = :function)
+      AND (CAST(:citymodel AS text) IS NULL OR EXISTS (
+            SELECT 1 FROM cityobject_member m JOIN citymodel cm ON cm.id = m.citymodel_id
+            WHERE m.cityobject_id = c.id AND cm.gmlid = :citymodel))
       AND (CAST(:minx AS float8) IS NULL OR c.envelope && ST_Transform(
             ST_Segmentize(ST_MakeEnvelope(:minx, :miny, :maxx, :maxy, 4326), 0.01), :srid))
 """
@@ -64,6 +68,7 @@ def _selection_params(selection: BuildingSelection, srid: int) -> dict[str, Any]
         "no_gmlids": not selection.gmlids,
         "gmlids": gmlids,
         "function": selection.function,
+        "citymodel": selection.citymodel,
         "minx": bbox[0],
         "miny": bbox[1],
         "maxx": bbox[2],
@@ -82,11 +87,36 @@ def select_building_ids(
     return [row.id for row in conn.execute(sql, params)]
 
 
+def matched_gmlids(conn: Connection, selection: BuildingSelection, srid: int) -> set[str]:
+    """gml:ids of every building the selection matches (use only with a gmlid list)."""
+    if selection.matches_nothing:
+        return set()
+    sql = text(_SELECT_IDS_SQL.replace("SELECT c.id", "SELECT c.gmlid", 1))
+    return {row.gmlid for row in conn.execute(sql, _selection_params(selection, srid))}
+
+
 def count_buildings(conn: Connection, selection: BuildingSelection, srid: int) -> int:
     if selection.matches_nothing:
         return 0
     sql = text(f"SELECT count(*) FROM ({_SELECT_IDS_SQL}) AS selected")
     return conn.execute(sql, _selection_params(selection, srid)).scalar_one()
+
+
+def read_citymodels(conn: Connection) -> list[dict[str, Any]]:
+    """The CityModels stored in 3DCityDB, with how many buildings each holds."""
+    sql = text(
+        """
+        SELECT cm.gmlid, cm.name, cm.description, cm.lineage,
+               (SELECT count(*) FROM cityobject_member m JOIN cityobject c ON c.id = m.cityobject_id
+                WHERE m.citymodel_id = cm.id AND c.objectclass_id IN (25, 26)) AS buildings
+        FROM citymodel cm ORDER BY cm.id
+        """
+    )
+    return [dict(row) for row in conn.execute(sql).mappings()]
+
+
+def citymodel_exists(conn: Connection, gmlid: str) -> bool:
+    return conn.execute(text("SELECT 1 FROM citymodel WHERE gmlid = :gmlid LIMIT 1"), {"gmlid": gmlid}).first() is not None
 
 
 def find_building_id(conn: Connection, gmlid: str) -> int | None:

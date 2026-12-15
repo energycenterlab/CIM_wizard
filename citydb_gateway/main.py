@@ -17,7 +17,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.api_docs import API_DESCRIPTION, TAGS, errors
 from app.db import build_engine
-from app.routers import buildings, dynamizer, export, meta, validate, vis
+from app.routers import buildings, clip, dynamizer, eureca, export, idf, meta, transit, validate, vis
 from app.settings import get_settings
 
 settings = get_settings()
@@ -45,9 +45,10 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
+    expose_headers=["X-Origin", "X-CRS", "X-Object-Count", "X-Building-Count", "Content-Disposition"],
 )
 
-for module in (meta, buildings, export, validate, vis, dynamizer):
+for module in (meta, buildings, export, validate, vis, dynamizer, transit, eureca, idf, clip):
     app.include_router(module.router, prefix=settings.API_PREFIX)
 
 

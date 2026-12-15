@@ -71,8 +71,11 @@ def read_meta(conn: Connection) -> dict[str, Any]:
     building_count = next(
         (row["count"] for row in counts if row["objectclass_id"] == BUILDING_CLASS_ID), 0
     )
+    from app.citydb.buildings import read_citymodels
+
     return {
         "version": read_version(conn),
+        "citymodels": read_citymodels(conn),
         "srs": srs,
         "ades": read_ades(conn),
         "building_count": building_count,

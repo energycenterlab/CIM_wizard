@@ -21,21 +21,22 @@ def test_every_operation_has_one_request_in_its_tag_folder():
     collection = builder.build_collection(spec)
     operations = {(method.upper(), path) for path, methods in spec["paths"].items() for method in methods}
     requests = {
-        (item["request"]["method"], "/" + "/".join(re.sub(r"^\{\{(.+)\}\}$", r"{\1}", segment) for segment in item["request"]["url"]["path"]))
+        (item["request"]["method"], "/" + "/".join(re.sub(r"\{\{(\w+)\}\}", r"{\1}", segment) for segment in item["request"]["url"]["path"]))
         for item in _requests(collection)
     }
     assert requests == operations
     assert len(_requests(collection)) == len(operations)
     assert [folder["name"].lower() for folder in collection["item"]] == [
-        "meta", "buildings", "export", "validate", "visualizer", "dynamizer"]
+        "meta", "buildings", "export", "validate", "visualizer", "dynamizer", "eureca", "idf", "clip", "transit"]
 
 
 def test_requests_are_ready_to_send():
     collection = builder.build_collection(app.openapi())
     assert collection["info"]["schema"] == builder.COLLECTION_SCHEMA
     variables = {variable["key"]: variable["value"] for variable in collection["variable"]}
-    assert variables == {"baseUrl": "http://localhost:8012", "gmlid": "b_83",
-                         "file_name": "energy-ade3-gateway.ext.json", "series_id": "1"}
+    assert variables == {"baseUrl": "http://130.192.238.11:8012", "gmlid": "b_83",
+                         "file_name": "energy-ade3-gateway.ext.json", "series_id": "1", "format": "geojson",
+                         "clip_id": "9f715e60f9a564259920", "layer": "buildings"}
     for item in _requests(collection):
         url = item["request"]["url"]
         assert url["raw"].startswith("{{baseUrl}}/")
@@ -47,12 +48,20 @@ def test_requests_are_ready_to_send():
 
 def test_upload_routes_send_a_file_field():
     collection = builder.build_collection(app.openapi())
-    uploads = [item for item in _requests(collection) if item["request"]["method"] == "POST"]
+    uploads = [item for item in _requests(collection) if item["request"]["method"] == "POST" and "validate" in item["request"]["url"]["path"]]
     assert len(uploads) == 2
     for item in uploads:
         assert item["request"]["body"]["mode"] == "formdata"
         assert item["request"]["body"]["formdata"][0]["key"] == "file"
         assert item["request"]["body"]["formdata"][0]["type"] == "file"
+
+
+def test_clip_post_sends_a_geojson_body():
+    collection = builder.build_collection(app.openapi())
+    [item] = [i for i in _requests(collection) if i["request"]["method"] == "POST" and "clip" in i["request"]["url"]["path"]]
+    body = item["request"]["body"]
+    assert body["mode"] == "raw" and json.loads(body["raw"])["type"] == "Polygon"
+    assert {"key": "Content-Type", "value": "application/json"} in item["request"]["header"]
 
 
 def test_shorten_cuts_lists_recursively():

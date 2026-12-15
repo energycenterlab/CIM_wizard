@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "6853a62d-8618-5b6b-9221-b12163e4a9b2",
     "name": "CityDB Gateway API",
-    "description": "Read-only HTTP API over the Torino city model stored in **3DCityDB 4.4** with the\n**Energy ADE 3.0 (beta 7)**. About 52,000 buildings with LoD2 walls, roofs and grounds,\nLoD3 windows, and Energy ADE content (thermal zones, thermal boundaries, constructions).\n\n## Base URL\nEvery route is under `/api/v1`, except `/health`. Interactive docs are at `/docs`.\n\n## Selecting buildings\n`/buildings` and both export routes share three query parameters, combined with AND:\n\n| Parameter | Meaning |\n|---|---|\n| `bbox` | `minLon,minLat,maxLon,maxLat` in EPSG:4326, e.g. `7.7356,45.0474,7.7386,45.0504` |\n| `gmlid` | Building gml:id, e.g. `b_83`. Repeat it for several: `?gmlid=b_83&gmlid=b_6` |\n| `function` | Exact building function: `residential building`, `office building`, `building for education and research` |\n\nExports are capped at **2,000 buildings** (500 with `validate=true`). A larger selection\nreturns 413; whole-city exports belong to the 3DCityDB Importer/Exporter.\n\n## Coordinates\n- GeoJSON and JSON routes (`/buildings…`): **EPSG:4326** longitude/latitude (RFC 7946).\n- CityGML and CityJSON exports: the storage CRS **EPSG:32632** (UTM zone 32N), orthometric heights.\n\n## Errors\nErrors are JSON: `{\"detail\": \"<message>\"}`.\n\n| Status | When |\n|---|---|\n| 400 | A parameter is malformed (bad `bbox`, empty `gmlid`) |\n| 404 | Unknown gml:id, or the selection matches no building |\n| 413 | The selection or the upload is too large |\n| 422 | A parameter has the wrong type or is out of range |\n| 502 | The 3D web map is unreachable (visualizer routes) |\n| 503 | The database is unreachable (`/health`) |\n\nThe API needs no authentication and never writes to the database.\n",
+    "description": "Read-only HTTP API over the Torino city model stored in **3DCityDB 4.4** with the\n**Energy ADE 3.0 (beta 7)**. About 52,000 buildings with LoD2 walls, roofs and grounds,\nLoD3 windows, and Energy ADE content (thermal zones, thermal boundaries, constructions).\n\n## Base URL\nEvery route is under `/api/v1`, except `/health`. Interactive docs are at `/docs`.\n\n## Selecting buildings\n`/buildings`, both export routes and `/eureca/contracts` share four query parameters, combined with AND:\n\n| Parameter | Meaning |\n|---|---|\n| `bbox` | `minLon,minLat,maxLon,maxLat` in EPSG:4326, e.g. `7.7356,45.0474,7.7386,45.0504` |\n| `gmlid` | Building gml:id, e.g. `b_83`. Repeat it for several: `?gmlid=b_83&gmlid=b_6` |\n| `function` | Exact building function: `residential building`, `office building`, `building for education and research` |\n| `citymodel` | gml:id of a CityModel stored in 3DCityDB, e.g. `torino_dt_v2.5` (all 52,003 buildings); `/meta` lists them |\n\nExports are capped at **2,000 buildings** (500 with `validate=true`). A larger selection\nreturns 413; whole-city exports belong to the 3DCityDB Importer/Exporter.\n\n## Coordinates\n- GeoJSON and JSON routes (`/buildings…`): **EPSG:4326** longitude/latitude (RFC 7946).\n- CityGML and CityJSON exports: the storage CRS **EPSG:32632** (UTM zone 32N), orthometric heights.\n\n## Errors\nErrors are JSON: `{\"detail\": \"<message>\"}`.\n\n| Status | When |\n|---|---|\n| 400 | A parameter is malformed (bad `bbox`, empty `gmlid`) |\n| 404 | Unknown gml:id, or the selection matches no building |\n| 413 | The selection or the upload is too large |\n| 422 | A parameter has the wrong type or is out of range |\n| 502 | The 3D web map is unreachable (visualizer routes), or the GTT feed (transit routes) |\n| 503 | The database is unreachable (`/health`) |\n\nThe API needs no authentication and never writes to the database.\n",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "version": "0.1.0"
   },
@@ -60,7 +60,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"version\": {\n    \"citydb\": \"4.4.0\",\n    \"postgis\": \"3.2.3\",\n    \"postgres\": \"13.8 (Debian 13.8-1.pgdg110+1)\"\n  },\n  \"srs\": {\n    \"srid\": 32632,\n    \"gml_srs_name\": \"urn:ogc:def:crs:EPSG::32632\"\n  },\n  \"ades\": [\n    {\n      \"adeid\": \"eaa08c955c0796c238e134a979f4170b\",\n      \"name\": \"Energy ADE\",\n      \"description\": \"Database schema for the 3DCityDB 4.x\",\n      \"version\": \"3.0 beta 7 (2025-10-14)\",\n      \"db_prefix\": \"ng3\"\n    },\n    {\n      \"adeid\": \"f882a8a8199198d7d4d80dc9ca27eb01\",\n      \"name\": \"Dynamizer ADE\",\n      \"description\": \"CityGML 2.0 Dynamizer ADE 1.0 (TUM)\",\n      \"version\": \"1.0\",\n      \"db_prefix\": \"dym\"\n    }\n  ],\n  \"building_count\": 52003,\n  \"object_counts\": [\n    {\n      \"objectclass_id\": 34,\n      \"classname\": \"BuildingWallSurface\",\n      \"count\": 4617618\n    },\n    {\n      \"objectclass_id\": 38,\n      \"classname\": \"BuildingWindow\",\n      \"count\": 1406058\n    }\n  ],\n  \"building_extent_4326\": {\n    \"type\": \"Polygon\",\n    \"coordinates\": [\n      [\n        [\n          7.580357,\n          45.0061066\n        ],\n        [\n          7.5770677,\n          45.1387885\n        ]\n      ]\n    ]\n  }\n}"
+              "body": "{\n  \"version\": {\n    \"citydb\": \"4.4.0\",\n    \"postgis\": \"3.2.3\",\n    \"postgres\": \"13.8 (Debian 13.8-1.pgdg110+1)\"\n  },\n  \"citymodels\": [\n    {\n      \"gmlid\": \"torino_dt_v2.5\",\n      \"name\": \"Torino digital twin v2.5\",\n      \"description\": \"All buildings of the Torino model (52,003, as in the torino_v2.5 web-map export)\",\n      \"lineage\": \"torino_dt_v2.5\",\n      \"buildings\": 52003\n    }\n  ],\n  \"srs\": {\n    \"srid\": 32632,\n    \"gml_srs_name\": \"urn:ogc:def:crs:EPSG::32632\"\n  },\n  \"ades\": [\n    {\n      \"adeid\": \"eaa08c955c0796c238e134a979f4170b\",\n      \"name\": \"Energy ADE\",\n      \"description\": \"Database schema for the 3DCityDB 4.x\",\n      \"version\": \"3.0 beta 7 (2025-10-14)\",\n      \"db_prefix\": \"ng3\"\n    },\n    {\n      \"adeid\": \"f882a8a8199198d7d4d80dc9ca27eb01\",\n      \"name\": \"Dynamizer ADE\",\n      \"description\": \"CityGML 2.0 Dynamizer ADE 1.0 (TUM)\",\n      \"version\": \"1.0\",\n      \"db_prefix\": \"dym\"\n    }\n  ],\n  \"building_count\": 52003,\n  \"object_counts\": [\n    {\n      \"objectclass_id\": 34,\n      \"classname\": \"BuildingWallSurface\",\n      \"count\": 4617618\n    },\n    {\n      \"objectclass_id\": 38,\n      \"classname\": \"BuildingWindow\",\n      \"count\": 1406058\n    }\n  ],\n  \"building_extent_4326\": {\n    \"type\": \"Polygon\",\n    \"coordinates\": [\n      [\n        [\n          7.580357,\n          45.0061066\n        ],\n        [\n          7.5770677,\n          45.1387885\n        ]\n      ]\n    ]\n  }\n}"
             }
           ]
         },
@@ -157,13 +157,19 @@
                 {
                   "key": "gmlid",
                   "value": "b_83",
-                  "description": "Building gml:id; repeat for several",
+                  "description": "Building gml:id; repeat or comma-separate for several",
                   "disabled": true
                 },
                 {
                   "key": "function",
                   "value": "residential building",
                   "description": "Exact building function, e.g. 'residential building'",
+                  "disabled": true
+                },
+                {
+                  "key": "citymodel",
+                  "value": "torino_dt_v2.5",
+                  "description": "gml:id of a CityModel: only its buildings (list in /meta)",
                   "disabled": true
                 }
               ]
@@ -209,13 +215,19 @@
                     {
                       "key": "gmlid",
                       "value": "b_83",
-                      "description": "Building gml:id; repeat for several",
+                      "description": "Building gml:id; repeat or comma-separate for several",
                       "disabled": true
                     },
                     {
                       "key": "function",
                       "value": "residential building",
                       "description": "Exact building function, e.g. 'residential building'",
+                      "disabled": true
+                    },
+                    {
+                      "key": "citymodel",
+                      "value": "torino_dt_v2.5",
+                      "description": "gml:id of a CityModel: only its buildings (list in /meta)",
                       "disabled": true
                     }
                   ]
@@ -271,13 +283,19 @@
                     {
                       "key": "gmlid",
                       "value": "b_83",
-                      "description": "Building gml:id; repeat for several",
+                      "description": "Building gml:id; repeat or comma-separate for several",
                       "disabled": true
                     },
                     {
                       "key": "function",
                       "value": "residential building",
                       "description": "Exact building function, e.g. 'residential building'",
+                      "disabled": true
+                    },
+                    {
+                      "key": "citymodel",
+                      "value": "torino_dt_v2.5",
+                      "description": "gml:id of a CityModel: only its buildings (list in /meta)",
                       "disabled": true
                     }
                   ]
@@ -347,7 +365,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"gmlid\": \"b_83\",\n  \"attributes\": {\n    \"gmlid\": \"b_83\",\n    \"objectclass_id\": 26,\n    \"name\": \"building 83\",\n    \"description\": null,\n    \"lineage\": null,\n    \"creation_date\": \"2026-11-13T12:50:49.073513+00:00\",\n    \"last_modification_date\": \"2026-11-13T12:50:49.073513+00:00\",\n    \"class\": \"habitation\",\n    \"function\": \"residential building\",\n    \"usage\": null,\n    \"year_of_construction\": null,\n    \"year_of_demolition\": null,\n    \"roof_type\": \"3100\",\n    \"measured_height\": 3.78,\n    \"measured_height_unit\": \"m\",\n    \"storeys_above_ground\": 1.0,\n    \"storeys_below_ground\": null,\n    \"building_parent_id\": null,\n    \"building_root_id\": 272\n  },\n  \"generic_attributes\": [],\n  \"addresses\": [],\n  \"footprint_4326\": {\n    \"type\": \"Polygon\",\n    \"coordinates\": [\n      [\n        [\n          7.737083,\n          45.048815\n        ],\n        [\n          7.737179,\n          45.048847\n        ]\n      ]\n    ]\n  },\n  \"surfaces\": {\n    \"by_class\": {\n      \"GroundSurface\": {\n        \"count\": 1,\n        \"area_m2\": 63.94\n      },\n      \"RoofSurface\": {\n        \"count\": 2,\n        \"area_m2\": 81.63\n      },\n      \"WallSurface\": {\n        \"count\": 7,\n        \"area_m2\": 138.87\n      }\n    },\n    \"walls_by_orientation\": {\n      \"E\": {\n        \"wall_area_m2\": 32.54,\n        \"window_area_m2\": 4.82,\n        \"wwr\": 0.1481\n      },\n      \"N\": {\n        \"wall_area_m2\": 34.96,\n        \"window_area_m2\": 6.99,\n        \"wwr\": 0.2\n      },\n      \"SE\": {\n        \"wall_area_m2\": 34.02,\n        \"window_area_m2\": 6.32,\n        \"wwr\": 0.1857\n      },\n      \"W\": {\n        \"wall_area_m2\": 37.36,\n        \"window_area_m2\": 0.0,\n        \"wwr\": 0.0\n      }\n    },\n    \"window_count\": 3,\n    \"door_count\": 0,\n    \"window_area_m2\": 18.13,\n    \"wwr\": 0.1305,\n    \"roof_mean_tilt_deg\": 30.0\n  },\n  \"lods\": [\n    2,\n    3\n  ],\n  \"measured_in_srid\": 32632\n}"
+              "body": "{\n  \"gmlid\": \"b_83\",\n  \"attributes\": {\n    \"gmlid\": \"b_83\",\n    \"objectclass_id\": 26,\n    \"name\": \"building 83\",\n    \"description\": null,\n    \"lineage\": null,\n    \"creation_date\": \"2026-11-13T12:50:49.073513+00:00\",\n    \"last_modification_date\": \"2026-11-13T12:50:49.073513+00:00\",\n    \"class\": \"habitation\",\n    \"function\": \"residential building\",\n    \"usage\": null,\n    \"year_of_construction\": null,\n    \"year_of_demolition\": null,\n    \"roof_type\": \"3100\",\n    \"measured_height\": 3.78,\n    \"measured_height_unit\": \"m\",\n    \"storeys_above_ground\": 1.0,\n    \"storeys_below_ground\": null,\n    \"building_parent_id\": null,\n    \"building_root_id\": 272\n  },\n  \"generic_attributes\": [\n    {\n      \"name\": \"window_light_class\",\n      \"type\": \"string\",\n      \"value\": \"residential_g2\",\n      \"unit\": null\n    }\n  ],\n  \"addresses\": [],\n  \"footprint_4326\": {\n    \"type\": \"Polygon\",\n    \"coordinates\": [\n      [\n        [\n          7.737083,\n          45.048815\n        ],\n        [\n          7.737179,\n          45.048847\n        ]\n      ]\n    ]\n  },\n  \"surfaces\": {\n    \"by_class\": {\n      \"GroundSurface\": {\n        \"count\": 1,\n        \"area_m2\": 63.94\n      },\n      \"RoofSurface\": {\n        \"count\": 2,\n        \"area_m2\": 81.63\n      },\n      \"WallSurface\": {\n        \"count\": 7,\n        \"area_m2\": 138.87\n      }\n    },\n    \"walls_by_orientation\": {\n      \"E\": {\n        \"wall_area_m2\": 32.54,\n        \"window_area_m2\": 4.82,\n        \"wwr\": 0.1481\n      },\n      \"N\": {\n        \"wall_area_m2\": 34.96,\n        \"window_area_m2\": 6.99,\n        \"wwr\": 0.2\n      },\n      \"SE\": {\n        \"wall_area_m2\": 34.02,\n        \"window_area_m2\": 6.32,\n        \"wwr\": 0.1857\n      },\n      \"W\": {\n        \"wall_area_m2\": 37.36,\n        \"window_area_m2\": 0.0,\n        \"wwr\": 0.0\n      }\n    },\n    \"window_count\": 3,\n    \"door_count\": 0,\n    \"window_area_m2\": 18.13,\n    \"wwr\": 0.1305,\n    \"roof_mean_tilt_deg\": 30.0\n  },\n  \"lods\": [\n    2,\n    3\n  ],\n  \"measured_in_srid\": 32632\n}"
             },
             {
               "id": "6105d776-b70b-5a84-826a-6690bb7b0f0f",
@@ -484,13 +502,19 @@
                 {
                   "key": "gmlid",
                   "value": "b_83",
-                  "description": "Building gml:id; repeat for several",
+                  "description": "Building gml:id; repeat or comma-separate for several",
                   "disabled": false
                 },
                 {
                   "key": "function",
                   "value": "residential building",
                   "description": "Exact building function, e.g. 'residential building'",
+                  "disabled": true
+                },
+                {
+                  "key": "citymodel",
+                  "value": "torino_dt_v2.5",
+                  "description": "gml:id of a CityModel: only its buildings (list in /meta)",
                   "disabled": true
                 }
               ]
@@ -537,13 +561,19 @@
                     {
                       "key": "gmlid",
                       "value": "b_83",
-                      "description": "Building gml:id; repeat for several",
+                      "description": "Building gml:id; repeat or comma-separate for several",
                       "disabled": false
                     },
                     {
                       "key": "function",
                       "value": "residential building",
                       "description": "Exact building function, e.g. 'residential building'",
+                      "disabled": true
+                    },
+                    {
+                      "key": "citymodel",
+                      "value": "torino_dt_v2.5",
+                      "description": "gml:id of a CityModel: only its buildings (list in /meta)",
                       "disabled": true
                     }
                   ]
@@ -567,7 +597,7 @@
                   "value": "application/gml+xml"
                 }
               ],
-              "body": "<core:CityModel xmlns:bldg=\"http://www.opengis.net/citygml/building/2.0\" xmlns:core=\"http://www.opengis.net/citygml/2.0\" xmlns:gen=\"http://www.opengis.net/citygml/generics/2.0\" xmlns:gml=\"http://www.opengis.net/gml\" xmlns:nrg3=\"http://www.citygml.org/ade/energy/3.0\" xmlns:xAL=\"urn:oasis:names:tc:ciq:xsdschema:xAL:2.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\">\n  <gml:boundedBy>\n    <gml:Envelope srsName=\"urn:ogc:def:crs:EPSG::32632\" srsDimension=\"3\">\n      <gml:lowerCorner>400544.9714 4989148.9132 502.61</gml:lowerCorner>\n      <gml:upperCorner>400556.152 4989159.0822 508.598</gml:upperCorner>\n    </gml:Envelope>\n  </gml:boundedBy>\n  <core:cityObjectMember>\n    <bldg:Building gml:id=\"b_83\">\n      <gml:name>building 83</gml:name>\n      <gml:boundedBy>\n        <gml:Envelope srsName=\"urn:ogc:def:crs:EPSG::32632\" srsDimension=\"3\">\n          <gml:lowerCorner>400544.9714 4989148.9132 502.61</gml:lowerCorner>\n          <gml:upperCorner>400556.152 4989159.0822 508.598</gml:upperCorner>\n        </gml:Envelope>\n      </gml:boundedBy>\n      <core:creationDate>2026-11-13</core:creationDate>\n      <bldg:class>habitation</bldg:class>\n      <bldg:function>residential building</bldg:function>\n      <bldg:roofType>3100</bldg:roofType>\n      <bldg:measuredHeight uom=\"m\">3.78</bldg:measuredHeight>\n      <bldg:storeysAboveGround>1</bldg:storeysAboveGround>\n      <bldg:boundedBy>\n        <bldg:GroundSurface gml:id=\"b_83_ground_0\">\n          <bldg:lod2MultiSurface>\n            <gml:MultiSurface srsName=\"urn:ogc:def:crs:EPSG::32632\" srsDimension=\"3\">\n              <gml:surfaceMember>\n                <gml:Polygon gml:id=\"b_83_ground_0_polygon\">\n                  <gml:exterior>\n                    <gml:LinearRing>\n                      <gml:posList srsDimension=\"3\">400547.3786 4989148.9132 502.61 400544.9714 4989156.1732 502.61 400553.8345 4989158.8128 502.61 400555.5504 4989152.6747 502.61 400554.9939 4989152.3501 502.61 400547.3786 4989148.9132 502.61</gml:posList>\n                    </gml:LinearRing>\n                  </gml:exterior>\n                </gml:Polygon>\n              </gml:surfaceMember>\n            </gml:MultiSurface>\n          </bldg:lod2MultiSurface>\n          <nrg3:bdgBdrySurfAzimuth uom=\"decimal degree\">-1</nrg3:bdgBdrySurfAzimuth>\n          <nrg3:bdgBdrySurfInclination uom=\"decimal degree\">180</nrg3:bdgBdrySurfInclination>\n          <nrg3:bdgBdrySurfIsAdiabatic>false</nrg3:bdgBdrySurfIsAdiabatic>\n          <nrg3:bdgBdrySurfTotalSurfaceArea uom=\"m^2\">63.9373</nrg3:bdgBdrySurfTotalSurfaceArea>\n        </bldg:GroundSurface>\n      </bldg:boundedBy>\n      <bldg:boundedBy>\n        <bldg:RoofSurface gml:id=\"b_83_roof_0\">\n\n<!-- ... -->\n<!-- Energy ADE excerpt -->\n      <nrg3:thermalZone>\n        <nrg3:ThermalZone gml:id=\"b_83_zone_0\">\n          <gml:description>levels 0 to 0</gml:description>\n          <gml:name>residential zone</gml:name>\n          <nrg3:area>\n            <nrg3:QualifiedArea>\n              <nrg3:description>footprint area times storeys in the zone</nrg3:description>\n              <nrg3:value uom=\"m^2\">63.9373</nrg3:value>\n              <nrg3:type codeSpace=\"area_codeSpace\">grossFloorArea</nrg3:type>\n            </nrg3:QualifiedArea>\n          </nrg3:area>\n          <nrg3:area>\n            <nrg3:QualifiedArea>\n              <nrg3:value uom=\"m^2\">63.9373</nrg3:value>\n              <nrg3:type codeSpace=\"area_codeSpace\">footprintArea</nrg3:type>\n            </nrg3:QualifiedArea>\n          </nrg3:area>\n          <nrg3:volume>\n            <nrg3:QualifiedVolume>\n              <nrg3:description>footprint area times zone height</nrg3:description>\n              <nrg3:value uom=\"m^3\">241.6829</nrg3:value>\n              <nrg3:type codeSpace=\"volume_codeSpace\">grossVolume</nrg3:type>\n            </nrg3:QualifiedVolume>\n          </nrg3:volume>\n          <nrg3:lod2Solid>\n            <gml:Solid srsName=\"urn:ogc:def:crs:EPSG::32632\" srsDimension=\"3\">\n              <gml:exterior>\n                <gml:CompositeSurface>\n                  <gml:surfaceMember>\n                    <gml:Polygon>\n\n<!-- ... the full response has 1035 lines ... -->"
+              "body": "<core:CityModel xmlns:bldg=\"http://www.opengis.net/citygml/building/2.0\" xmlns:core=\"http://www.opengis.net/citygml/2.0\" xmlns:gen=\"http://www.opengis.net/citygml/generics/2.0\" xmlns:gml=\"http://www.opengis.net/gml\" xmlns:nrg3=\"http://www.citygml.org/ade/energy/3.0\" xmlns:xAL=\"urn:oasis:names:tc:ciq:xsdschema:xAL:2.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\">\n  <gml:boundedBy>\n    <gml:Envelope srsName=\"urn:ogc:def:crs:EPSG::32632\" srsDimension=\"3\">\n      <gml:lowerCorner>400544.9714 4989148.9132 502.61</gml:lowerCorner>\n      <gml:upperCorner>400556.152 4989159.0822 508.598</gml:upperCorner>\n    </gml:Envelope>\n  </gml:boundedBy>\n  <core:cityObjectMember>\n    <bldg:Building gml:id=\"b_83\">\n      <gml:name>building 83</gml:name>\n      <gml:boundedBy>\n        <gml:Envelope srsName=\"urn:ogc:def:crs:EPSG::32632\" srsDimension=\"3\">\n          <gml:lowerCorner>400544.9714 4989148.9132 502.61</gml:lowerCorner>\n          <gml:upperCorner>400556.152 4989159.0822 508.598</gml:upperCorner>\n        </gml:Envelope>\n      </gml:boundedBy>\n      <core:creationDate>2026-11-13</core:creationDate>\n      <gen:stringAttribute name=\"window_light_class\">\n        <gen:value>residential_g2</gen:value>\n      </gen:stringAttribute>\n      <bldg:class>habitation</bldg:class>\n      <bldg:function>residential building</bldg:function>\n      <bldg:roofType>3100</bldg:roofType>\n      <bldg:measuredHeight uom=\"m\">3.78</bldg:measuredHeight>\n      <bldg:storeysAboveGround>1</bldg:storeysAboveGround>\n      <bldg:boundedBy>\n        <bldg:GroundSurface gml:id=\"b_83_ground_0\">\n          <bldg:lod2MultiSurface>\n            <gml:MultiSurface srsName=\"urn:ogc:def:crs:EPSG::32632\" srsDimension=\"3\">\n              <gml:surfaceMember>\n                <gml:Polygon gml:id=\"b_83_ground_0_polygon\">\n                  <gml:exterior>\n                    <gml:LinearRing>\n                      <gml:posList srsDimension=\"3\">400547.3786 4989148.9132 502.61 400544.9714 4989156.1732 502.61 400553.8345 4989158.8128 502.61 400555.5504 4989152.6747 502.61 400554.9939 4989152.3501 502.61 400547.3786 4989148.9132 502.61</gml:posList>\n                    </gml:LinearRing>\n                  </gml:exterior>\n                </gml:Polygon>\n              </gml:surfaceMember>\n            </gml:MultiSurface>\n          </bldg:lod2MultiSurface>\n          <nrg3:bdgBdrySurfAzimuth uom=\"decimal degree\">-1</nrg3:bdgBdrySurfAzimuth>\n          <nrg3:bdgBdrySurfInclination uom=\"decimal degree\">180</nrg3:bdgBdrySurfInclination>\n          <nrg3:bdgBdrySurfIsAdiabatic>false</nrg3:bdgBdrySurfIsAdiabatic>\n          <nrg3:bdgBdrySurfTotalSurfaceArea uom=\"m^2\">63.9373</nrg3:bdgBdrySurfTotalSurfaceArea>\n        </bldg:GroundSurface>\n\n<!-- ... -->\n<!-- Energy ADE excerpt -->\n      <nrg3:thermalZone>\n        <nrg3:ThermalZone gml:id=\"b_83_zone_0\">\n          <gml:description>levels 0 to 0</gml:description>\n          <gml:name>residential zone</gml:name>\n          <nrg3:area>\n            <nrg3:QualifiedArea>\n              <nrg3:description>footprint area times storeys in the zone</nrg3:description>\n              <nrg3:value uom=\"m^2\">63.9373</nrg3:value>\n              <nrg3:type codeSpace=\"area_codeSpace\">grossFloorArea</nrg3:type>\n            </nrg3:QualifiedArea>\n          </nrg3:area>\n          <nrg3:area>\n            <nrg3:QualifiedArea>\n              <nrg3:value uom=\"m^2\">63.9373</nrg3:value>\n              <nrg3:type codeSpace=\"area_codeSpace\">footprintArea</nrg3:type>\n            </nrg3:QualifiedArea>\n          </nrg3:area>\n          <nrg3:volume>\n            <nrg3:QualifiedVolume>\n              <nrg3:description>footprint area times zone height</nrg3:description>\n              <nrg3:value uom=\"m^3\">241.6829</nrg3:value>\n              <nrg3:type codeSpace=\"volume_codeSpace\">grossVolume</nrg3:type>\n            </nrg3:QualifiedVolume>\n          </nrg3:volume>\n          <nrg3:lod2Solid>\n            <gml:Solid srsName=\"urn:ogc:def:crs:EPSG::32632\" srsDimension=\"3\">\n              <gml:exterior>\n                <gml:CompositeSurface>\n                  <gml:surfaceMember>\n                    <gml:Polygon>\n\n<!-- ... the full response has 1038 lines ... -->"
             }
           ]
         },
@@ -610,13 +640,19 @@
                 {
                   "key": "gmlid",
                   "value": "b_83",
-                  "description": "Building gml:id; repeat for several",
+                  "description": "Building gml:id; repeat or comma-separate for several",
                   "disabled": false
                 },
                 {
                   "key": "function",
                   "value": "residential building",
                   "description": "Exact building function, e.g. 'residential building'",
+                  "disabled": true
+                },
+                {
+                  "key": "citymodel",
+                  "value": "torino_dt_v2.5",
+                  "description": "gml:id of a CityModel: only its buildings (list in /meta)",
                   "disabled": true
                 }
               ]
@@ -663,13 +699,19 @@
                     {
                       "key": "gmlid",
                       "value": "b_83",
-                      "description": "Building gml:id; repeat for several",
+                      "description": "Building gml:id; repeat or comma-separate for several",
                       "disabled": false
                     },
                     {
                       "key": "function",
                       "value": "residential building",
                       "description": "Exact building function, e.g. 'residential building'",
+                      "disabled": true
+                    },
+                    {
+                      "key": "citymodel",
+                      "value": "torino_dt_v2.5",
+                      "description": "gml:id of a CityModel: only its buildings (list in /meta)",
                       "disabled": true
                     }
                   ]
@@ -693,7 +735,7 @@
                   "value": "application/city+json"
                 }
               ],
-              "body": "{\n  \"type\": \"CityJSON\",\n  \"version\": \"2.0\",\n  \"transform\": {\n    \"scale\": [\n      0.001,\n      0.001,\n      0.001\n    ],\n    \"translate\": [\n      400544.9714,\n      4989148.9132,\n      502.61\n    ]\n  },\n  \"metadata\": {\n    \"referenceSystem\": \"https://www.opengis.net/def/crs/EPSG/0/32632\",\n    \"geographicalExtent\": [\n      400544.9714,\n      4989148.9132,\n      502.61,\n      400556.152,\n      4989159.0822,\n      508.598\n    ]\n  },\n  \"CityObjects\": {\n    \"b_83\": {\n      \"type\": \"Building\",\n      \"attributes\": {\n        \"name\": \"building 83\",\n        \"class\": \"habitation\",\n        \"function\": \"residential building\",\n        \"roofType\": \"3100\",\n        \"measuredHeight\": 3.78,\n        \"storeysAboveGround\": 1,\n        \"+Energy-bdgIsProtected\": false\n      },\n      \"geometry\": [\n        {\n          \"type\": \"MultiSurface\",\n          \"lod\": \"2\",\n          \"boundaries\": [\n            [\n              [\n                0,\n                1,\n                2,\n                3,\n                4\n              ]\n            ],\n            [\n              [\n                5,\n                6,\n                7,\n                8\n              ]\n            ]\n          ],\n          \"semantics\": {\n            \"surfaces\": [\n              {\n                \"type\": \"GroundSurface\"\n              },\n              {\n                \"type\": \"RoofSurface\"\n              }\n            ],\n            \"values\": [\n              0,\n              1\n            ]\n          }\n        },\n        {\n          \"type\": \"MultiSurface\",\n          \"lod\": \"3\",\n          \"boundaries\": [\n            [\n              [\n                14,\n                15,\n                16,\n                17\n              ]\n            ],\n            [\n              [\n                18,\n                19,\n                20,\n                21\n              ]\n            ]\n          ],\n          \"semantics\": {\n            \"surfaces\": [\n              {\n                \"type\": \"Window\"\n              },\n              {\n                \"type\": \"Window\"\n              }\n            ],\n            \"values\": [\n              0,\n              1,\n              2\n            ]\n          }\n        }\n      ],\n      \"children\": [\n        \"b_83_zone_0\"\n      ]\n    },\n    \"b_83_zone_0\": {\n      \"type\": \"+Energy-ThermalZone\",\n      \"attributes\": {\n        \"description\": \"levels 0 to 0\",\n        \"name\": \"residential zone\",\n        \"area\": [\n          {\n            \"type\": {\n              \"value\": \"grossFloorArea\",\n              \"codeSpace\": \"area_codeSpace\"\n            },\n            \"description\": \"footprint area times storeys in the zone\",\n            \"value\": {\n              \"value\": 63.9373,\n              \"uom\": \"m^2\"\n            }\n          },\n          {\n            \"type\": {\n              \"value\": \"footprintArea\",\n              \"codeSpace\": \"area_codeSpace\"\n            },\n            \"value\": {\n              \"value\": 63.9373,\n              \"uom\": \"m^2\"\n            }\n          }\n        ],\n        \"volume\": {\n          \"type\": {\n            \"value\": \"grossVolume\",\n            \"codeSpace\": \"volume_codeSpace\"\n          },\n          \"description\": \"footprint area times zone height\",\n          \"value\": {\n            \"value\": 241.6829,\n            \"uom\": \"m^3\"\n          }\n        },\n        \"lod2Solid\": {},\n        \"isCooled\": true,\n        \"isHeated\": true,\n        \"coincidesWithLod2Hull\": false,\n        \"coincidesWithLod3Hull\": false,\n        \"thermalBoundary\": [\n          {\n            \"type\": \"WallSurface\",\n            \"id\": \"b_83_gable_end_2_b_83_zone_0_tz\",\n            \"layeredConstruction\": {\n              \"href\": \"#RES_SINGLE_-1930_E_PIE_wall\"\n            },\n            \"lod2MultiSurface\": {},\n            \"bdgBdrySurfAzimuth\": {\n              \"value\": 71.6555,\n              \"uom\": \"decimal degree\"\n            },\n            \"bdgBdrySurfInclination\": {\n              \"value\": 90,\n              \"uom\": \"decimal degree\"\n            },\n            \"bdgBdrySurfIsAdiabatic\": false,\n            \"bdgBdrySurfOpeningToSurfaceRatio\": {\n              \"value\": 0,\n              \"uom\": \"unit interval\"\n            },\n            \"bdgBdrySurfTotalSurfaceArea\": {\n              \"value\": 8.4442,\n              \"uom\": \"m^2\"\n            }\n          },\n          {\n            \"type\": \"WallSurface\",\n            \"id\": \"b_83_gable_end_3_b_83_zone_0_tz\",\n            \"layeredConstruction\": {\n              \"href\": \"#RES_SINGLE_-1930_E_PIE_wall\"\n            },\n            \"lod2MultiSurface\": {},\n            \"bdgBdrySurfAzimuth\": {\n              \"value\": 251.6555,\n              \"uom\": \"decimal degree\"\n            },\n            \"bdgBdrySurfInclination\": {\n              \"value\": 90,\n              \"uom\": \"decimal degree\"\n            },\n            \"bdgBdrySurfIsAdiabatic\": false,\n            \"bdgBdrySurfOpeningToSurfaceRatio\": {\n              \"value\": 0,\n              \"uom\": \"unit interval\"\n            },\n            \"bdgBdrySurfTotalSurfaceArea\": {\n              \"value\": 8.4442,\n              \"uom\": \"m^2\"\n            }\n          }\n        ]\n      },\n      \"parents\": [\n        \"b_83\"\n      ]\n    }\n  },\n  \"vertices\": [\n    [\n      2407,\n      0,\n      0\n    ],\n    [\n      0,\n      7260,\n      0\n    ]\n  ],\n  \"+Energy-libraries\": {\n    \"torino_constructions\": {\n      \"id\": \"torino_constructions\",\n      \"name\": \"Torino URBEM constructions\",\n      \"source\": \"URBEM catalogue mean U-values per archetype\",\n      \"libraryMember\": [\n        {\n          \"type\": \"LayeredConstruction\",\n          \"id\": \"EDUC_1931-1940_E_PIE_roof\",\n          \"name\": \"EDUC_1931-1940_E_PIE_roof\",\n          \"uValue\": {\n            \"value\": 1.74,\n            \"uom\": \"W/(K*m^2)\"\n          }\n        },\n        {\n          \"type\": \"LayeredConstruction\",\n          \"id\": \"EDUC_1931-1940_E_PIE_wall\",\n          \"name\": \"EDUC_1931-1940_E_PIE_wall\",\n          \"uValue\": {\n            \"value\": 1.1,\n            \"uom\": \"W/(K*m^2)\"\n          }\n        }\n      ]\n    }\n  },\n  \"extensions\": {\n    \"EnergyADE3\": {\n      \"url\": \"http://localhost:8012/api/v1/schemas/cityjson/energy-ade3-gateway.ext.json\",\n      \"version\": \"0.2\"\n    }\n  }\n}"
+              "body": "{\n  \"type\": \"CityJSON\",\n  \"version\": \"2.0\",\n  \"transform\": {\n    \"scale\": [\n      0.001,\n      0.001,\n      0.001\n    ],\n    \"translate\": [\n      400544.9714,\n      4989148.9132,\n      502.61\n    ]\n  },\n  \"metadata\": {\n    \"referenceSystem\": \"https://www.opengis.net/def/crs/EPSG/0/32632\",\n    \"geographicalExtent\": [\n      400544.9714,\n      4989148.9132,\n      502.61,\n      400556.152,\n      4989159.0822,\n      508.598\n    ]\n  },\n  \"CityObjects\": {\n    \"b_83\": {\n      \"type\": \"Building\",\n      \"attributes\": {\n        \"name\": \"building 83\",\n        \"class\": \"habitation\",\n        \"function\": \"residential building\",\n        \"roofType\": \"3100\",\n        \"measuredHeight\": 3.78,\n        \"storeysAboveGround\": 1,\n        \"window_light_class\": \"residential_g2\",\n        \"+Energy-bdgIsProtected\": false\n      },\n      \"geometry\": [\n        {\n          \"type\": \"MultiSurface\",\n          \"lod\": \"2\",\n          \"boundaries\": [\n            [\n              [\n                0,\n                1,\n                2,\n                3,\n                4\n              ]\n            ],\n            [\n              [\n                5,\n                6,\n                7,\n                8\n              ]\n            ]\n          ],\n          \"semantics\": {\n            \"surfaces\": [\n              {\n                \"type\": \"GroundSurface\"\n              },\n              {\n                \"type\": \"RoofSurface\"\n              }\n            ],\n            \"values\": [\n              0,\n              1\n            ]\n          }\n        },\n        {\n          \"type\": \"MultiSurface\",\n          \"lod\": \"3\",\n          \"boundaries\": [\n            [\n              [\n                14,\n                15,\n                16,\n                17\n              ]\n            ],\n            [\n              [\n                18,\n                19,\n                20,\n                21\n              ]\n            ]\n          ],\n          \"semantics\": {\n            \"surfaces\": [\n              {\n                \"type\": \"Window\"\n              },\n              {\n                \"type\": \"Window\"\n              }\n            ],\n            \"values\": [\n              0,\n              1,\n              2\n            ]\n          }\n        }\n      ],\n      \"children\": [\n        \"b_83_zone_0\"\n      ]\n    },\n    \"b_83_zone_0\": {\n      \"type\": \"+Energy-ThermalZone\",\n      \"attributes\": {\n        \"description\": \"levels 0 to 0\",\n        \"name\": \"residential zone\",\n        \"area\": [\n          {\n            \"type\": {\n              \"value\": \"grossFloorArea\",\n              \"codeSpace\": \"area_codeSpace\"\n            },\n            \"description\": \"footprint area times storeys in the zone\",\n            \"value\": {\n              \"value\": 63.9373,\n              \"uom\": \"m^2\"\n            }\n          },\n          {\n            \"type\": {\n              \"value\": \"footprintArea\",\n              \"codeSpace\": \"area_codeSpace\"\n            },\n            \"value\": {\n              \"value\": 63.9373,\n              \"uom\": \"m^2\"\n            }\n          }\n        ],\n        \"volume\": {\n          \"type\": {\n            \"value\": \"grossVolume\",\n            \"codeSpace\": \"volume_codeSpace\"\n          },\n          \"description\": \"footprint area times zone height\",\n          \"value\": {\n            \"value\": 241.6829,\n            \"uom\": \"m^3\"\n          }\n        },\n        \"lod2Solid\": {},\n        \"isCooled\": true,\n        \"isHeated\": true,\n        \"coincidesWithLod2Hull\": false,\n        \"coincidesWithLod3Hull\": false,\n        \"thermalBoundary\": [\n          {\n            \"type\": \"WallSurface\",\n            \"id\": \"b_83_gable_end_2_b_83_zone_0_tz\",\n            \"layeredConstruction\": {\n              \"href\": \"#RES_SINGLE_-1930_E_PIE_wall\"\n            },\n            \"lod2MultiSurface\": {},\n            \"bdgBdrySurfAzimuth\": {\n              \"value\": 71.6555,\n              \"uom\": \"decimal degree\"\n            },\n            \"bdgBdrySurfInclination\": {\n              \"value\": 90,\n              \"uom\": \"decimal degree\"\n            },\n            \"bdgBdrySurfIsAdiabatic\": false,\n            \"bdgBdrySurfOpeningToSurfaceRatio\": {\n              \"value\": 0,\n              \"uom\": \"unit interval\"\n            },\n            \"bdgBdrySurfTotalSurfaceArea\": {\n              \"value\": 8.4442,\n              \"uom\": \"m^2\"\n            }\n          },\n          {\n            \"type\": \"WallSurface\",\n            \"id\": \"b_83_gable_end_3_b_83_zone_0_tz\",\n            \"layeredConstruction\": {\n              \"href\": \"#RES_SINGLE_-1930_E_PIE_wall\"\n            },\n            \"lod2MultiSurface\": {},\n            \"bdgBdrySurfAzimuth\": {\n              \"value\": 251.6555,\n              \"uom\": \"decimal degree\"\n            },\n            \"bdgBdrySurfInclination\": {\n              \"value\": 90,\n              \"uom\": \"decimal degree\"\n            },\n            \"bdgBdrySurfIsAdiabatic\": false,\n            \"bdgBdrySurfOpeningToSurfaceRatio\": {\n              \"value\": 0,\n              \"uom\": \"unit interval\"\n            },\n            \"bdgBdrySurfTotalSurfaceArea\": {\n              \"value\": 8.4442,\n              \"uom\": \"m^2\"\n            }\n          }\n        ]\n      },\n      \"parents\": [\n        \"b_83\"\n      ]\n    }\n  },\n  \"vertices\": [\n    [\n      2407,\n      0,\n      0\n    ],\n    [\n      0,\n      7260,\n      0\n    ]\n  ],\n  \"+Energy-libraries\": {\n    \"torino_constructions\": {\n      \"id\": \"torino_constructions\",\n      \"name\": \"Torino URBEM constructions\",\n      \"source\": \"URBEM catalogue mean U-values per archetype\",\n      \"libraryMember\": [\n        {\n          \"type\": \"LayeredConstruction\",\n          \"id\": \"EDUC_1931-1940_E_PIE_roof\",\n          \"name\": \"EDUC_1931-1940_E_PIE_roof\",\n          \"uValue\": {\n            \"value\": 1.74,\n            \"uom\": \"W/(K*m^2)\"\n          }\n        },\n        {\n          \"type\": \"LayeredConstruction\",\n          \"id\": \"EDUC_1931-1940_E_PIE_wall\",\n          \"name\": \"EDUC_1931-1940_E_PIE_wall\",\n          \"uValue\": {\n            \"value\": 1.1,\n            \"uom\": \"W/(K*m^2)\"\n          }\n        }\n      ]\n    }\n  },\n  \"extensions\": {\n    \"EnergyADE3\": {\n      \"url\": \"http://130.192.238.11:8012/api/v1/schemas/cityjson/energy-ade3-gateway.ext.json\",\n      \"version\": \"0.2\"\n    }\n  }\n}"
             }
           ]
         },
@@ -1090,7 +1132,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"url\": \"http://130.192.238.11:28000/3dwebclient/index.html?t=CityDB%20Gateway&s=0&ts=0&la=45.05&lo=7.69&h=1500.0&hd=0&p=-35&r=0&l_0=u%3Dhttp%253A%252F%252F130.192.238.11%253A28000%252Fdata%252Ftorino_collada_MasterJSON.json%26n%3Dtorino%26ld%3DCOLLADA%252FKML%252FglTF%26lp%3Dfalse%26lc%3Dtrue%26gv%3D2.0%26a%3Dtrue%26tdu%3Dhttp%253A%252F%252Flocalhost%253A8012%252Fapi%252Fv1%252Fvis%252Fthematic%26ds%3DPostgreSQL%26tt%3DHorizontal%26gc%3D%26il%3D0%26al%3D1.7976931348623157e%252B308%26ac%3D200%26av%3D200%26msse%3D16\"\n}"
+              "body": "{\n  \"url\": \"http://130.192.238.11:28000/3dwebclient/index.html?t=CityDB%20Gateway&s=0&ts=0&la=45.05&lo=7.69&h=1500.0&hd=0&p=-35&r=0&l_0=u%3Dhttp%253A%252F%252F130.192.238.11%253A28000%252Fdata%252Ftorino_collada_MasterJSON.json%26n%3Dtorino%26ld%3DCOLLADA%252FKML%252FglTF%26lp%3Dfalse%26lc%3Dtrue%26gv%3D2.0%26a%3Dtrue%26tdu%3Dhttp%253A%252F%252F130.192.238.11%253A8012%252Fapi%252Fv1%252Fvis%252Fthematic%26ds%3DPostgreSQL%26tt%3DHorizontal%26gc%3D%26il%3D0%26al%3D1.7976931348623157e%252B308%26ac%3D200%26av%3D200%26msse%3D16\"\n}"
             }
           ]
         },
@@ -1146,7 +1188,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"gmlid\": \"b_83\",\n  \"object_class\": \"Building\",\n  \"name\": \"building 83\",\n  \"function\": \"residential building\",\n  \"usage\": null,\n  \"class\": \"habitation\",\n  \"year_of_construction\": null,\n  \"roof_type\": \"3100\",\n  \"measured_height\": 3.78,\n  \"storeys_above_ground\": 1.0,\n  \"storeys_below_ground\": null,\n  \"GroundSurface_area_m2\": 63.94,\n  \"RoofSurface_area_m2\": 81.63,\n  \"WallSurface_area_m2\": 138.87,\n  \"window_count\": 3,\n  \"window_area_m2\": 18.13,\n  \"wwr\": 0.1305\n}"
+              "body": "{\n  \"gmlid\": \"b_83\",\n  \"object_class\": \"Building\",\n  \"name\": \"building 83\",\n  \"function\": \"residential building\",\n  \"usage\": null,\n  \"class\": \"habitation\",\n  \"year_of_construction\": null,\n  \"roof_type\": \"3100\",\n  \"measured_height\": 3.78,\n  \"storeys_above_ground\": 1.0,\n  \"storeys_below_ground\": null,\n  \"GroundSurface_area_m2\": 63.94,\n  \"RoofSurface_area_m2\": 81.63,\n  \"WallSurface_area_m2\": 138.87,\n  \"window_count\": 3,\n  \"window_area_m2\": 18.13,\n  \"wwr\": 0.1305,\n  \"window_light_class\": \"residential_g2\"\n}"
             }
           ]
         },
@@ -1216,7 +1258,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "[\n  {\n    \"gmlid\": \"b_83\",\n    \"object_class\": \"Building\",\n    \"name\": \"building 83\",\n    \"function\": \"residential building\",\n    \"usage\": null,\n    \"class\": \"habitation\",\n    \"year_of_construction\": null,\n    \"roof_type\": \"3100\",\n    \"measured_height\": 3.78,\n    \"storeys_above_ground\": 1.0,\n    \"storeys_below_ground\": null,\n    \"GroundSurface_area_m2\": 63.94,\n    \"RoofSurface_area_m2\": 81.63,\n    \"WallSurface_area_m2\": 138.87,\n    \"window_count\": 3,\n    \"window_area_m2\": 18.13,\n    \"wwr\": 0.1305\n  }\n]"
+              "body": "[\n  {\n    \"gmlid\": \"b_83\",\n    \"object_class\": \"Building\",\n    \"name\": \"building 83\",\n    \"function\": \"residential building\",\n    \"usage\": null,\n    \"class\": \"habitation\",\n    \"year_of_construction\": null,\n    \"roof_type\": \"3100\",\n    \"measured_height\": 3.78,\n    \"storeys_above_ground\": 1.0,\n    \"storeys_below_ground\": null,\n    \"GroundSurface_area_m2\": 63.94,\n    \"RoofSurface_area_m2\": 81.63,\n    \"WallSurface_area_m2\": 138.87,\n    \"window_count\": 3,\n    \"window_area_m2\": 18.13,\n    \"wwr\": 0.1305,\n    \"window_light_class\": \"residential_g2\"\n  }\n]"
             }
           ]
         }
@@ -1613,7 +1655,7 @@
                 }
               ]
             },
-            "description": "Dynamizers that override an appearance attribute over time, such as the `diffuseColor` of\nan X3DMaterial, with their inline time series (`dynamicData`, a TimeseriesML TVP document in\nthe database) parsed into points. The street trees have one per crown colour class: each\ntree's crown uses its class material (tree attribute `crown_colour_class`), so the class\nDynamizer recolours all of its trees. With `at`, `valueAt` holds the linearly interpolated\nvalue (and `hex` for colours) and the phase (`comment`) of the nearer keyframe."
+            "description": "Dynamizers that override an appearance attribute over time, such as the `diffuseColor` of\nan X3DMaterial, with their inline time series (`dynamicData`, a TimeseriesML TVP document in\nthe database) parsed into points. The street trees have one per crown colour class: each\ntree's crown uses its class material (tree attribute `crown_colour_class`), so the class\nDynamizer recolours all of its trees. The window lights (lineage `dyn_window_lights_torino`)\nhave one per light class, a step series (interpolation `ConstSucc`) of day / lit / dark.\nWith `at`, `valueAt` holds the value at that time (and `hex` for colours): linearly\ninterpolated with the phase (`comment`) of the nearer keyframe, or for a step series the\nvalue and comment of the last point at or before `at`."
           },
           "response": [
             {
@@ -1648,7 +1690,7 @@
                     }
                   ]
                 },
-                "description": "Dynamizers that override an appearance attribute over time, such as the `diffuseColor` of\nan X3DMaterial, with their inline time series (`dynamicData`, a TimeseriesML TVP document in\nthe database) parsed into points. The street trees have one per crown colour class: each\ntree's crown uses its class material (tree attribute `crown_colour_class`), so the class\nDynamizer recolours all of its trees. With `at`, `valueAt` holds the linearly interpolated\nvalue (and `hex` for colours) and the phase (`comment`) of the nearer keyframe."
+                "description": "Dynamizers that override an appearance attribute over time, such as the `diffuseColor` of\nan X3DMaterial, with their inline time series (`dynamicData`, a TimeseriesML TVP document in\nthe database) parsed into points. The street trees have one per crown colour class: each\ntree's crown uses its class material (tree attribute `crown_colour_class`), so the class\nDynamizer recolours all of its trees. The window lights (lineage `dyn_window_lights_torino`)\nhave one per light class, a step series (interpolation `ConstSucc`) of day / lit / dark.\nWith `at`, `valueAt` holds the value at that time (and `hex` for colours): linearly\ninterpolated with the phase (`comment`) of the nearer keyframe, or for a step series the\nvalue and comment of the last point at or before `at`."
               },
               "status": "OK",
               "code": 200,
@@ -1659,7 +1701,1050 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"lineage\": null,\n  \"at\": null,\n  \"count\": 36,\n  \"dynamizers\": [\n    {\n      \"gmlid\": \"DYN_tree_leaf_ash_walnut\",\n      \"name\": \"crown colour of Ash & walnut (2688 trees)\",\n      \"description\": \"last to leaf out, first to drop\",\n      \"lineage\": \"dyn_tree_phenology_torino\",\n      \"attributeRef\": \"//app:X3DMaterial[@gml:id='mat_leaf_ash_walnut']/app:diffuseColor\",\n      \"target\": {\n        \"type\": \"X3DMaterial\",\n        \"gmlid\": \"mat_leaf_ash_walnut\",\n        \"attribute\": \"diffuseColor\"\n      },\n      \"startTime\": \"2025-01-01T00:00:00+01:00\",\n      \"endTime\": \"2026-01-01T00:00:00+01:00\",\n      \"attributes\": {\n        \"run\": \"tree_phenology_torino_v1\",\n        \"uom\": \"X3D RGB 0..1\",\n        \"cycle\": \"P1Y\",\n        \"label\": \"Ash & walnut\",\n        \"source\": \"model\",\n        \"species\": \"Fraxinus excelsior (1362); Juglans nigra (594); Pterocarya fraxinifolia (296); Fraxinus angustifolia (137); Fraxinus spp (107); Juglans regia (76); Fraxinus ornus (39); Alnus glutinosa (34); Fraxinus excelsior pendula (30); Pterocarya stenoptera (5); Fraxinus americana (3); Alnus incana (3); Alnus spaethii (2)\",\n        \"leafHabit\": \"deciduous broadleaf\",\n        \"treeCount\": \"2688\",\n        \"colourClass\": \"ash_walnut\",\n        \"sourceDetail\": \"cim-database/dynamizer/trees/phenology.py: Torino street-tree phenology calendar (typical dates, not observations)\",\n        \"interpolation\": \"Continuous (linear between keyframes)\",\n        \"targetMaterial\": \"mat_leaf_ash_walnut\",\n        \"observationProperty\": \"crown_colour\"\n      },\n      \"dynamicData\": {\n        \"gmlid\": \"TS_tree_leaf_ash_walnut_2025\",\n        \"interpolation\": \"Continuous\",\n        \"uom\": \"X3D colour (app:Color): red green blue, 0..1\",\n        \"points\": [\n          {\n            \"time\": \"2025-01-01T00:00:00+01:00\",\n            \"value\": [\n              0.4863,\n              0.4627,\n              0.4314\n            ],\n            \"comment\": \"bare\",\n            \"hex\": \"#7c766e\"\n          },\n          {\n            \"time\": \"2025-04-20T00:00:00+01:00\",\n            \"value\": [\n              0.4863,\n              0.4627,\n              0.4314\n            ],\n            \"comment\": \"bare\",\n            \"hex\": \"#7c766e\"\n          }\n        ]\n      }\n    },\n    {\n      \"gmlid\": \"DYN_tree_leaf_beech_hornbeam\",\n      \"name\": \"crown colour of Beech, hornbeam, zelkova (5039 trees)\",\n      \"description\": \"vivid fresh green in April, orange-copper autumn\",\n      \"lineage\": \"dyn_tree_phenology_torino\",\n      \"attributeRef\": \"//app:X3DMaterial[@gml:id='mat_leaf_beech_hornbeam']/app:diffuseColor\",\n      \"target\": {\n        \"type\": \"X3DMaterial\",\n        \"gmlid\": \"mat_leaf_beech_hornbeam\",\n        \"attribute\": \"diffuseColor\"\n      },\n      \"startTime\": \"2025-01-01T00:00:00+01:00\",\n      \"endTime\": \"2026-01-01T00:00:00+01:00\",\n      \"attributes\": {\n        \"run\": \"tree_phenology_torino_v1\",\n        \"uom\": \"X3D RGB 0..1\",\n        \"cycle\": \"P1Y\",\n        \"label\": \"Beech, hornbeam, zelkova\",\n        \"source\": \"model\",\n        \"species\": \"Carpinus betulus pyramidalis (2262); Carpinus betulus (1874); Fagus sylvatica (579); Ostrya carpinifolia (231); Fagus sylvatica pendula (32); Zelkova carpinifolia (30); Fagus spp (12); Zelkova serrata (9); Fagus sylvatica asplenifolia (7); Serrata (3)\",\n        \"leafHabit\": \"deciduous broadleaf\",\n        \"treeCount\": \"5039\",\n        \"colourClass\": \"beech_hornbeam\",\n        \"sourceDetail\": \"cim-database/dynamizer/trees/phenology.py: Torino street-tree phenology calendar (typical dates, not observations)\",\n        \"interpolation\": \"Continuous (linear between keyframes)\",\n        \"targetMaterial\": \"mat_leaf_beech_hornbeam\",\n        \"observationProperty\": \"crown_colour\"\n      },\n      \"dynamicData\": {\n        \"gmlid\": \"TS_tree_leaf_beech_hornbeam_2025\",\n        \"interpolation\": \"Continuous\",\n        \"uom\": \"X3D colour (app:Color): red green blue, 0..1\",\n        \"points\": [\n          {\n            \"time\": \"2025-01-01T00:00:00+01:00\",\n            \"value\": [\n              0.5412,\n              0.5059,\n              0.4706\n            ],\n            \"comment\": \"bare\",\n            \"hex\": \"#8a8178\"\n          },\n          {\n            \"time\": \"2025-04-08T00:00:00+01:00\",\n            \"value\": [\n              0.5412,\n              0.5059,\n              0.4706\n            ],\n            \"comment\": \"bare\",\n            \"hex\": \"#8a8178\"\n          }\n        ]\n      }\n    }\n  ]\n}"
+              "body": "{\n  \"lineage\": null,\n  \"at\": null,\n  \"count\": 52,\n  \"dynamizers\": [\n    {\n      \"gmlid\": \"DYN_noi_installed_frame\",\n      \"name\": \"Noi installed: frame (15 arches, Via Garibaldi)\",\n      \"description\": \"The frame of Noi is there (transparency 0) while SCH_noi_installation is 1, 20 Nov - 10 Feb; else fully transparent (1): not installed\",\n      \"lineage\": \"dyn_luci_artista_noi\",\n      \"attributeRef\": \"//app:X3DMaterial[@gml:id='mat_noi_frame']/app:transparency\",\n      \"target\": {\n        \"type\": \"X3DMaterial\",\n        \"gmlid\": \"mat_noi_frame\",\n        \"attribute\": \"transparency\"\n      },\n      \"startTime\": \"2025-12-31 23:00:00+00\",\n      \"endTime\": \"2026-12-31 23:00:00+00\",\n      \"attributes\": {\n        \"run\": \"noi_via_garibaldi_v2\",\n        \"uom\": \"X3D transparency 0..1\",\n        \"rule\": \"installed every year from 20 Nov to 10 Feb\",\n        \"cycle\": \"P1Y\",\n        \"source\": \"schedule\",\n        \"states\": \"installed=0 (there); not installed=1 (fully transparent)\",\n        \"artwork\": \"Noi (Luigi Stoisa, 1998)\",\n        \"schedule\": \"SCH_noi_installation\",\n        \"archCount\": \"15\",\n        \"sourceDetail\": \"cim-database/public_lighting/luci_artista/load_noi.py\",\n        \"interpolation\": \"ConstSucc (each value holds until the next point)\",\n        \"targetMaterial\": \"mat_noi_frame\",\n        \"scheduleLibrary\": \"SL_luci_artista\",\n        \"observationProperty\": \"noi_installed\",\n        \"daysInstalledPerYear\": \"83\"\n      },\n      \"dynamicData\": {\n        \"gmlid\": \"TS_noi_installed_frame_2026\",\n        \"interpolation\": \"ConstSucc\",\n        \"uom\": \"X3D transparency 0..1 (1 = not there)\",\n        \"points\": [\n          {\n            \"time\": \"2026-01-01T00:00:00+01:00\",\n            \"value\": 0.0,\n            \"comment\": \"installed\",\n            \"hex\": null\n          },\n          {\n            \"time\": \"2026-02-11T00:00:00+01:00\",\n            \"value\": 1.0,\n            \"comment\": \"not installed\",\n            \"hex\": null\n          }\n        ]\n      }\n    },\n    {\n      \"gmlid\": \"DYN_noi_installed_tube\",\n      \"name\": \"Noi installed: tube (15 arches, Via Garibaldi)\",\n      \"description\": \"The tube of Noi is there (transparency 0) while SCH_noi_installation is 1, 20 Nov - 10 Feb; else fully transparent (1): not installed\",\n      \"lineage\": \"dyn_luci_artista_noi\",\n      \"attributeRef\": \"//app:X3DMaterial[@gml:id='mat_noi_tube']/app:transparency\",\n      \"target\": {\n        \"type\": \"X3DMaterial\",\n        \"gmlid\": \"mat_noi_tube\",\n        \"attribute\": \"transparency\"\n      },\n      \"startTime\": \"2025-12-31 23:00:00+00\",\n      \"endTime\": \"2026-12-31 23:00:00+00\",\n      \"attributes\": {\n        \"run\": \"noi_via_garibaldi_v2\",\n        \"uom\": \"X3D transparency 0..1\",\n        \"rule\": \"installed every year from 20 Nov to 10 Feb\",\n        \"cycle\": \"P1Y\",\n        \"source\": \"schedule\",\n        \"states\": \"installed=0 (there); not installed=1 (fully transparent)\",\n        \"artwork\": \"Noi (Luigi Stoisa, 1998)\",\n        \"schedule\": \"SCH_noi_installation\",\n        \"archCount\": \"15\",\n        \"sourceDetail\": \"cim-database/public_lighting/luci_artista/load_noi.py\",\n        \"interpolation\": \"ConstSucc (each value holds until the next point)\",\n        \"targetMaterial\": \"mat_noi_tube\",\n        \"scheduleLibrary\": \"SL_luci_artista\",\n        \"observationProperty\": \"noi_installed\",\n        \"daysInstalledPerYear\": \"83\"\n      },\n      \"dynamicData\": {\n        \"gmlid\": \"TS_noi_installed_tube_2026\",\n        \"interpolation\": \"ConstSucc\",\n        \"uom\": \"X3D transparency 0..1 (1 = not there)\",\n        \"points\": [\n          {\n            \"time\": \"2026-01-01T00:00:00+01:00\",\n            \"value\": 0.0,\n            \"comment\": \"installed\",\n            \"hex\": null\n          },\n          {\n            \"time\": \"2026-02-11T00:00:00+01:00\",\n            \"value\": 1.0,\n            \"comment\": \"not installed\",\n            \"hex\": null\n          }\n        ]\n      }\n    }\n  ]\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "065a67ab-c6a1-5738-8b66-454c4df8200e",
+      "name": "EuReCa",
+      "description": "EuReCa simulator contracts: one JSON per building (site, zones, surfaces, constructions), paginated; page size is configurable per request and per deployment.",
+      "item": [
+        {
+          "id": "05f1afc8-7081-5516-819a-7d94e8d8c594",
+          "name": "EuReCa contracts, paginated",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/eureca/contracts?limit=2&citymodel=torino_dt_v2.5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "eureca",
+                "contracts"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "2",
+                  "description": "Contracts per page. Default and maximum are set by the server (`pagination.default_limit`, `pagination.max_limit` in the response).",
+                  "disabled": false
+                },
+                {
+                  "key": "offset",
+                  "value": "0",
+                  "description": "Buildings to skip, for paging (default: 0)",
+                  "disabled": true
+                },
+                {
+                  "key": "bbox",
+                  "value": "7.7356,45.0474,7.7386,45.0504",
+                  "description": "minLon,minLat,maxLon,maxLat in EPSG:4326",
+                  "disabled": true
+                },
+                {
+                  "key": "gmlid",
+                  "value": "b_83",
+                  "description": "Building gml:id; repeat or comma-separate for several",
+                  "disabled": true
+                },
+                {
+                  "key": "function",
+                  "value": "residential building",
+                  "description": "Exact building function, e.g. 'residential building'",
+                  "disabled": true
+                },
+                {
+                  "key": "citymodel",
+                  "value": "torino_dt_v2.5",
+                  "description": "gml:id of a CityModel: only its buildings (list in /meta)",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "The JSON contracts the EuReCa simulator reads (Path B), one per building, in pages.\n\nGive `citymodel` (e.g. `torino_dt_v2.5`) to get every building of that city model; narrow it\nwith `bbox`, `gmlid` (repeatable) and `function` if needed, then page with\n`limit` and `offset`; `next` and `prev` are ready-made URLs. Each item of `contracts` is\na complete `<building id>.eureca.json`: `site`, `building`, `zones` with their `surfaces`\n(corners in metres, EPSG:32632, east/north/height; `wwr`; `window`; `construction` as layers\nor a U-value). `plant` is left out: the database holds no devices, so the run's plant applies.\n\nA page counts buildings of the selection. A building the contract cannot describe correctly\n(no thermal zone, no closed solid, no outer surface) is not emitted; it is listed in `refused`\nwith the reason, so `len(contracts) + len(refused)` equals `numberReturned`.\n`warnings` maps a building to values the database does not hold and EuReCa will fill on its\nown (for example a ground floor without a U-value: EuReCa uses 1.0).\nWith `gmlid`, `not_found` lists the ids that are not buildings (of the city model, if given)."
+          },
+          "response": [
+            {
+              "id": "d6a9864f-03d0-5f84-a69b-04ebfde50042",
+              "name": "200 OK (shortened)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/eureca/contracts?limit=2&citymodel=torino_dt_v2.5",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "eureca",
+                    "contracts"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "2",
+                      "description": "Contracts per page. Default and maximum are set by the server (`pagination.default_limit`, `pagination.max_limit` in the response).",
+                      "disabled": false
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0",
+                      "description": "Buildings to skip, for paging (default: 0)",
+                      "disabled": true
+                    },
+                    {
+                      "key": "bbox",
+                      "value": "7.7356,45.0474,7.7386,45.0504",
+                      "description": "minLon,minLat,maxLon,maxLat in EPSG:4326",
+                      "disabled": true
+                    },
+                    {
+                      "key": "gmlid",
+                      "value": "b_83",
+                      "description": "Building gml:id; repeat or comma-separate for several",
+                      "disabled": true
+                    },
+                    {
+                      "key": "function",
+                      "value": "residential building",
+                      "description": "Exact building function, e.g. 'residential building'",
+                      "disabled": true
+                    },
+                    {
+                      "key": "citymodel",
+                      "value": "torino_dt_v2.5",
+                      "description": "gml:id of a CityModel: only its buildings (list in /meta)",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "The JSON contracts the EuReCa simulator reads (Path B), one per building, in pages.\n\nGive `citymodel` (e.g. `torino_dt_v2.5`) to get every building of that city model; narrow it\nwith `bbox`, `gmlid` (repeatable) and `function` if needed, then page with\n`limit` and `offset`; `next` and `prev` are ready-made URLs. Each item of `contracts` is\na complete `<building id>.eureca.json`: `site`, `building`, `zones` with their `surfaces`\n(corners in metres, EPSG:32632, east/north/height; `wwr`; `window`; `construction` as layers\nor a U-value). `plant` is left out: the database holds no devices, so the run's plant applies.\n\nA page counts buildings of the selection. A building the contract cannot describe correctly\n(no thermal zone, no closed solid, no outer surface) is not emitted; it is listed in `refused`\nwith the reason, so `len(contracts) + len(refused)` equals `numberReturned`.\n`warnings` maps a building to values the database does not hold and EuReCa will fill on its\nown (for example a ground floor without a U-value: EuReCa uses 1.0).\nWith `gmlid`, `not_found` lists the ids that are not buildings (of the city model, if given)."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "content-type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"citymodel\": \"torino_dt_v2.5\",\n  \"numberMatched\": 52003,\n  \"numberReturned\": 2,\n  \"limit\": 2,\n  \"offset\": 0,\n  \"pagination\": {\n    \"default_limit\": 50,\n    \"max_limit\": 500\n  },\n  \"next\": \"http://130.192.238.11:8012/api/v1/eureca/contracts?citymodel=torino_dt_v2.5&limit=2&offset=2\",\n  \"prev\": null,\n  \"contracts\": [\n    {\n      \"source_file\": \"citydb_gateway\",\n      \"site\": {\n        \"latitude\": 45.073575,\n        \"longitude\": 7.675631,\n        \"sources\": {\n          \"position\": \"centre of the database's building extent, the same for every building\"\n        }\n      },\n      \"building\": {\n        \"id\": \"b_1\",\n        \"construction_weight\": null,\n        \"sources\": {\n          \"construction_weight\": \"ng3_building.constr_weight\"\n        }\n      },\n      \"zones\": [\n        {\n          \"id\": \"b_1_zone_0\",\n          \"net_floor_area\": 801.0594,\n          \"volume\": 3279.0473,\n          \"number_of_units\": 1,\n          \"sources\": {\n            \"zone\": \"ng3_building_partition (ThermalZone)\",\n            \"volume\": \"LoD2 solid\"\n          },\n          \"surfaces\": [\n            {\n              \"name\": \"b_1_gable_end_2_b_1_zone_0_tz\",\n              \"type\": \"ExtWall\",\n              \"wwr\": 0.0,\n              \"construction\": {\n                \"layers\": [],\n                \"u_value\": 1.1\n              },\n              \"vertices\": [\n                [\n                  395897.4745,\n                  4995058.2281,\n                  266.4896\n                ],\n                [\n                  395896.8039,\n                  4995052.6223,\n                  263.23\n                ]\n              ]\n            },\n            {\n              \"name\": \"b_1_gable_end_3_b_1_zone_0_tz\",\n              \"type\": \"ExtWall\",\n              \"wwr\": 0.0,\n              \"construction\": {\n                \"layers\": [],\n                \"u_value\": 1.1\n              },\n              \"vertices\": [\n                [\n                  395884.1596,\n                  4995059.8209,\n                  266.4896\n                ],\n                [\n                  395884.8301,\n                  4995065.4267,\n                  263.23\n                ]\n              ]\n            }\n          ]\n        }\n      ]\n    },\n    {\n      \"source_file\": \"citydb_gateway\",\n      \"site\": {\n        \"latitude\": 45.073575,\n        \"longitude\": 7.675631,\n        \"sources\": {\n          \"position\": \"centre of the database's building extent, the same for every building\"\n        }\n      },\n      \"building\": {\n        \"id\": \"b_0\",\n        \"construction_weight\": null,\n        \"sources\": {\n          \"construction_weight\": \"ng3_building.constr_weight\"\n        }\n      },\n      \"zones\": [\n        {\n          \"id\": \"b_0_zone_0\",\n          \"net_floor_area\": 3380.2636,\n          \"volume\": 13346.6279,\n          \"number_of_units\": 1,\n          \"sources\": {\n            \"zone\": \"ng3_building_partition (ThermalZone)\",\n            \"volume\": \"LoD2 solid\"\n          },\n          \"surfaces\": [\n            {\n              \"name\": \"b_0_gable_end_2_b_0_zone_0_tz\",\n              \"type\": \"ExtWall\",\n              \"wwr\": 0.0,\n              \"construction\": {\n                \"layers\": [],\n                \"u_value\": 0.67\n              },\n              \"vertices\": [\n                [\n                  393465.2984,\n                  4986180.6831,\n                  267.8125\n                ],\n                [\n                  393470.7353,\n                  4986178.1519,\n                  264.35\n                ]\n              ]\n            },\n            {\n              \"name\": \"b_0_gable_end_3_b_0_zone_0_tz\",\n              \"type\": \"ExtWall\",\n              \"wwr\": 0.0,\n              \"construction\": {\n                \"layers\": [],\n                \"u_value\": 0.67\n              },\n              \"vertices\": [\n                [\n                  393448.0471,\n                  4986143.6266,\n                  267.8125\n                ],\n                [\n                  393442.6103,\n                  4986146.1576,\n                  264.35\n                ]\n              ]\n            }\n          ]\n        }\n      ]\n    }\n  ],\n  \"warnings\": {\n    \"b_1\": [\n      \"b_1_ground_0_b_1_zone_0_tz: no construction in the database; layers and u_value are empty, EuReCa will use U = 1.0\",\n      \"b_1: construction_weight is unknown, EuReCa will use Medium\"\n    ],\n    \"b_0\": [\n      \"b_0_ground_0_b_0_zone_0_tz: no construction in the database; layers and u_value are empty, EuReCa will use U = 1.0\",\n      \"b_0: construction_weight is unknown, EuReCa will use Medium\"\n    ]\n  },\n  \"refused\": []\n}"
+            }
+          ]
+        },
+        {
+          "id": "1423c458-edbf-5c72-a14c-0903f3140d69",
+          "name": "EuReCa contracts of a list of buildings",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/eureca/contracts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "eureca",
+                "contracts"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "Contracts per page (default and maximum as for GET)",
+                  "disabled": true
+                },
+                {
+                  "key": "offset",
+                  "value": "0",
+                  "description": "Buildings to skip, for paging (default: 0)",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "The contracts of the buildings listed in the body (`buildings`: gml:ids, at most EURECA_LIST_MAX,\n10,000 by default), in the same page format as GET. Ids that are not buildings (or not in\n`citymodel`, when given) are listed in `not_found`. Contracts come in database order, a page at a\ntime: to get the next page, POST the same body to the `next` URL.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"buildings\": [\n    \"b_83\",\n    \"b_0\",\n    \"b_1\"\n  ],\n  \"citymodel\": \"torino_dt_v2.5\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "65b4ed07-1b43-5ced-8a6f-e3f20f496a5d",
+              "name": "200 OK (shortened)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/eureca/contracts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "eureca",
+                    "contracts"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "Contracts per page (default and maximum as for GET)",
+                      "disabled": true
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0",
+                      "description": "Buildings to skip, for paging (default: 0)",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The contracts of the buildings listed in the body (`buildings`: gml:ids, at most EURECA_LIST_MAX,\n10,000 by default), in the same page format as GET. Ids that are not buildings (or not in\n`citymodel`, when given) are listed in `not_found`. Contracts come in database order, a page at a\ntime: to get the next page, POST the same body to the `next` URL.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"buildings\": [\n    \"b_83\",\n    \"b_0\",\n    \"b_1\"\n  ],\n  \"citymodel\": \"torino_dt_v2.5\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "content-type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"citymodel\": \"torino_dt_v2.5\",\n  \"numberMatched\": 3,\n  \"numberReturned\": 3,\n  \"limit\": 50,\n  \"offset\": 0,\n  \"pagination\": {\n    \"default_limit\": 50,\n    \"max_limit\": 500\n  },\n  \"next\": null,\n  \"prev\": null,\n  \"requested\": 3,\n  \"not_found\": [],\n  \"contracts\": [\n    {\n      \"source_file\": \"citydb_gateway\",\n      \"site\": {\n        \"latitude\": 45.073575,\n        \"longitude\": 7.675631,\n        \"sources\": {\n          \"position\": \"centre of the database's building extent, the same for every building\"\n        }\n      },\n      \"building\": {\n        \"id\": \"b_1\",\n        \"construction_weight\": null,\n        \"sources\": {\n          \"construction_weight\": \"ng3_building.constr_weight\"\n        }\n      },\n      \"zones\": [\n        {\n          \"id\": \"b_1_zone_0\",\n          \"net_floor_area\": 801.0594,\n          \"volume\": 3279.0473,\n          \"number_of_units\": 1,\n          \"sources\": {\n            \"zone\": \"ng3_building_partition (ThermalZone)\",\n            \"volume\": \"LoD2 solid\"\n          },\n          \"surfaces\": [\n            {\n              \"name\": \"b_1_gable_end_2_b_1_zone_0_tz\",\n              \"type\": \"ExtWall\",\n              \"wwr\": 0.0,\n              \"construction\": {\n                \"layers\": [],\n                \"u_value\": 1.1\n              },\n              \"vertices\": [\n                [\n                  395897.4745,\n                  4995058.2281,\n                  266.4896\n                ],\n                [\n                  395896.8039,\n                  4995052.6223,\n                  263.23\n                ]\n              ]\n            },\n            {\n              \"name\": \"b_1_gable_end_3_b_1_zone_0_tz\",\n              \"type\": \"ExtWall\",\n              \"wwr\": 0.0,\n              \"construction\": {\n                \"layers\": [],\n                \"u_value\": 1.1\n              },\n              \"vertices\": [\n                [\n                  395884.1596,\n                  4995059.8209,\n                  266.4896\n                ],\n                [\n                  395884.8301,\n                  4995065.4267,\n                  263.23\n                ]\n              ]\n            }\n          ]\n        }\n      ]\n    },\n    {\n      \"source_file\": \"citydb_gateway\",\n      \"site\": {\n        \"latitude\": 45.073575,\n        \"longitude\": 7.675631,\n        \"sources\": {\n          \"position\": \"centre of the database's building extent, the same for every building\"\n        }\n      },\n      \"building\": {\n        \"id\": \"b_0\",\n        \"construction_weight\": null,\n        \"sources\": {\n          \"construction_weight\": \"ng3_building.constr_weight\"\n        }\n      },\n      \"zones\": [\n        {\n          \"id\": \"b_0_zone_0\",\n          \"net_floor_area\": 3380.2636,\n          \"volume\": 13346.6279,\n          \"number_of_units\": 1,\n          \"sources\": {\n            \"zone\": \"ng3_building_partition (ThermalZone)\",\n            \"volume\": \"LoD2 solid\"\n          },\n          \"surfaces\": [\n            {\n              \"name\": \"b_0_gable_end_2_b_0_zone_0_tz\",\n              \"type\": \"ExtWall\",\n              \"wwr\": 0.0,\n              \"construction\": {\n                \"layers\": [],\n                \"u_value\": 0.67\n              },\n              \"vertices\": [\n                [\n                  393465.2984,\n                  4986180.6831,\n                  267.8125\n                ],\n                [\n                  393470.7353,\n                  4986178.1519,\n                  264.35\n                ]\n              ]\n            },\n            {\n              \"name\": \"b_0_gable_end_3_b_0_zone_0_tz\",\n              \"type\": \"ExtWall\",\n              \"wwr\": 0.0,\n              \"construction\": {\n                \"layers\": [],\n                \"u_value\": 0.67\n              },\n              \"vertices\": [\n                [\n                  393448.0471,\n                  4986143.6266,\n                  267.8125\n                ],\n                [\n                  393442.6103,\n                  4986146.1576,\n                  264.35\n                ]\n              ]\n            }\n          ]\n        }\n      ]\n    }\n  ],\n  \"warnings\": {\n    \"b_1\": [\n      \"b_1_ground_0_b_1_zone_0_tz: no construction in the database; layers and u_value are empty, EuReCa will use U = 1.0\",\n      \"b_1: construction_weight is unknown, EuReCa will use Medium\"\n    ],\n    \"b_0\": [\n      \"b_0_ground_0_b_0_zone_0_tz: no construction in the database; layers and u_value are empty, EuReCa will use U = 1.0\",\n      \"b_0: construction_weight is unknown, EuReCa will use Medium\"\n    ],\n    \"b_83\": [\n      \"b_83_ground_0_b_83_zone_0_tz: no construction in the database; layers and u_value are empty, EuReCa will use U = 1.0\",\n      \"b_83: construction_weight is unknown, EuReCa will use Medium\"\n    ]\n  },\n  \"refused\": []\n}"
+            }
+          ]
+        },
+        {
+          "id": "504ea321-e064-5125-a5c8-13f24a149ca5",
+          "name": "One EuReCa contract",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/eureca/contracts/{{gmlid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "eureca",
+                "contracts",
+                "{{gmlid}}"
+              ]
+            },
+            "description": "The contract of one building, the content of `<gml:id>.eureca.json`.\n\n422 when the building cannot be described correctly (the detail gives the reason);\n404 for an unknown gml:id. The values EuReCa fills on its own are reported by\n`/eureca/contracts?gmlid=<id>` under `warnings`."
+          },
+          "response": [
+            {
+              "id": "5fa870a5-1b50-5fd8-b9c3-0fc6273d8301",
+              "name": "200 OK (shortened)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/eureca/contracts/{{gmlid}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "eureca",
+                    "contracts",
+                    "{{gmlid}}"
+                  ]
+                },
+                "description": "The contract of one building, the content of `<gml:id>.eureca.json`.\n\n422 when the building cannot be described correctly (the detail gives the reason);\n404 for an unknown gml:id. The values EuReCa fills on its own are reported by\n`/eureca/contracts?gmlid=<id>` under `warnings`."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "content-type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"source_file\": \"citydb_gateway\",\n  \"site\": {\n    \"latitude\": 45.073575,\n    \"longitude\": 7.675631,\n    \"sources\": {\n      \"position\": \"centre of the database's building extent, the same for every building\"\n    }\n  },\n  \"building\": {\n    \"id\": \"b_83\",\n    \"construction_weight\": null,\n    \"sources\": {\n      \"construction_weight\": \"ng3_building.constr_weight\"\n    }\n  },\n  \"zones\": [\n    {\n      \"id\": \"b_83_zone_0\",\n      \"net_floor_area\": 63.9373,\n      \"volume\": 328.2485,\n      \"number_of_units\": 1,\n      \"sources\": {\n        \"zone\": \"ng3_building_partition (ThermalZone)\",\n        \"volume\": \"LoD2 solid\"\n      },\n      \"surfaces\": [\n        {\n          \"name\": \"b_83_gable_end_2_b_83_zone_0_tz\",\n          \"type\": \"ExtWall\",\n          \"wwr\": 0.0,\n          \"construction\": {\n            \"layers\": [],\n            \"u_value\": 1.08\n          },\n          \"vertices\": [\n            [\n              400554.9484,\n              4989155.4522,\n              508.598\n            ],\n            [\n              400556.152,\n              4989151.8222,\n              506.39\n            ]\n          ]\n        },\n        {\n          \"name\": \"b_83_gable_end_3_b_83_zone_0_tz\",\n          \"type\": \"ExtWall\",\n          \"wwr\": 0.0,\n          \"construction\": {\n            \"layers\": [],\n            \"u_value\": 1.08\n          },\n          \"vertices\": [\n            [\n              400546.175,\n              4989152.5432,\n              508.598\n            ],\n            [\n              400544.9714,\n              4989156.1732,\n              506.39\n            ]\n          ]\n        }\n      ]\n    }\n  ]\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "17e57f0d-c597-52e7-9f32-8b891933bbaf",
+      "name": "Clip",
+      "description": "Cut the whole city model (buildings, terrain, roads, railways, trees, street furniture, water, transit routes) to a polygon, as GeoJSON, CityJSON, CityGML or GLB.",
+      "item": [
+        {
+          "id": "89cf31ab-0d0b-5b58-b190-d85b4768e394",
+          "name": "Clip the city model to a polygon (WKT in the URL)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/clip/{{format}}?polygon=POLYGON((7.697 45.0635, 7.6992 45.0635, 7.6992 45.0651, 7.697 45.0651, 7.697 45.0635))",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "clip",
+                "{{format}}"
+              ],
+              "query": [
+                {
+                  "key": "polygon",
+                  "value": "POLYGON((7.697 45.0635, 7.6992 45.0635, 7.6992 45.0651, 7.697 45.0651, 7.697 45.0635))",
+                  "description": "The polygon as WKT (POLYGON or MULTIPOLYGON) or as a GeoJSON geometry string (required)",
+                  "disabled": false
+                },
+                {
+                  "key": "srid",
+                  "value": "4326",
+                  "description": "CRS of the polygon: 4326 (longitude, latitude; default) or 32632 (UTM 32N metres) (default: 4326)",
+                  "disabled": true
+                },
+                {
+                  "key": "layers",
+                  "value": "buildings,relief,roads",
+                  "description": "Comma-separated layers to include, default all: buildings, relief, roads, railways, vegetation, furniture, water, generic",
+                  "disabled": true
+                },
+                {
+                  "key": "cut",
+                  "value": "true",
+                  "description": "Cut relief, roads, railways, water and curves at the polygon edge. false: keep every object that touches the polygon whole (default: true)",
+                  "disabled": true
+                },
+                {
+                  "key": "ade",
+                  "value": "false",
+                  "description": "Add the buildings' Energy ADE content (citygml and cityjson only) (default: false)",
+                  "disabled": true
+                },
+                {
+                  "key": "open",
+                  "value": "false",
+                  "description": "webmap only: answer with a redirect to the web map instead of JSON (for browsers) (default: false)",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Everything inside the polygon: buildings (with windows and doors), terrain (TIN relief), roads\nand their traffic areas, railways (tram and metro tracks), street trees, city furniture (street\nlamps, transit stops, metro entrances), water bodies and generic objects (transit routes,\nmetro station halls).\n\nHow an object is taken:\n- **Cut at the polygon edge** (`cut=true`, default): terrain triangles, road and rail surfaces,\n  water surfaces, rail networks and transit routes. Cut pieces keep their exact height (the\n  height of the original plane or segment) and carry `clipped: true`.\n- **Whole, when its centre is inside**: buildings (centre of the envelope), trees, lamps, stops\n  and other implicit objects (reference point). An object on the edge belongs to exactly one of\n  two neighbouring polygons.\n- With `cut=false`, everything that touches the polygon is returned whole.\n\nFormats (`{format}` in the path):\n- `geojson`: RFC 7946 FeatureCollection, longitude/latitude (EPSG:4326) + height in metres.\n- `cityjson`: CityJSON 2.0, EPSG:32632, millimetre vertices; trees and lamps as geometry templates.\n- `citygml`: CityGML 2.0, EPSG:32632, streamed; trees and lamps as implicit geometries.\n- `glb`: a JSON manifest. It lists one GLB per layer (`/clip/glb/{clip_id}/{layer}.glb`), all in\n  one local frame (glTF y-up, metres: x = east, y = up, z = south) around the manifest's\n  `origin`, so the layers line up when loaded together (e.g. in three.js). Each GLB is built on\n  first request and cached.\n- `webmap`: a 3DCityDB web-map link that shows the clip's objects, taken from the\n  Importer/Exporter tiles of the last export (relief, roads and water as whole objects).\n  With `open=true` the answer is a redirect to the map.\n\n`glb` and `webmap` store the clip under an id (the same request gives the same id); it is kept\nfor CLIP_KEEP_HOURS after its last use. The polygon may be at most CLIP_MAX_AREA_KM2 (1 km² by\ndefault) and hold at most 2,000 buildings; a larger one returns 413."
+          },
+          "response": [
+            {
+              "id": "47f61011-a64a-5cf2-9279-cc26625ba5d9",
+              "name": "200 OK (shortened)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/clip/{{format}}?polygon=POLYGON((7.697 45.0635, 7.6992 45.0635, 7.6992 45.0651, 7.697 45.0651, 7.697 45.0635))",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "clip",
+                    "{{format}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "polygon",
+                      "value": "POLYGON((7.697 45.0635, 7.6992 45.0635, 7.6992 45.0651, 7.697 45.0651, 7.697 45.0635))",
+                      "description": "The polygon as WKT (POLYGON or MULTIPOLYGON) or as a GeoJSON geometry string (required)",
+                      "disabled": false
+                    },
+                    {
+                      "key": "srid",
+                      "value": "4326",
+                      "description": "CRS of the polygon: 4326 (longitude, latitude; default) or 32632 (UTM 32N metres) (default: 4326)",
+                      "disabled": true
+                    },
+                    {
+                      "key": "layers",
+                      "value": "buildings,relief,roads",
+                      "description": "Comma-separated layers to include, default all: buildings, relief, roads, railways, vegetation, furniture, water, generic",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cut",
+                      "value": "true",
+                      "description": "Cut relief, roads, railways, water and curves at the polygon edge. false: keep every object that touches the polygon whole (default: true)",
+                      "disabled": true
+                    },
+                    {
+                      "key": "ade",
+                      "value": "false",
+                      "description": "Add the buildings' Energy ADE content (citygml and cityjson only) (default: false)",
+                      "disabled": true
+                    },
+                    {
+                      "key": "open",
+                      "value": "false",
+                      "description": "webmap only: answer with a redirect to the web map instead of JSON (for browsers) (default: false)",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Everything inside the polygon: buildings (with windows and doors), terrain (TIN relief), roads\nand their traffic areas, railways (tram and metro tracks), street trees, city furniture (street\nlamps, transit stops, metro entrances), water bodies and generic objects (transit routes,\nmetro station halls).\n\nHow an object is taken:\n- **Cut at the polygon edge** (`cut=true`, default): terrain triangles, road and rail surfaces,\n  water surfaces, rail networks and transit routes. Cut pieces keep their exact height (the\n  height of the original plane or segment) and carry `clipped: true`.\n- **Whole, when its centre is inside**: buildings (centre of the envelope), trees, lamps, stops\n  and other implicit objects (reference point). An object on the edge belongs to exactly one of\n  two neighbouring polygons.\n- With `cut=false`, everything that touches the polygon is returned whole.\n\nFormats (`{format}` in the path):\n- `geojson`: RFC 7946 FeatureCollection, longitude/latitude (EPSG:4326) + height in metres.\n- `cityjson`: CityJSON 2.0, EPSG:32632, millimetre vertices; trees and lamps as geometry templates.\n- `citygml`: CityGML 2.0, EPSG:32632, streamed; trees and lamps as implicit geometries.\n- `glb`: a JSON manifest. It lists one GLB per layer (`/clip/glb/{clip_id}/{layer}.glb`), all in\n  one local frame (glTF y-up, metres: x = east, y = up, z = south) around the manifest's\n  `origin`, so the layers line up when loaded together (e.g. in three.js). Each GLB is built on\n  first request and cached.\n- `webmap`: a 3DCityDB web-map link that shows the clip's objects, taken from the\n  Importer/Exporter tiles of the last export (relief, roads and water as whole objects).\n  With `open=true` the answer is a redirect to the map.\n\n`glb` and `webmap` store the clip under an id (the same request gives the same id); it is kept\nfor CLIP_KEEP_HOURS after its last use. The polygon may be at most CLIP_MAX_AREA_KM2 (1 km² by\ndefault) and hold at most 2,000 buildings; a larger one returns 413."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "content-disposition",
+                  "value": "attachment; filename=\"citydb_clip.geojson\""
+                },
+                {
+                  "key": "x-object-count",
+                  "value": "83"
+                },
+                {
+                  "key": "x-building-count",
+                  "value": "9"
+                },
+                {
+                  "key": "content-type",
+                  "value": "application/geo+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"FeatureCollection\",\n  \"clip\": {\n    \"polygon_area_m2\": 30792.8,\n    \"layers\": [\n      \"buildings\",\n      \"relief\",\n      \"roads\",\n      \"railways\",\n      \"vegetation\",\n      \"furniture\",\n      \"water\",\n      \"generic\"\n    ],\n    \"cut\": true,\n    \"counts\": {\n      \"Building\": 9,\n      \"CityFurniture\": 15,\n      \"GenericCityObject\": 32,\n      \"Railway\": 3,\n      \"ReliefFeature\": 2,\n      \"Road\": 4,\n      \"SolitaryVegetationObject\": 4,\n      \"TINRelief\": 3,\n      \"TrafficArea\": 7,\n      \"WaterBody\": 2,\n      \"WaterSurface\": 2\n    }\n  },\n  \"features\": [\n    {\n      \"type\": \"Feature\",\n      \"id\": \"b_664\",\n      \"geometry\": {\n        \"type\": \"MultiPolygon\",\n        \"coordinates\": [\n          [\n            [\n              [\n                7.697483,\n                45.064887,\n                224.04\n              ],\n              [\n                7.697369,\n                45.0648,\n                224.04\n              ]\n            ]\n          ],\n          [\n            [\n              [\n                7.69726547,\n                45.06493984,\n                251.51\n              ],\n              [\n                7.69742154,\n                45.06483915,\n                251.51\n              ]\n            ]\n          ]\n        ]\n      },\n      \"properties\": {\n        \"id\": \"b_664\",\n        \"object_class\": \"Building\",\n        \"layer\": \"buildings\",\n        \"name\": \"building 664\",\n        \"class\": \"habitation\",\n        \"function\": \"residential building\",\n        \"roof_type\": \"3100\",\n        \"measured_height\": 23.32,\n        \"storeys_above_ground\": 6.0,\n        \"window_light_class\": \"residential_g2\"\n      }\n    },\n    {\n      \"type\": \"Feature\",\n      \"id\": \"b_664_wall_4926_l0_win_0\",\n      \"geometry\": {\n        \"type\": \"MultiPolygon\",\n        \"coordinates\": [\n          [\n            [\n              [\n                7.69735957,\n                45.06496663,\n                224.234\n              ],\n              [\n                7.69734809,\n                45.06497404,\n                224.234\n              ]\n            ]\n          ]\n        ]\n      },\n      \"properties\": {\n        \"id\": \"b_664_wall_4926_l0_win_0\",\n        \"object_class\": \"Window\",\n        \"layer\": \"buildings\",\n        \"lod\": 3,\n        \"parent\": \"b_664\"\n      }\n    }\n  ]\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// glb and webmap answers carry a clip id: keep it for the stored-clip requests.",
+                  "const type = pm.response.headers.get('Content-Type') || '';",
+                  "if (type.startsWith('application/json')) {",
+                  "    const body = pm.response.json();",
+                  "    if (body.clip_id) { pm.collectionVariables.set('clip_id', body.clip_id); }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "afb6b102-c30e-5eb1-abf8-0dd57ef9f15e",
+          "name": "Clip the city model to a polygon (GeoJSON body)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/clip/{{format}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "clip",
+                "{{format}}"
+              ],
+              "query": [
+                {
+                  "key": "srid",
+                  "value": "4326",
+                  "description": "CRS of the polygon: 4326 (longitude, latitude; default) or 32632 (UTM 32N metres) (default: 4326)",
+                  "disabled": true
+                },
+                {
+                  "key": "layers",
+                  "value": "buildings,relief,roads",
+                  "description": "Comma-separated layers to include, default all: buildings, relief, roads, railways, vegetation, furniture, water, generic",
+                  "disabled": true
+                },
+                {
+                  "key": "cut",
+                  "value": "true",
+                  "description": "Cut relief, roads, railways, water and curves at the polygon edge. false: keep every object that touches the polygon whole (default: true)",
+                  "disabled": true
+                },
+                {
+                  "key": "ade",
+                  "value": "false",
+                  "description": "Add the buildings' Energy ADE content (citygml and cityjson only) (default: false)",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Everything inside the polygon: buildings (with windows and doors), terrain (TIN relief), roads\nand their traffic areas, railways (tram and metro tracks), street trees, city furniture (street\nlamps, transit stops, metro entrances), water bodies and generic objects (transit routes,\nmetro station halls).\n\nHow an object is taken:\n- **Cut at the polygon edge** (`cut=true`, default): terrain triangles, road and rail surfaces,\n  water surfaces, rail networks and transit routes. Cut pieces keep their exact height (the\n  height of the original plane or segment) and carry `clipped: true`.\n- **Whole, when its centre is inside**: buildings (centre of the envelope), trees, lamps, stops\n  and other implicit objects (reference point). An object on the edge belongs to exactly one of\n  two neighbouring polygons.\n- With `cut=false`, everything that touches the polygon is returned whole.\n\nFormats (`{format}` in the path):\n- `geojson`: RFC 7946 FeatureCollection, longitude/latitude (EPSG:4326) + height in metres.\n- `cityjson`: CityJSON 2.0, EPSG:32632, millimetre vertices; trees and lamps as geometry templates.\n- `citygml`: CityGML 2.0, EPSG:32632, streamed; trees and lamps as implicit geometries.\n- `glb`: a JSON manifest. It lists one GLB per layer (`/clip/glb/{clip_id}/{layer}.glb`), all in\n  one local frame (glTF y-up, metres: x = east, y = up, z = south) around the manifest's\n  `origin`, so the layers line up when loaded together (e.g. in three.js). Each GLB is built on\n  first request and cached.\n- `webmap`: a 3DCityDB web-map link that shows the clip's objects, taken from the\n  Importer/Exporter tiles of the last export (relief, roads and water as whole objects).\n  With `open=true` the answer is a redirect to the map.\n\n`glb` and `webmap` store the clip under an id (the same request gives the same id); it is kept\nfor CLIP_KEEP_HOURS after its last use. The polygon may be at most CLIP_MAX_AREA_KM2 (1 km² by\ndefault) and hold at most 2,000 buildings; a larger one returns 413.\n\nThe body is a GeoJSON Polygon or MultiPolygon, a Feature, or a FeatureCollection (its polygons are merged).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"Polygon\",\n  \"coordinates\": [\n    [\n      [\n        7.697,\n        45.0635\n      ],\n      [\n        7.6992,\n        45.0635\n      ],\n      [\n        7.6992,\n        45.0651\n      ],\n      [\n        7.697,\n        45.0651\n      ],\n      [\n        7.697,\n        45.0635\n      ]\n    ]\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "691af9a9-a522-5950-a5d8-de49ae3acbb2",
+              "name": "200 OK (shortened)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/clip/{{format}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "clip",
+                    "{{format}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "srid",
+                      "value": "4326",
+                      "description": "CRS of the polygon: 4326 (longitude, latitude; default) or 32632 (UTM 32N metres) (default: 4326)",
+                      "disabled": true
+                    },
+                    {
+                      "key": "layers",
+                      "value": "buildings,relief,roads",
+                      "description": "Comma-separated layers to include, default all: buildings, relief, roads, railways, vegetation, furniture, water, generic",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cut",
+                      "value": "true",
+                      "description": "Cut relief, roads, railways, water and curves at the polygon edge. false: keep every object that touches the polygon whole (default: true)",
+                      "disabled": true
+                    },
+                    {
+                      "key": "ade",
+                      "value": "false",
+                      "description": "Add the buildings' Energy ADE content (citygml and cityjson only) (default: false)",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Everything inside the polygon: buildings (with windows and doors), terrain (TIN relief), roads\nand their traffic areas, railways (tram and metro tracks), street trees, city furniture (street\nlamps, transit stops, metro entrances), water bodies and generic objects (transit routes,\nmetro station halls).\n\nHow an object is taken:\n- **Cut at the polygon edge** (`cut=true`, default): terrain triangles, road and rail surfaces,\n  water surfaces, rail networks and transit routes. Cut pieces keep their exact height (the\n  height of the original plane or segment) and carry `clipped: true`.\n- **Whole, when its centre is inside**: buildings (centre of the envelope), trees, lamps, stops\n  and other implicit objects (reference point). An object on the edge belongs to exactly one of\n  two neighbouring polygons.\n- With `cut=false`, everything that touches the polygon is returned whole.\n\nFormats (`{format}` in the path):\n- `geojson`: RFC 7946 FeatureCollection, longitude/latitude (EPSG:4326) + height in metres.\n- `cityjson`: CityJSON 2.0, EPSG:32632, millimetre vertices; trees and lamps as geometry templates.\n- `citygml`: CityGML 2.0, EPSG:32632, streamed; trees and lamps as implicit geometries.\n- `glb`: a JSON manifest. It lists one GLB per layer (`/clip/glb/{clip_id}/{layer}.glb`), all in\n  one local frame (glTF y-up, metres: x = east, y = up, z = south) around the manifest's\n  `origin`, so the layers line up when loaded together (e.g. in three.js). Each GLB is built on\n  first request and cached.\n- `webmap`: a 3DCityDB web-map link that shows the clip's objects, taken from the\n  Importer/Exporter tiles of the last export (relief, roads and water as whole objects).\n  With `open=true` the answer is a redirect to the map.\n\n`glb` and `webmap` store the clip under an id (the same request gives the same id); it is kept\nfor CLIP_KEEP_HOURS after its last use. The polygon may be at most CLIP_MAX_AREA_KM2 (1 km² by\ndefault) and hold at most 2,000 buildings; a larger one returns 413.\n\nThe body is a GeoJSON Polygon or MultiPolygon, a Feature, or a FeatureCollection (its polygons are merged).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"Polygon\",\n  \"coordinates\": [\n    [\n      [\n        7.697,\n        45.0635\n      ],\n      [\n        7.6992,\n        45.0635\n      ],\n      [\n        7.6992,\n        45.0651\n      ],\n      [\n        7.697,\n        45.0651\n      ],\n      [\n        7.697,\n        45.0635\n      ]\n    ]\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "content-disposition",
+                  "value": "attachment; filename=\"citydb_clip.geojson\""
+                },
+                {
+                  "key": "x-object-count",
+                  "value": "83"
+                },
+                {
+                  "key": "x-building-count",
+                  "value": "9"
+                },
+                {
+                  "key": "content-type",
+                  "value": "application/geo+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"FeatureCollection\",\n  \"clip\": {\n    \"polygon_area_m2\": 30792.8,\n    \"layers\": [\n      \"buildings\",\n      \"relief\",\n      \"roads\",\n      \"railways\",\n      \"vegetation\",\n      \"furniture\",\n      \"water\",\n      \"generic\"\n    ],\n    \"cut\": true,\n    \"counts\": {\n      \"Building\": 9,\n      \"CityFurniture\": 15,\n      \"GenericCityObject\": 32,\n      \"Railway\": 3,\n      \"ReliefFeature\": 2,\n      \"Road\": 4,\n      \"SolitaryVegetationObject\": 4,\n      \"TINRelief\": 3,\n      \"TrafficArea\": 7,\n      \"WaterBody\": 2,\n      \"WaterSurface\": 2\n    }\n  },\n  \"features\": [\n    {\n      \"type\": \"Feature\",\n      \"id\": \"b_664\",\n      \"geometry\": {\n        \"type\": \"MultiPolygon\",\n        \"coordinates\": [\n          [\n            [\n              [\n                7.697483,\n                45.064887,\n                224.04\n              ],\n              [\n                7.697369,\n                45.0648,\n                224.04\n              ]\n            ]\n          ],\n          [\n            [\n              [\n                7.69726547,\n                45.06493984,\n                251.51\n              ],\n              [\n                7.69742154,\n                45.06483915,\n                251.51\n              ]\n            ]\n          ]\n        ]\n      },\n      \"properties\": {\n        \"id\": \"b_664\",\n        \"object_class\": \"Building\",\n        \"layer\": \"buildings\",\n        \"name\": \"building 664\",\n        \"class\": \"habitation\",\n        \"function\": \"residential building\",\n        \"roof_type\": \"3100\",\n        \"measured_height\": 23.32,\n        \"storeys_above_ground\": 6.0,\n        \"window_light_class\": \"residential_g2\"\n      }\n    },\n    {\n      \"type\": \"Feature\",\n      \"id\": \"b_664_wall_4926_l0_win_0\",\n      \"geometry\": {\n        \"type\": \"MultiPolygon\",\n        \"coordinates\": [\n          [\n            [\n              [\n                7.69735957,\n                45.06496663,\n                224.234\n              ],\n              [\n                7.69734809,\n                45.06497404,\n                224.234\n              ]\n            ]\n          ]\n        ]\n      },\n      \"properties\": {\n        \"id\": \"b_664_wall_4926_l0_win_0\",\n        \"object_class\": \"Window\",\n        \"layer\": \"buildings\",\n        \"lod\": 3,\n        \"parent\": \"b_664\"\n      }\n    }\n  ]\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// glb and webmap answers carry a clip id: keep it for the stored-clip requests.",
+                  "const type = pm.response.headers.get('Content-Type') || '';",
+                  "if (type.startsWith('application/json')) {",
+                  "    const body = pm.response.json();",
+                  "    if (body.clip_id) { pm.collectionVariables.set('clip_id', body.clip_id); }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "fb2082c0-edcd-58ea-a869-ff7aa5129b93",
+          "name": "GLB manifest of a stored clip",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/clip/glb/{{clip_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "clip",
+                "glb",
+                "{{clip_id}}"
+              ]
+            },
+            "description": "The manifest `/clip/glb` returned: origin, axes and one GLB URL per layer."
+          },
+          "response": [
+            {
+              "id": "bc79af85-ff79-52fd-b18c-631f832f9079",
+              "name": "200 OK (shortened)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/clip/glb/{{clip_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "clip",
+                    "glb",
+                    "{{clip_id}}"
+                  ]
+                },
+                "description": "The manifest `/clip/glb` returned: origin, axes and one GLB URL per layer."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "content-type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"clip_id\": \"9f715e60f9a564259920\",\n  \"polygon_area_m2\": 30792.8,\n  \"cut\": true,\n  \"layers\": [\n    \"buildings\",\n    \"relief\",\n    \"roads\",\n    \"railways\",\n    \"vegetation\",\n    \"furniture\",\n    \"water\",\n    \"generic\"\n  ],\n  \"counts\": {\n    \"Building\": 9,\n    \"CityFurniture\": 15,\n    \"GenericCityObject\": 32,\n    \"Railway\": 3,\n    \"ReliefFeature\": 2,\n    \"Road\": 4,\n    \"SolitaryVegetationObject\": 4,\n    \"TINRelief\": 3,\n    \"TrafficArea\": 7,\n    \"WaterBody\": 2,\n    \"WaterSurface\": 2\n  },\n  \"expires_after_unused_s\": 604800.0,\n  \"crs\": \"EPSG:32632\",\n  \"origin\": [\n    397505.203,\n    4990917.752,\n    212.0\n  ],\n  \"axes\": \"glTF y-up, metres from origin: x = east, y = up, z = south (origin = EPSG:32632 easting, northing, height)\",\n  \"glb\": [\n    {\n      \"layer\": \"buildings\",\n      \"objects\": 9,\n      \"url\": \"http://130.192.238.11:8012/api/v1/clip/glb/9f715e60f9a564259920/buildings.glb\"\n    },\n    {\n      \"layer\": \"relief\",\n      \"objects\": 5,\n      \"url\": \"http://130.192.238.11:8012/api/v1/clip/glb/9f715e60f9a564259920/relief.glb\"\n    }\n  ],\n  \"web_map\": \"http://130.192.238.11:8012/api/v1/clip/webmap/9f715e60f9a564259920\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Until a glb or webmap clip request sets clip_id, use the example clip (create it with",
+                  "// 'Clip the city model to a polygon (WKT in the URL)' and format = glb).",
+                  "if (!pm.collectionVariables.get('clip_id')) { pm.collectionVariables.set('clip_id', '9f715e60f9a564259920'); }",
+                  "if (!pm.collectionVariables.get('layer')) { pm.collectionVariables.set('layer', 'buildings'); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "318ab3ff-9164-5c3d-97af-6aad9c5c3289",
+          "name": "One layer of a stored clip as GLB",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/clip/glb/{{clip_id}}/{{layer}}.glb",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "clip",
+                "glb",
+                "{{clip_id}}",
+                "{{layer}}.glb"
+              ]
+            },
+            "description": "The GLB of one layer, in the clip's local frame (`X-Origin`, `asset.extras.origin`).\nEvery node is one city object, named with its gml:id; `extras` hold its class and attributes."
+          },
+          "response": [
+            {
+              "id": "92366d55-f9f8-5f91-aa76-3482274285e0",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/clip/glb/{{clip_id}}/{{layer}}.glb",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "clip",
+                    "glb",
+                    "{{clip_id}}",
+                    "{{layer}}.glb"
+                  ]
+                },
+                "description": "The GLB of one layer, in the clip's local frame (`X-Origin`, `asset.extras.origin`).\nEvery node is one city object, named with its gml:id; `extras` hold its class and attributes."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "text",
+              "header": [
+                {
+                  "key": "content-disposition",
+                  "value": "attachment; filename=\"buildings.glb\""
+                },
+                {
+                  "key": "x-origin",
+                  "value": "397505.203,4990917.752,212.0"
+                },
+                {
+                  "key": "x-crs",
+                  "value": "EPSG:32632"
+                },
+                {
+                  "key": "content-type",
+                  "value": "model/gltf-binary"
+                }
+              ],
+              "body": "(binary model/gltf-binary, 92,876 bytes)"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Until a glb or webmap clip request sets clip_id, use the example clip (create it with",
+                  "// 'Clip the city model to a polygon (WKT in the URL)' and format = glb).",
+                  "if (!pm.collectionVariables.get('clip_id')) { pm.collectionVariables.set('clip_id', '9f715e60f9a564259920'); }",
+                  "if (!pm.collectionVariables.get('layer')) { pm.collectionVariables.set('layer', 'buildings'); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "66e969c8-df0b-5b81-af0e-4a4511c0bcf9",
+          "name": "Web-map link of a stored clip",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/clip/webmap/{{clip_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "clip",
+                "webmap",
+                "{{clip_id}}"
+              ],
+              "query": [
+                {
+                  "key": "open",
+                  "value": "false",
+                  "description": "webmap only: answer with a redirect to the web map instead of JSON (for browsers) (default: false)",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "The 3DCityDB web-map link of a clip (the same answer as `/clip/webmap`)."
+          },
+          "response": [
+            {
+              "id": "64667c57-78db-5149-8d08-e20787c756e8",
+              "name": "200 OK (shortened)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/clip/webmap/{{clip_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "clip",
+                    "webmap",
+                    "{{clip_id}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "open",
+                      "value": "false",
+                      "description": "webmap only: answer with a redirect to the web map instead of JSON (for browsers) (default: false)",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The 3DCityDB web-map link of a clip (the same answer as `/clip/webmap`)."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "content-type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"clip_id\": \"9f715e60f9a564259920\",\n  \"polygon_area_m2\": 30792.8,\n  \"cut\": true,\n  \"layers\": [\n    \"buildings\",\n    \"relief\",\n    \"roads\",\n    \"railways\",\n    \"vegetation\",\n    \"furniture\",\n    \"water\",\n    \"generic\"\n  ],\n  \"counts\": {\n    \"Building\": 9,\n    \"CityFurniture\": 15,\n    \"GenericCityObject\": 32,\n    \"Railway\": 3,\n    \"ReliefFeature\": 2,\n    \"Road\": 4,\n    \"SolitaryVegetationObject\": 4,\n    \"TINRelief\": 3,\n    \"TrafficArea\": 7,\n    \"WaterBody\": 2,\n    \"WaterSurface\": 2\n  },\n  \"expires_after_unused_s\": 604800.0,\n  \"url\": \"http://130.192.238.11:28000/3dwebclient/index.html?t=CityDB%20Gateway%20clip&s=0&ts=0&la=45.061089&lo=7.6981&h=462.0&hd=0&p=-35&r=0&l_0=u%3Dhttp%253A%252F%252F130.192.238.11%253A8012%252Fapi%252Fv1%252Fclip%252Fwebmap%252F9f715e60f9a564259920%252Ftorino_v2.5%252Ftorino_v2.5_collada_MasterJSON.json%26n%3Dtorino_v2.5%26ld%3DCOLLADA%252FKML%252FglTF%26lp%3Dfalse%26lc%3Dtrue%26gv%3D2.0%26a%3Dtrue%26tdu%3Dhttp%253A%252F%252F130.192.238.11%253A8012%252Fapi%252Fv1%252Fvis%252Fthematic%26ds%3DPostgreSQL%26tt%3DHorizontal%26gc%3D%26il%3D0%26al%3D1.7976931348623157e%252B308%26ac%3D200%26av%3D200%26msse%3D16&l_1=u%3Dhttp%253A%252F%252F130.192.238.11%253A8012%252Fapi%252Fv1%252Fclip%252Fwebmap%252F9f715e60f9a564259920%252Ftorino_windows_v2.4%252Ftorino_windows_v2.4_collada_MasterJSON.json%26n%3Dtorino_windows_v2.4%26ld%3DCOLLADA%252FKML%252FglTF%26lp%3Dfalse%26lc%3Dtrue%26gv%3D2.0%26a%3Dtrue%26tdu%3Dhttp%253A%252F%252F130.192.238.11%253A8012%252Fapi%252Fv1%252Fvis%252Fthematic%26ds%3DPostgreSQL%26tt%3DHorizontal%26gc%3D%26il%3D0%26al%3D1.7976931348623157e%252B308%26ac%3D200%26av%3D200%26msse%3D16&l_2=u%3Dhttp%253A%252F%252F130.192.238.11%253A8012%252Fapi%252Fv1%252Fclip%252Fwebmap%252F9f715e60f9a564259920%252Ftorino_trees_v2%252Ftorino_trees_v2_collada_MasterJSON.json%26n%3Dtorino_trees_v2%26ld%3DCOLLADA%252FKML%252FglTF%26lp%3Dfalse%26lc%3Dtrue%26gv%3D2.0%26a%3Dtrue%26tdu%3Dhttp%253A%252F%252F130.192.238.11%253A8012%252Fapi%252Fv1%252Fvis%252Fthematic%26ds%3DPostgreSQL%26tt%3DHorizontal%26gc%3D%26il%3D0%26al%3D1.7976931348623157e%252B308%26ac%3D200%26av%3D200%26msse%3D16&l_3=u%3Dhttp%253A%252F%252F130.192.238.11%253A8012%252Fapi%252Fv1%252Fclip%252Fwebmap%252F9f715e60f9a564259920%252Ftorino_relief%252Ftorino_relief_collada_MasterJSON.json%26n%3Dtorino_relief%26ld%3DCOLLADA%252FKML%252FglTF%26lp%3Dfalse%26lc%3Dtrue%26gv%3D2.0%26a%3Dtrue%26tdu%3Dhttp%253A%252F%252F130.192.238.11%253A8012%252Fapi%252Fv1%252Fvis%252Fthematic%26ds%3DPostgreSQL%26tt%3DHorizontal%26gc%3D%26il%3D0%26al%3D1.7976931348623157e%252B308%26ac%3D200%26av%3D200%26msse%3D16&l_4=u%3Dhttp%253A%252F%252F130.192.238.11%253A8012%252Fapi%252Fv1%252Fclip%252Fwebmap%252F9f715e60f9a564259920%252Ftorino_roads%252Ftorino_roads_collada_MasterJSON.json%26n%3Dtorino_roads%26ld%3DCOLLADA%252FKML%252FglTF%26lp%3Dfalse%26lc%3Dtrue%26gv%3D2.0%26a%3Dtrue%26tdu%3Dhttp%253A%252F%252F130.192.238.11%253A8012%252Fapi%252Fv1%252Fvis%252Fthematic%26ds%3DPostgreSQL%26tt%3DHorizontal%26gc%3D%26il%3D0%26al%3D1.7976931348623157e%252B308%26ac%3D200%26av%3D200%26msse%3D16&l_5=u%3Dhttp%253A%252F%252F130.192.238.11%253A8012%252Fapi%252Fv1%252Fclip%252Fwebmap%252F9f715e60f9a564259920%252Ftorino_water%252Ftorino_water_collada_MasterJSON.json%26n%3Dtorino_water%26ld%3DCOLLADA%252FKML%252FglTF%26lp%3Dfalse%26lc%3Dtrue%26gv%3D2.0%26a%3Dtrue%26tdu%3Dhttp%253A%252F%252F130.192.238.11%253A8012%252Fapi%252Fv1%252Fvis%252Fthematic%26ds%3DPostgreSQL%26tt%3DHorizontal%26gc%3D%26il%3D0%26al%3D1.7976931348623157e%252B308%26ac%3D200%26av%3D200%26msse%3D16\",\n  \"layers_shown\": [\n    {\n      \"vis_layer\": \"torino_v2.5\",\n      \"clip_layer\": \"buildings\",\n      \"objects\": 9,\n      \"exported\": \"2026-11-26T15:26:16+00:00\",\n      \"master_json\": \"http://130.192.238.11:8012/api/v1/clip/webmap/9f715e60f9a564259920/torino_v2.5/torino_v2.5_collada_MasterJSON.json\"\n    },\n    {\n      \"vis_layer\": \"torino_windows_v2.4\",\n      \"clip_layer\": \"buildings\",\n      \"objects\": 9,\n      \"exported\": \"2026-11-17T10:04:34+00:00\",\n      \"master_json\": \"http://130.192.238.11:8012/api/v1/clip/webmap/9f715e60f9a564259920/torino_windows_v2.4/torino_windows_v2.4_collada_MasterJSON.json\"\n    }\n  ],\n  \"glb_manifest\": \"http://130.192.238.11:8012/api/v1/clip/glb/9f715e60f9a564259920\",\n  \"note\": \"The web map shows the Importer/Exporter tiles (last export) of the clip's objects. Relief, roads and water appear as whole exported objects, not cut at the polygon.\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Until a glb or webmap clip request sets clip_id, use the example clip (create it with",
+                  "// 'Clip the city model to a polygon (WKT in the URL)' and format = glb).",
+                  "if (!pm.collectionVariables.get('clip_id')) { pm.collectionVariables.set('clip_id', '9f715e60f9a564259920'); }",
+                  "if (!pm.collectionVariables.get('layer')) { pm.collectionVariables.set('layer', 'buildings'); }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4c1c04fc-4c1d-582e-9e23-4a0641dda284",
+      "name": "Transit",
+      "description": "GTT public transport (non-commercial open data): live trams and buses from the GTFS-Realtime feed, snapped to their routes with heights from 3DCityDB, and the 3D route paths they move along.",
+      "item": [
+        {
+          "id": "57ad2b04-d579-5daf-bacd-e3a6e21a86ae",
+          "name": "Trams and buses now (GTT GPS, snapped to their routes)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transit/vehicles/live",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transit",
+                "vehicles",
+                "live"
+              ],
+              "query": [
+                {
+                  "key": "mode",
+                  "value": "tram,bus",
+                  "description": "Comma list of tram, bus, metro, funicular; default all",
+                  "disabled": true
+                },
+                {
+                  "key": "bbox",
+                  "value": "7.57,45.00,7.78,45.14",
+                  "description": "minLon,minLat,maxLon,maxLat in EPSG:4326 (snapped position)",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Every vehicle in GTT's GTFS-Realtime VehiclePositions feed, at most 10 s old on the server\n(GTT is polled at most every 10 s for all clients), joined with the static GTFS in `cim_transit`\n(trip, line, headsign, shape) and the fleet (`vehicles.txt` + `vehicle_categories.txt`).\n\n- **Snapping:** each GPS fix is moved to the nearest point of its trip's shape when it lies\n  within 50 m (GPS sits a median 4 m off). Where the shape passes twice (loops, two-way\n  streets), the pass that agrees with the GPS bearing wins. `dist_m` is the distance along the\n  shape; `heading` is the shape's direction there. A fix without a trip is matched to the\n  nearest shape of its route (`shape_guessed`). Unsnapped fixes keep the GPS position.\n- **Height `h`** (same z as the 3DCityDB objects): from the draped route curve\n  `route_<shape_id>` (`h_source` = `route`); outside the Comune, where the curves are clipped,\n  the curve's height carried along the shape (`extended`); otherwise the nearest route curve\n  (`shape_nearest`, `nearest_route`).\n- **Dropped:** fixes at 0,0, more than ~5 km outside the GTT network, more than 5 km from\n  their trip's shape (GPS errors), or older than 15 minutes; `dropped` counts them.\n- **Metro line 1** sends no GPS (driverless VAL), so it never appears here.\n- `fleet.model` names the generic 3D prototype for the vehicle's length\n  (`/data/torino_transit/vehicles/<model>.glb` on the web map).\n\nData: GTT S.p.A. open data, non-commercial use only, with attribution."
+          },
+          "response": [
+            {
+              "id": "39d76b89-f071-5e22-88c1-706d2e5d6401",
+              "name": "200 OK (shortened)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/transit/vehicles/live",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "transit",
+                    "vehicles",
+                    "live"
+                  ],
+                  "query": [
+                    {
+                      "key": "mode",
+                      "value": "tram,bus",
+                      "description": "Comma list of tram, bus, metro, funicular; default all",
+                      "disabled": true
+                    },
+                    {
+                      "key": "bbox",
+                      "value": "7.57,45.00,7.78,45.14",
+                      "description": "minLon,minLat,maxLon,maxLat in EPSG:4326 (snapped position)",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Every vehicle in GTT's GTFS-Realtime VehiclePositions feed, at most 10 s old on the server\n(GTT is polled at most every 10 s for all clients), joined with the static GTFS in `cim_transit`\n(trip, line, headsign, shape) and the fleet (`vehicles.txt` + `vehicle_categories.txt`).\n\n- **Snapping:** each GPS fix is moved to the nearest point of its trip's shape when it lies\n  within 50 m (GPS sits a median 4 m off). Where the shape passes twice (loops, two-way\n  streets), the pass that agrees with the GPS bearing wins. `dist_m` is the distance along the\n  shape; `heading` is the shape's direction there. A fix without a trip is matched to the\n  nearest shape of its route (`shape_guessed`). Unsnapped fixes keep the GPS position.\n- **Height `h`** (same z as the 3DCityDB objects): from the draped route curve\n  `route_<shape_id>` (`h_source` = `route`); outside the Comune, where the curves are clipped,\n  the curve's height carried along the shape (`extended`); otherwise the nearest route curve\n  (`shape_nearest`, `nearest_route`).\n- **Dropped:** fixes at 0,0, more than ~5 km outside the GTT network, more than 5 km from\n  their trip's shape (GPS errors), or older than 15 minutes; `dropped` counts them.\n- **Metro line 1** sends no GPS (driverless VAL), so it never appears here.\n- `fleet.model` names the generic 3D prototype for the vehicle's length\n  (`/data/torino_transit/vehicles/<model>.glb` on the web map).\n\nData: GTT S.p.A. open data, non-commercial use only, with attribution."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "content-type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"server_time\": \"2026-12-02T16:02:22Z\",\n  \"server_epoch\": 1796227342.319,\n  \"feed\": {\n    \"url\": \"https://percorsieorari.gtt.to.it/das_gtfsrt/vehicle_position.aspx\",\n    \"header_time\": \"2026-12-02T16:02:18Z\",\n    \"fetched_at\": \"2026-12-02T16:02:19Z\",\n    \"fetched_age_s\": 3.3,\n    \"poll_interval_s\": 10.0,\n    \"stale\": false,\n    \"error\": null,\n    \"vehicles_in_feed\": 459\n  },\n  \"count\": 450,\n  \"counts\": {\n    \"tram\": 79,\n    \"bus\": 371\n  },\n  \"snapped\": 438,\n  \"snap_max_m\": 50.0,\n  \"dropped\": {\n    \"no_position\": 9\n  },\n  \"models\": {\n    \"bus_8m\": 8.0,\n    \"bus_12m\": 12.0,\n    \"bus_18m\": 18.0,\n    \"tram_22m\": 22.0,\n    \"tram_28m\": 28.0,\n    \"tram_34m\": 34.0,\n    \"metro_2car\": 26.0\n  },\n  \"metro\": \"Metro line 1 sends no GPS to the GTT feed (driverless VAL); its trains will come from the timetable (phase 3).\",\n  \"attribution\": \"Data source: GTT S.p.A. – Gruppo Torinese Trasporti (https://www.gtt.to.it)\",\n  \"licence\": \"GTT open data: non-commercial use only, with attribution\",\n  \"vehicles\": [\n    {\n      \"vehicle_id\": \"6014U\",\n      \"label\": \"6014\",\n      \"line\": \"10\",\n      \"route_id\": \"10U\",\n      \"mode\": \"tram\",\n      \"colour\": \"#CC9900\",\n      \"text_colour\": \"#0000FF\",\n      \"trip_id\": \"28556795U\",\n      \"headsign\": \"MIRAFIORI SUD, CORSO SETTEMBRINI\",\n      \"direction_id\": 1,\n      \"shape_id\": \"10UAs10AT01\",\n      \"shape_guessed\": false,\n      \"lon\": 7.6373124,\n      \"lat\": 45.026789,\n      \"h\": 246.31,\n      \"h_source\": \"route\",\n      \"heading\": 206.7,\n      \"gps_bearing\": 207.0,\n      \"dist_m\": 6421.2,\n      \"snapped\": true,\n      \"snap_offset_m\": 2.4,\n      \"gps_lon\": 7.63734,\n      \"gps_lat\": 45.026779,\n      \"fix_time\": \"2026-12-02T16:01:58Z\",\n      \"fix_epoch\": 1796227318,\n      \"age_s\": 24,\n      \"fleet\": {\n        \"category_id\": \"6002U\",\n        \"category\": \"T.P.I.R. BIDIREZIONALE\",\n        \"length_m\": 34.0,\n        \"capacity\": 197,\n        \"model\": \"tram_34m\"\n      }\n    },\n    {\n      \"vehicle_id\": \"6023U\",\n      \"label\": \"6023\",\n      \"line\": \"10\",\n      \"route_id\": \"10U\",\n      \"mode\": \"tram\",\n      \"colour\": \"#CC9900\",\n      \"text_colour\": \"#0000FF\",\n      \"trip_id\": \"28556837U\",\n      \"headsign\": \"MIRAFIORI SUD, CORSO SETTEMBRINI\",\n      \"direction_id\": 1,\n      \"shape_id\": \"10UAs10AT01\",\n      \"shape_guessed\": false,\n      \"lon\": 7.6703472,\n      \"lat\": 45.0765874,\n      \"h\": 247.03,\n      \"h_source\": \"route\",\n      \"heading\": 296.8,\n      \"gps_bearing\": 180.0,\n      \"dist_m\": 11.7,\n      \"snapped\": true,\n      \"snap_offset_m\": 4.7,\n      \"gps_lon\": 7.67032,\n      \"gps_lat\": 45.07655,\n      \"fix_time\": \"2026-12-02T16:01:54Z\",\n      \"fix_epoch\": 1796227314,\n      \"age_s\": 28,\n      \"fleet\": {\n        \"category_id\": \"6002U\",\n        \"category\": \"T.P.I.R. BIDIREZIONALE\",\n        \"length_m\": 34.0,\n        \"capacity\": 197,\n        \"model\": \"tram_34m\"\n      }\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "id": "28a3fa87-9066-5d94-876a-9b550e6d06b3",
+          "name": "Route paths in 3D (GTFS shapes with heights)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transit/shapes?shape_id=4UAs04AL05",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transit",
+                "shapes"
+              ],
+              "query": [
+                {
+                  "key": "shape_id",
+                  "value": "4UAs04AL05",
+                  "description": "GTFS shape_id; repeat it or give a comma list (up to 100) (required)",
+                  "disabled": false
+                },
+                {
+                  "key": "tol",
+                  "value": "0.25",
+                  "description": "Simplification tolerance in metres (3D Douglas-Peucker) (default: 0.25)",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "The path a vehicle moves along: the GTFS shape, densified to 10 m, with the height of the\ndraped route curve `route_<shape_id>` in 3DCityDB (extended along the shape outside the Comune),\nthen simplified to `tol`. `coords` is flat `[lon, lat, h, ...]`; `d[i]` is the distance along\nthe shape at vertex i, in the same metres as `dist_m` of /transit/vehicles/live, so a viewer\ncan interpolate a vehicle between two fixes along the road. `h_source_m` says how many metres\nof the shape have each height source."
+          },
+          "response": [
+            {
+              "id": "803c17f5-4704-5ffe-96c4-f7fb6ccfdd33",
+              "name": "200 OK (shortened)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/transit/shapes?shape_id=4UAs04AL05",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "transit",
+                    "shapes"
+                  ],
+                  "query": [
+                    {
+                      "key": "shape_id",
+                      "value": "4UAs04AL05",
+                      "description": "GTFS shape_id; repeat it or give a comma list (up to 100) (required)",
+                      "disabled": false
+                    },
+                    {
+                      "key": "tol",
+                      "value": "0.25",
+                      "description": "Simplification tolerance in metres (3D Douglas-Peucker) (default: 0.25)",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The path a vehicle moves along: the GTFS shape, densified to 10 m, with the height of the\ndraped route curve `route_<shape_id>` in 3DCityDB (extended along the shape outside the Comune),\nthen simplified to `tol`. `coords` is flat `[lon, lat, h, ...]`; `d[i]` is the distance along\nthe shape at vertex i, in the same metres as `dist_m` of /transit/vehicles/live, so a viewer\ncan interpolate a vehicle between two fixes along the road. `h_source_m` says how many metres\nof the shape have each height source."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "content-type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"count\": 1,\n  \"missing\": [],\n  \"attribution\": \"Data source: GTT S.p.A. – Gruppo Torinese Trasporti (https://www.gtt.to.it)\",\n  \"shapes\": [\n    {\n      \"shape_id\": \"4UAs04AL05\",\n      \"length_m\": 10702.4,\n      \"d\": [\n        0.0,\n        101.33\n      ],\n      \"coords\": [\n        7.70815,\n        45.12901\n      ],\n      \"h_source_m\": {\n        \"route\": 10702.4\n      }\n    }\n  ]\n}"
             }
           ]
         }
@@ -1669,7 +2754,7 @@
   "variable": [
     {
       "key": "baseUrl",
-      "value": "http://localhost:8012",
+      "value": "http://130.192.238.11:8012",
       "type": "string"
     },
     {
@@ -1685,6 +2770,21 @@
     {
       "key": "series_id",
       "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "format",
+      "value": "geojson",
+      "type": "string"
+    },
+    {
+      "key": "clip_id",
+      "value": "9f715e60f9a564259920",
+      "type": "string"
+    },
+    {
+      "key": "layer",
+      "value": "buildings",
       "type": "string"
     }
   ]

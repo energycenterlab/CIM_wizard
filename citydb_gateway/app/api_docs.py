@@ -13,6 +13,7 @@ from pydantic import BaseModel
 EXAMPLE_GMLID = "b_83"
 EXAMPLE_BBOX = "7.7356,45.0474,7.7386,45.0504"
 EXAMPLE_FUNCTION = "residential building"
+EXAMPLE_CITYMODEL = "torino_dt_v2.5"
 EXAMPLE_LAYER = "torino"
 
 API_DESCRIPTION = """\
@@ -24,13 +25,14 @@ LoD3 windows, and Energy ADE content (thermal zones, thermal boundaries, constru
 Every route is under `/api/v1`, except `/health`. Interactive docs are at `/docs`.
 
 ## Selecting buildings
-`/buildings` and both export routes share three query parameters, combined with AND:
+`/buildings`, both export routes, `/eureca/contracts` and `/idf/contracts` share four query parameters, combined with AND:
 
 | Parameter | Meaning |
 |---|---|
 | `bbox` | `minLon,minLat,maxLon,maxLat` in EPSG:4326, e.g. `7.7356,45.0474,7.7386,45.0504` |
 | `gmlid` | Building gml:id, e.g. `b_83`. Repeat it for several: `?gmlid=b_83&gmlid=b_6` |
 | `function` | Exact building function: `residential building`, `office building`, `building for education and research` |
+| `citymodel` | gml:id of a CityModel stored in 3DCityDB, e.g. `torino_dt_v2.5` (all 52,003 buildings); `/meta` lists them |
 
 Exports are capped at **2,000 buildings** (500 with `validate=true`). A larger selection
 returns 413; whole-city exports belong to the 3DCityDB Importer/Exporter.
@@ -48,7 +50,7 @@ Errors are JSON: `{"detail": "<message>"}`.
 | 404 | Unknown gml:id, or the selection matches no building |
 | 413 | The selection or the upload is too large |
 | 422 | A parameter has the wrong type or is out of range |
-| 502 | The 3D web map is unreachable (visualizer routes) |
+| 502 | The 3D web map is unreachable (visualizer routes), or the GTT feed (transit routes) |
 | 503 | The database is unreachable (`/health`) |
 
 The API needs no authentication and never writes to the database.
@@ -61,6 +63,10 @@ TAGS: list[dict[str, str]] = [
     {"name": "validate", "description": "Offline validation of uploaded CityGML (XSD) and CityJSON files."},
     {"name": "visualizer", "description": "The 3DCityDB 3D web map: tile layer catalogue, viewer links and picked-object attributes."},
     {"name": "dynamizer", "description": "Dynamizer ADE time series: a city object's Dynamizers, one series (the SensorConnection target) and zones x times frames for the 3D viewer."},
+    {"name": "eureca", "description": "EuReCa simulator contracts: one JSON per building (site, zones, surfaces, constructions), paginated; page size is configurable per request and per deployment."},
+    {"name": "idf", "description": "EnergyPlus IDF converter contracts (citygml2idf middle layer): one JSON per building (zones, surfaces, windows, constructions, materials, neighbour shading), paginated, ready for the converter's IDF writer."},
+    {"name": "clip", "description": "Cut the whole city model (buildings, terrain, roads, railways, trees, street furniture, water, transit routes) to a polygon, as GeoJSON, CityJSON, CityGML or GLB."},
+    {"name": "transit", "description": "GTT public transport (non-commercial open data): live trams and buses from the GTFS-Realtime feed, snapped to their routes with heights from 3DCityDB, and the 3D route paths they move along."},
 ]
 
 
@@ -71,8 +77,9 @@ class ErrorDetail(BaseModel):
 _ERROR_TEXT = {
     400: "Malformed parameter",
     404: "Not found",
+    422: "Out of range, or the building has no valid EuReCa / IDF contract",
     413: "Selection or upload too large",
-    502: "3D web map unreachable",
+    502: "Upstream unreachable (3D web map, GTT feed)",
     503: "Database unreachable",
 }
 

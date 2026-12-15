@@ -1,0 +1,97 @@
+{
+ "city": {
+  "buildings": 52003,
+  "polygons": 2450194,
+  "stored_points": 12624765,
+  "interior_rings": 419,
+  "references": 10174152,
+  "geometry_bytes": 420478050,
+  "distinct_exact_per_building": 3022083,
+  "distinct_mm_per_building": 3013090,
+  "distinct_mm_citywide": 2897068,
+  "points_with_sub_mm_digits": 12537712,
+  "zone_polygons": 2458672,
+  "zone_points": 12720745,
+  "zone_geometry_bytes": 423183584,
+  "zone_identical_copies": 2450194,
+  "zone_copy_points": 12624765
+ },
+ "v4_real": {
+  "rows": 196718,
+  "polygon_rows": 98359,
+  "heap_bytes": 39618021,
+  "index_bytes_est": 57426582,
+  "indexes": "surface_geometry_pk, surface_geom_inx, surface_geom_parent_fkx, surface_geom_root_fkx, surface_geom_cityobj_fkx, surface_geom_solid_spx, surface_geom_spx"
+ },
+ "storage": {
+  "A": {
+   "data": 21610496,
+   "btree": 2949120,
+   "spatial": 5824512
+  },
+  "B": {
+   "data": 29736960,
+   "btree": 14884864,
+   "spatial": 491520
+  },
+  "C": {
+   "data": 4202496,
+   "btree": 65536,
+   "spatial": 491520
+  }
+ },
+ "sample": {
+  "buildings": 2000,
+  "polygons": 98359,
+  "stored_points": 507086,
+  "references": 408713,
+  "points_B_citywide": 120739,
+  "points_C_per_building": 120929
+ },
+ "reads": {
+  "A stored polygons": {
+   "check": [
+    98359.0,
+    13448787.0,
+    507086.0
+   ],
+   "one_building_ms": 0.05974,
+   "one_building_median_ms": 0.0485,
+   "one_building_max_ms": 0.231,
+   "all_2000_ms": 54.024
+  },
+  "B join + rebuild": {
+   "check": [
+    98359.0,
+    13448787.0,
+    507086.0
+   ],
+   "one_building_ms": 1.01458,
+   "one_building_median_ms": 0.657,
+   "one_building_max_ms": 5.373,
+   "all_2000_ms": 1256.72
+  },
+  "C arrays + rebuild": {
+   "check": [
+    98359.0,
+    13448787.0,
+    507086.0
+   ],
+   "one_building_ms": 0.40124,
+   "one_building_median_ms": 0.2595,
+   "one_building_max_ms": 2.286,
+   "all_2000_ms": 670.827
+  },
+  "C arrays, no rebuild": {
+   "check": [
+    2000.0,
+    362787.0,
+    802177.0
+   ],
+   "one_building_ms": 0.025160000000000002,
+   "one_building_median_ms": 0.020999999999999998,
+   "one_building_max_ms": 0.053,
+   "all_2000_ms": 7.961
+  }
+ }
+}

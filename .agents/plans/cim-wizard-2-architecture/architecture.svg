@@ -1,0 +1,289 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2400 1482" width="2400" height="1482" font-family="Noto Sans, DejaVu Sans, sans-serif">
+<title>cim_wizard_2 architecture</title>
+<rect width="2400" height="1482" fill="#FFFFFF"/>
+<rect x="16" y="16" width="2368" height="496" rx="40" fill="#DCD0F0" stroke="#9E8BCB" stroke-width="2" />
+<text x="61.0" y="264.0" font-size="30" fill="#1F2333" text-anchor="middle" transform="rotate(-90 61.0 264.0)">Feature calculator</text>
+<text x="97.0" y="264.0" font-size="30" fill="#1F2333" text-anchor="middle" transform="rotate(-90 97.0 264.0)">modules</text>
+<rect x="110" y="30" width="1530" height="468" rx="36" fill="#CDF3DC" stroke="#68BD8B" stroke-width="2" />
+<text x="144" y="70" font-size="28" fill="#1F2333" text-anchor="start">Integrated feature calculators</text>
+<rect x="134" y="84" width="1482" height="62" rx="6" fill="#18703C" stroke="#18703C" stroke-width="2" />
+<text x="150" y="110" font-size="21" font-weight="700" fill="#FFFFFF" text-anchor="start">BaseCalculator</text>
+<text x="321.4475" y="110" font-size="17" fill="#FFFFFF" text-anchor="start">frozen dataclass · run() → StepResult · apply_step() fills only nulls · describe() → catalogue · version</text>
+<text x="150" y="134" font-size="16" fill="#D7F5E2" text-anchor="start">every method: @calculator_method(requires, params, cost) · @parallelizable(split, merge, halo) · writes value + __method + __run</text>
+<line x1="377.0" y1="174" x2="377.0" y2="158" stroke="#18703C" stroke-width="2.5"/>
+<path d="M368.0 158 L386.0 158 L377.0 147 Z" fill="#CDF3DC" stroke="#18703C" stroke-width="2.5"/>
+<text x="377.0" y="192" font-size="19" font-weight="700" fill="#18703C" text-anchor="middle">Geometric calculators</text>
+<rect x="134" y="202" width="486" height="40" rx="4" fill="#36C46B" stroke="#1E8F4C" stroke-width="1.5" />
+<text x="146" y="229" font-size="18" font-weight="700" fill="#0F2E1B" text-anchor="start">Footprint</text>
+<rect x="244.67874999999998" y="209" width="89.54765625" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="289.452578125" y="227.4" font-size="15" fill="#0F2E1B" text-anchor="middle">1 gateway</text>
+<rect x="134" y="248" width="486" height="40" rx="4" fill="#36C46B" stroke="#1E8F4C" stroke-width="1.5" />
+<text x="146" y="275" font-size="18" font-weight="700" fill="#0F2E1B" text-anchor="start">Height</text>
+<rect x="244.67874999999998" y="255" width="96.80203125" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="293.079765625" y="272.86" font-size="13.5" fill="#0F2E1B" text-anchor="middle">1 DSM 10cm</text>
+<rect x="347.48078124999995" y="255" width="96.80203125" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="395.88179687499996" y="272.86" font-size="13.5" fill="#0F2E1B" text-anchor="middle">2 DSM 50cm</text>
+<rect x="450.2828125" y="255" width="91.34296875" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="495.95429687499995" y="272.86" font-size="13.5" fill="#0F2E1B" text-anchor="middle">3 municipal</text>
+<rect x="547.6257812499999" y="255" width="60.809765625" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="578.0306640624999" y="272.86" font-size="13.5" fill="#0F2E1B" text-anchor="middle">4 12 m</text>
+<rect x="134" y="294" width="486" height="40" rx="4" fill="#36C46B" stroke="#1E8F4C" stroke-width="1.5" />
+<text x="146" y="321" font-size="18" font-weight="700" fill="#0F2E1B" text-anchor="start">Storeys</text>
+<rect x="244.67874999999998" y="301" width="89.54765625" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="289.452578125" y="319.4" font-size="15" fill="#0F2E1B" text-anchor="middle">1 gateway</text>
+<rect x="340.22640624999997" y="301" width="108.03046875" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="394.24164062499995" y="319.4" font-size="15" fill="#0F2E1B" text-anchor="middle">2 dbgt floors</text>
+<rect x="454.256875" y="301" width="114.04453125" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="511.27914062499997" y="319.4" font-size="15" fill="#0F2E1B" text-anchor="middle">3 from height</text>
+<rect x="134" y="340" width="486" height="40" rx="4" fill="#36C46B" stroke="#1E8F4C" stroke-width="1.5" />
+<text x="146" y="367" font-size="18" font-weight="700" fill="#0F2E1B" text-anchor="start">Volume</text>
+<rect x="244.67874999999998" y="347" width="222.0140625" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="355.68578125" y="365.4" font-size="15" fill="#0F2E1B" text-anchor="middle">1 footprint × height × storeys</text>
+<rect x="134" y="386" width="486" height="40" rx="4" fill="none" stroke="#1E8F4C" stroke-width="1.5" stroke-dasharray="7 5" />
+<text x="377.0" y="412" font-size="16" font-style="italic" fill="#18703C" text-anchor="middle">later: Roof · Wall · Opening · Schedule</text>
+<line x1="875.0" y1="174" x2="875.0" y2="158" stroke="#18703C" stroke-width="2.5"/>
+<path d="M866.0 158 L884.0 158 L875.0 147 Z" fill="#CDF3DC" stroke="#18703C" stroke-width="2.5"/>
+<text x="875.0" y="192" font-size="19" font-weight="700" fill="#18703C" text-anchor="middle">Energetic calculators</text>
+<rect x="632" y="202" width="486" height="40" rx="4" fill="#36C46B" stroke="#1E8F4C" stroke-width="1.5" />
+<text x="644" y="229" font-size="18" font-weight="700" fill="#0F2E1B" text-anchor="start">Use</text>
+<rect x="779.01625" y="209" width="151.97578125" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="855.004140625" y="227.4" font-size="15" fill="#0F2E1B" text-anchor="middle">1 gateway function</text>
+<rect x="936.9920312500001" y="209" width="123.1640625" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="998.5740625000001" y="227.4" font-size="15" fill="#0F2E1B" text-anchor="middle">2 dbgt landuse</text>
+<rect x="632" y="248" width="486" height="40" rx="4" fill="#36C46B" stroke="#1E8F4C" stroke-width="1.5" />
+<text x="644" y="275" font-size="18" font-weight="700" fill="#0F2E1B" text-anchor="start">Period</text>
+<rect x="779.01625" y="255" width="124.1671875" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="841.09984375" y="273.4" font-size="15" fill="#0F2E1B" text-anchor="middle">1 gateway year</text>
+<rect x="909.1834375000001" y="255" width="110.7" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="964.5334375000001" y="273.4" font-size="15" fill="#0F2E1B" text-anchor="middle">2 dbgt epoch</text>
+<rect x="632" y="294" width="486" height="40" rx="4" fill="#36C46B" stroke="#1E8F4C" stroke-width="1.5" />
+<text x="644" y="321" font-size="18" font-weight="700" fill="#0F2E1B" text-anchor="start">SizeClass</text>
+<rect x="779.01625" y="301" width="122.34375" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="840.188125" y="319.4" font-size="15" fill="#0F2E1B" text-anchor="middle">1 storeys + use</text>
+<rect x="632" y="340" width="486" height="40" rx="4" fill="#36C46B" stroke="#1E8F4C" stroke-width="1.5" />
+<text x="644" y="367" font-size="18" font-weight="700" fill="#0F2E1B" text-anchor="start">Archetype</text>
+<rect x="779.01625" y="347" width="184.18828125" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="871.110390625" y="365.4" font-size="15" fill="#0F2E1B" text-anchor="middle">1 URBEM rules · seeded</text>
+<rect x="632" y="386" width="486" height="40" rx="4" fill="#36C46B" stroke="#1E8F4C" stroke-width="1.5" />
+<text x="644" y="413" font-size="18" font-weight="700" fill="#0F2E1B" text-anchor="start">EnergyProfile</text>
+<rect x="779.01625" y="393" width="92.38359375" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="825.208046875" y="411.4" font-size="15" fill="#0F2E1B" text-anchor="middle">1 quartiles</text>
+<rect x="877.3998437500001" y="393" width="143.8921875" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="949.3459375000001" y="411.4" font-size="15" fill="#0F2E1B" text-anchor="middle">2 catalogue mean</text>
+<line x1="1373.0" y1="174" x2="1373.0" y2="158" stroke="#18703C" stroke-width="2.5"/>
+<path d="M1364.0 158 L1382.0 158 L1373.0 147 Z" fill="#CDF3DC" stroke="#18703C" stroke-width="2.5"/>
+<text x="1373.0" y="192" font-size="19" font-weight="700" fill="#18703C" text-anchor="middle">Demographic calculators</text>
+<rect x="1130" y="202" width="486" height="40" rx="4" fill="#36C46B" stroke="#1E8F4C" stroke-width="1.5" />
+<text x="1142" y="229" font-size="18" font-weight="700" fill="#0F2E1B" text-anchor="start">CensusZone</text>
+<rect x="1263.679375" y="209" width="147.52734375" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="1337.443046875" y="227.4" font-size="15" fill="#0F2E1B" text-anchor="middle">1 census polygons</text>
+<rect x="1130" y="248" width="486" height="40" rx="4" fill="#36C46B" stroke="#1E8F4C" stroke-width="1.5" />
+<text x="1142" y="275" font-size="18" font-weight="700" fill="#0F2E1B" text-anchor="start">People</text>
+<rect x="1263.679375" y="255" width="215.0109375" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="1371.18484375" y="273.4" font-size="15" fill="#0F2E1B" text-anchor="middle">1 census share by floor area</text>
+<rect x="1130" y="294" width="486" height="40" rx="4" fill="#36C46B" stroke="#1E8F4C" stroke-width="1.5" />
+<text x="1142" y="321" font-size="18" font-weight="700" fill="#0F2E1B" text-anchor="start">Families</text>
+<rect x="1263.679375" y="301" width="215.0109375" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="1371.18484375" y="319.4" font-size="15" fill="#0F2E1B" text-anchor="middle">1 census share by floor area</text>
+<rect x="1130" y="340" width="486" height="40" rx="4" fill="#36C46B" stroke="#1E8F4C" stroke-width="1.5" />
+<text x="1142" y="367" font-size="18" font-weight="700" fill="#0F2E1B" text-anchor="start">Address</text>
+<rect x="1263.679375" y="347" width="197.1890625" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="1362.27390625" y="365.4" font-size="15" fill="#0F2E1B" text-anchor="middle">1 civic points · confidence</text>
+<rect x="134" y="438" width="1482" height="46" rx="4" fill="#BFEBD0" stroke="#1E8F4C" stroke-width="1.5" />
+<text x="150" y="468" font-size="18" font-weight="700" fill="#0F2E1B" text-anchor="start">Other city objects</text>
+<rect x="327.6121875" y="448" width="273.84375" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="464.5340625" y="466.4" font-size="15" fill="#0F2E1B" text-anchor="middle">Trees: 1 DSM canopy · 2 census class</text>
+<rect x="609.4559375" y="448" width="124.3359375" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="671.62390625" y="466.4" font-size="15" fill="#0F2E1B" text-anchor="middle">crown · species</text>
+<rect x="741.791875" y="448" width="313.846875" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="898.7153125" y="466.4" font-size="15" fill="#0F2E1B" text-anchor="middle">Street lamps: 1 DSM 10cm · 2 class default</text>
+<rect x="1063.63875" y="448" width="204.63046875" height="26" rx="13.0" fill="#FFFFFFCC" stroke="#1E8F4C66" stroke-width="1.5" />
+<text x="1165.9539843750001" y="466.4" font-size="15" fill="#0F2E1B" text-anchor="middle">Relief: DTM grid per chunk</text>
+<rect x="1656" y="30" width="728" height="468" rx="36" fill="#CDF3DC" stroke="#68BD8B" stroke-width="2" />
+<text x="1690" y="70" font-size="28" fill="#1F2333" text-anchor="start">External feature services</text>
+<rect x="1680" y="84" width="680" height="62" rx="6" fill="#18703C" stroke="#18703C" stroke-width="2" />
+<text x="1696" y="110" font-size="21" font-weight="700" fill="#FFFFFF" text-anchor="start">ExternalCalculator(BaseCalculator)</text>
+<text x="1696" y="134" font-size="16" fill="#D7F5E2" text-anchor="start">methods call a ServiceClient · own I/O lane · cached by fingerprint</text>
+<rect x="1792" y="330" width="560" height="100" rx="0" fill="#36C46B" stroke="#1E8F4C" stroke-width="1.5" />
+<text x="2072" y="388.0" font-size="22" font-weight="700" fill="#0F2E1B" text-anchor="middle">…</text>
+<text x="2072" y="412.0" font-size="16" fill="#0F2E1B" text-anchor="middle">more services, same contract</text>
+<rect x="1736" y="250" width="560" height="100" rx="0" fill="#36C46B" stroke="#1E8F4C" stroke-width="1.5" />
+<rect x="1742" y="256" width="548" height="88" rx="0" fill="none" stroke="#0F2E1B" stroke-width="1.2" stroke-dasharray="6 5" />
+<text x="2016" y="308.0" font-size="22" font-weight="700" fill="#0F2E1B" text-anchor="middle">Electric grid generator</text>
+<text x="2016" y="332.0" font-size="16" fill="#0F2E1B" text-anchor="middle">from_grid_generator · planned</text>
+<rect x="1680" y="170" width="560" height="100" rx="0" fill="#36C46B" stroke="#1E8F4C" stroke-width="1.5" />
+<text x="1960" y="218.0" font-size="22" font-weight="700" fill="#0F2E1B" text-anchor="middle">PV estimator</text>
+<text x="1960" y="242.0" font-size="16" fill="#0F2E1B" text-anchor="middle">from_solar_api · rooftop PV area and yield</text>
+<g transform="translate(0,56)">
+<rect x="16" y="472" width="1864" height="84" rx="30" fill="#D3ECF7" stroke="#78B4D3" stroke-width="2" />
+<text x="44" y="506" font-size="24" font-weight="700" fill="#1F2333" text-anchor="start">Application layer</text>
+<text x="44" y="534" font-size="16" fill="#3F4659" text-anchor="start">FastAPI :8013 · writes rows, never computes</text>
+<rect x="470" y="499" width="172.2375" height="32" rx="16.0" fill="#FFFFFF" stroke="#78B4D3" stroke-width="1.5" />
+<text x="556.11875" y="520.76" font-size="16" fill="#1F2333" text-anchor="middle">catalogue · pipelines</text>
+<rect x="652.2375" y="499" width="76.8475" height="32" rx="16.0" fill="#FFFFFF" stroke="#78B4D3" stroke-width="1.5" />
+<text x="690.66125" y="520.76" font-size="16" fill="#1F2333" text-anchor="middle">batches</text>
+<rect x="739.0849999999999" y="499" width="59.8725" height="32" rx="16.0" fill="#FFFFFF" stroke="#78B4D3" stroke-width="1.5" />
+<text x="769.0212499999999" y="520.76" font-size="16" fill="#1F2333" text-anchor="middle">scans</text>
+<rect x="808.9575" y="499" width="113.92" height="32" rx="16.0" fill="#FFFFFF" stroke="#78B4D3" stroke-width="1.5" />
+<text x="865.9175" y="520.76" font-size="16" fill="#1F2333" text-anchor="middle">plans · check</text>
+<rect x="932.8774999999999" y="499" width="150.43" height="32" rx="16.0" fill="#FFFFFF" stroke="#78B4D3" stroke-width="1.5" />
+<text x="1008.0925" y="520.76" font-size="16" fill="#1F2333" text-anchor="middle">preview · approve</text>
+<rect x="1093.3075" y="499" width="117.7725" height="32" rx="16.0" fill="#FFFFFF" stroke="#78B4D3" stroke-width="1.5" />
+<text x="1152.19375" y="520.76" font-size="16" fill="#1F2333" text-anchor="middle">runs · control</text>
+<rect x="1221.08" y="499" width="175.12" height="32" rx="16.0" fill="#FFFFFF" stroke="#78B4D3" stroke-width="1.5" />
+<text x="1308.6399999999999" y="520.76" font-size="16" fill="#1F2333" text-anchor="middle">pool · queues · cache</text>
+<rect x="1406.1999999999998" y="499" width="166.2575" height="32" rx="16.0" fill="#FFFFFF" stroke="#78B4D3" stroke-width="1.5" />
+<text x="1489.32875" y="520.76" font-size="16" fill="#1F2333" text-anchor="middle">SSE events · metrics</text>
+<rect x="16" y="572" width="1864" height="372" rx="40" fill="#F8CCCC" stroke="#D58C8C" stroke-width="2" />
+<text x="61.0" y="758.0" font-size="30" fill="#1F2333" text-anchor="middle" transform="rotate(-90 61.0 758.0)">Core</text>
+<text x="97.0" y="758.0" font-size="30" fill="#1F2333" text-anchor="middle" transform="rotate(-90 97.0 758.0)">cim_wizard_2</text>
+<rect x="110" y="588" width="1190" height="112" rx="6" fill="#FBB36A" stroke="#C9813C" stroke-width="2" />
+<text x="128" y="622" font-size="23" font-weight="700" fill="#1F2333" text-anchor="start">Batch orchestrator</text>
+<text x="128" y="648" font-size="16" fill="#3F4659" text-anchor="start">batches similar work</text>
+<text x="128" y="672" font-size="16" fill="#3F4659" text-anchor="start">by the server’s power</text>
+<rect x="352" y="598" width="214" height="92" rx="10" fill="#FFF4E6" stroke="#C9813C" stroke-width="1.5" />
+<text x="459.0" y="625" font-size="18" font-weight="700" fill="#1F2333" text-anchor="middle">Scanner</text>
+<text x="459.0" y="650" font-size="14.5" fill="#3F4659" text-anchor="middle">cores · RAM · data coverage</text>
+<text x="459.0" y="671" font-size="14.5" fill="#3F4659" text-anchor="middle">method time &amp; memory</text>
+<path d="M569 644 L585 644" stroke="#C9813C" stroke-width="3"/><path d="M581 638 L588 644 L581 650 Z" fill="#C9813C"/>
+<rect x="588" y="598" width="214" height="92" rx="10" fill="#FFF4E6" stroke="#C9813C" stroke-width="1.5" />
+<text x="695.0" y="625" font-size="18" font-weight="700" fill="#1F2333" text-anchor="middle">Planner</text>
+<text x="695.0" y="650" font-size="14.5" fill="#3F4659" text-anchor="middle">chunk level L1 / L2</text>
+<text x="695.0" y="671" font-size="14.5" fill="#3F4659" text-anchor="middle">mode · threads · mem_mb</text>
+<path d="M805 644 L821 644" stroke="#C9813C" stroke-width="3"/><path d="M817 638 L824 644 L817 650 Z" fill="#C9813C"/>
+<rect x="824" y="598" width="214" height="92" rx="10" fill="#FFF4E6" stroke="#C9813C" stroke-width="1.5" />
+<text x="931.0" y="625" font-size="18" font-weight="700" fill="#1F2333" text-anchor="middle">Task scan</text>
+<text x="931.0" y="650" font-size="14.5" fill="#3F4659" text-anchor="middle">coverage → chain per chunk</text>
+<text x="931.0" y="671" font-size="14.5" fill="#3F4659" text-anchor="middle">cached · shared · new</text>
+<path d="M1041 644 L1057 644" stroke="#C9813C" stroke-width="3"/><path d="M1053 638 L1060 644 L1053 650 Z" fill="#C9813C"/>
+<rect x="1060" y="598" width="214" height="92" rx="10" fill="#FFF4E6" stroke="#C9813C" stroke-width="1.5" />
+<text x="1167.0" y="625" font-size="18" font-weight="700" fill="#1F2333" text-anchor="middle">Preview</text>
+<text x="1167.0" y="650" font-size="14.5" fill="#3F4659" text-anchor="middle">grouped jobs, estimate;</text>
+<text x="1167.0" y="671" font-size="14.5" fill="#3F4659" text-anchor="middle">user approves → run</text>
+<rect x="110" y="712" width="1190" height="112" rx="6" fill="#FF6F6F" stroke="#C64A4A" stroke-width="2" />
+<text x="128" y="746" font-size="23" font-weight="700" fill="#1F2333" text-anchor="start">Pipeline orchestrator</text>
+<text x="128" y="772" font-size="16" fill="#3F4659" text-anchor="start">Snakemake 9.27.2 · a DAG per batch</text>
+<text x="128" y="796" font-size="16" fill="#3F4659" text-anchor="start">chains calculator methods</text>
+<text x="440" y="744" font-size="17" font-weight="700" fill="#1F2333" text-anchor="start">rules see only manifests {key, rows, sha}: “fake” input and output files</text>
+<text x="440" y="770" font-size="16" fill="#1F2333" text-anchor="start">a step gets its data by key, passes its result to the step store, to the next step</text>
+<text x="440" y="792" font-size="16" fill="#1F2333" text-anchor="start">in the same job, or at the end to the 3DCityDB · reruns only what changed · dry run → preview</text>
+<rect x="440" y="800" width="163.795234375" height="22" rx="11.0" fill="#FFFFFFD9" stroke="#C64A4A" stroke-width="1.5" />
+<text x="521.8976171875" y="816.22" font-size="14.5" fill="#1F2333" text-anchor="middle">cimw executor plugin</text>
+<rect x="611.7952343750001" y="800" width="148.946328125" height="22" rx="11.0" fill="#FFFFFFD9" stroke="#C64A4A" stroke-width="1.5" />
+<text x="686.2683984375001" y="816.22" font-size="14.5" fill="#1F2333" text-anchor="middle">cimw logger plugin</text>
+<rect x="768.7415625000001" y="800" width="215.4175" height="22" rx="11.0" fill="#FFFFFFD9" stroke="#C64A4A" stroke-width="1.5" />
+<text x="876.4503125000001" y="816.22" font-size="14.5" fill="#1F2333" text-anchor="middle">group: cheap steps → one job</text>
+<rect x="110" y="836" width="1190" height="96" rx="6" fill="#D7A2D3" stroke="#A26C9F" stroke-width="2" />
+<text x="128" y="870" font-size="23" font-weight="700" fill="#1F2333" text-anchor="start">Execution</text>
+<text x="128" y="896" font-size="16" fill="#3F4659" text-anchor="start">supervisor · warm worker pool</text>
+<text x="440" y="866" font-size="16.5" fill="#1F2333" text-anchor="start">Postgres job queue: leases · retries + dead letters · fair share · I/O lane per service</text>
+<text x="440" y="890" font-size="16.5" fill="#1F2333" text-anchor="start">one budget of slots and MB for every batch · a fork per job (~20 ms) · parallel.Runner inside</text>
+<text x="440" y="914" font-size="16.5" fill="#1F2333" text-anchor="start">pause · resize · cancel · timeouts · watchdog · cost per job → performance DB · events → Kafka</text>
+<rect x="1316" y="588" width="548" height="344" rx="8" fill="#D2E2FA" stroke="#86A8DA" stroke-width="2" />
+<text x="1590" y="620" font-size="23" font-weight="700" fill="#1F2333" text-anchor="middle">Utilities</text>
+<rect x="1336" y="634" width="508" height="41" rx="4" fill="#EAF1FD" stroke="#86A8DA" stroke-width="1.2" />
+<text x="1590" y="661" font-size="17" fill="#1F2333" text-anchor="middle">Catalogue · pipeline library (YAML)</text>
+<rect x="1336" y="683" width="508" height="41" rx="4" fill="#EAF1FD" stroke="#86A8DA" stroke-width="1.2" />
+<text x="1590" y="710" font-size="17" fill="#1F2333" text-anchor="middle">Registry · resolver · chain ids</text>
+<rect x="1336" y="732" width="508" height="41" rx="4" fill="#EAF1FD" stroke="#86A8DA" stroke-width="1.2" />
+<text x="1590" y="759" font-size="17" fill="#1F2333" text-anchor="middle">Adapters: HTTP clients, the only I/O</text>
+<rect x="1336" y="781" width="508" height="41" rx="4" fill="#EAF1FD" stroke="#86A8DA" stroke-width="1.2" />
+<text x="1590" y="808" font-size="17" fill="#1F2333" text-anchor="middle">Step store and cache, by fingerprint</text>
+<rect x="1336" y="830" width="508" height="41" rx="4" fill="#EAF1FD" stroke="#86A8DA" stroke-width="1.2" />
+<text x="1590" y="857" font-size="17" fill="#1F2333" text-anchor="middle">Data contracts (pandera)</text>
+<rect x="1336" y="879" width="508" height="41" rx="4" fill="#EAF1FD" stroke="#86A8DA" stroke-width="1.2" />
+<text x="1590" y="906" font-size="17" fill="#1F2333" text-anchor="middle">Monitor: psutil · Prometheus · logs</text>
+<rect x="1896" y="472" width="488" height="472" rx="36" fill="#F8F2D9" stroke="#C9BB82" stroke-width="2" />
+<text x="1934" y="708" font-size="26" fill="#1F2333" text-anchor="middle" transform="rotate(-90 1934 708)">Representation layer</text>
+<rect x="1962" y="488" width="404" height="236" rx="30" fill="#DCE8FB" stroke="#86A8DA" stroke-width="1.5" />
+<text x="2164" y="528" font-size="22" font-weight="700" fill="#1F2333" text-anchor="middle">UI · ui/cim_wizard_2</text>
+<text x="2164" y="562" font-size="17" fill="#1F2333" text-anchor="middle">React Flow graphs</text>
+<text x="2164" y="594" font-size="17" fill="#1F2333" text-anchor="middle">pipeline editor · batch builder</text>
+<text x="2164" y="626" font-size="17" fill="#1F2333" text-anchor="middle">plan · preview · approve</text>
+<text x="2164" y="658" font-size="17" fill="#1F2333" text-anchor="middle">run monitor · dead jobs</text>
+<text x="2164" y="690" font-size="17" fill="#1F2333" text-anchor="middle">results · dry-run counts</text>
+<rect x="1962" y="736" width="404" height="92" rx="30" fill="#DCE8FB" stroke="#86A8DA" stroke-width="1.5" />
+<text x="2164" y="774" font-size="21" font-weight="700" fill="#1F2333" text-anchor="middle">Cesium visualizer</text>
+<text x="2164" y="804" font-size="16" fill="#1F2333" text-anchor="middle">:28000 · 3D Tiles · Dynamizers</text>
+<rect x="1962" y="840" width="404" height="92" rx="30" fill="#DCE8FB" stroke="#86A8DA" stroke-width="1.5" stroke-dasharray="8 6" />
+<text x="2164" y="878" font-size="21" font-weight="700" fill="#1F2333" text-anchor="middle">Grafana (later)</text>
+<text x="2164" y="908" font-size="16" fill="#1F2333" text-anchor="middle">dashboards on /metrics</text>
+</g>
+<rect x="16" y="1016" width="2368" height="60" rx="30" fill="#2F3542" stroke="#1E232D" stroke-width="2" />
+<text x="44" y="1054" font-size="22" font-weight="700" fill="#FFFFFF" text-anchor="start">Event bus · Apache Kafka (KRaft)</text>
+<rect x="423.9325" y="1032" width="119.8375" height="30" rx="15.0" fill="#3E4656" stroke="#8C96AA" stroke-width="1.5" />
+<text x="483.85125" y="1052.76" font-size="16" fill="#F1F3F7" text-anchor="middle">cimw.batches</text>
+<rect x="553.77" y="1032" width="92.3025" height="30" rx="15.0" fill="#3E4656" stroke="#8C96AA" stroke-width="1.5" />
+<text x="599.92125" y="1052.76" font-size="16" fill="#F1F3F7" text-anchor="middle">cimw.jobs</text>
+<rect x="656.0725" y="1032" width="116.83" height="30" rx="15.0" fill="#3E4656" stroke="#8C96AA" stroke-width="1.5" />
+<text x="714.4875" y="1052.76" font-size="16" fill="#F1F3F7" text-anchor="middle">cimw.metrics</text>
+<rect x="782.9025" y="1032" width="111.4225" height="30" rx="15.0" fill="#3E4656" stroke="#8C96AA" stroke-width="1.5" />
+<text x="838.61375" y="1052.76" font-size="16" fill="#F1F3F7" text-anchor="middle">cimw.results</text>
+<rect x="904.325" y="1032" width="150.22" height="30" rx="15.0" fill="#3E4656" stroke="#8C96AA" stroke-width="1.5" />
+<text x="979.4350000000001" y="1052.76" font-size="16" fill="#F1F3F7" text-anchor="middle">datalake.datasets</text>
+<rect x="1064.545" y="1032" width="130.67000000000002" height="30" rx="15.0" fill="#3E4656" stroke="#8C96AA" stroke-width="1.5" />
+<text x="1129.88" y="1052.76" font-size="16" fill="#F1F3F7" text-anchor="middle">citydb.changes</text>
+<text x="2356" y="1054" font-size="16" fill="#C9D0DC" text-anchor="end">outbox → relay → SSE · cache invalidator · Cesium builder · Solar API</text>
+<g transform="translate(0,132)">
+<rect x="16" y="960" width="2368" height="140" rx="36" fill="#E8EAEF" stroke="#A6ADBC" stroke-width="2" />
+<text x="57.0" y="1030.0" font-size="22" fill="#1F2333" text-anchor="middle" transform="rotate(-90 57.0 1030.0)">Services</text>
+<text x="85.0" y="1030.0" font-size="22" fill="#1F2333" text-anchor="middle" transform="rotate(-90 85.0 1030.0)">outside</text>
+<rect x="110.0" y="976" width="443.6" height="108" rx="14" fill="#FFFFFF" stroke="#A6ADBC" stroke-width="1.8" />
+<text x="331.8" y="1008" font-size="20" font-weight="700" fill="#1F2333" text-anchor="middle">citydb_gateway :8012</text>
+<text x="331.8" y="1038" font-size="16" fill="#3F4659" text-anchor="middle">the only door to the 3DCityDB</text>
+<text x="331.8" y="1064" font-size="16" fill="#3F4659" text-anchor="middle">read · attribute write · count · index</text>
+<rect x="567.6" y="976" width="443.6" height="108" rx="14" fill="#FFFFFF" stroke="#A6ADBC" stroke-width="1.8" />
+<text x="789.4000000000001" y="1008" font-size="20" font-weight="700" fill="#1F2333" text-anchor="middle">datalake gateway :8008</text>
+<text x="789.4000000000001" y="1038" font-size="16" fill="#3F4659" text-anchor="middle">datasets: paged, bbox, coverage</text>
+<text x="789.4000000000001" y="1064" font-size="16" fill="#3F4659" text-anchor="middle">COG rasters by signed URL</text>
+<rect x="1025.2" y="976" width="443.6" height="108" rx="14" fill="#FFFFFF" stroke="#A6ADBC" stroke-width="1.8" />
+<text x="1247.0" y="1008" font-size="20" font-weight="700" fill="#1F2333" text-anchor="middle">Solar API · PV</text>
+<text x="1247.0" y="1038" font-size="16" fill="#3F4659" text-anchor="middle">GRASS / Actinia on eclab3</text>
+<text x="1247.0" y="1064" font-size="16" fill="#3F4659" text-anchor="middle">rooftop PV potential</text>
+<rect x="1482.8000000000002" y="976" width="443.6" height="108" rx="14" fill="#FFFFFF" stroke="#A6ADBC" stroke-width="1.8" stroke-dasharray="8 6" />
+<text x="1704.6000000000001" y="1008" font-size="20" font-weight="700" fill="#1F2333" text-anchor="middle">Electric grid generator</text>
+<text x="1704.6000000000001" y="1038" font-size="16" fill="#3F4659" text-anchor="middle">Torino substations, feeders</text>
+<text x="1704.6000000000001" y="1064" font-size="16" fill="#3F4659" text-anchor="middle">planned service</text>
+<rect x="1940.4" y="976" width="443.6" height="108" rx="14" fill="#FFFFFF" stroke="#A6ADBC" stroke-width="1.8" />
+<text x="2162.2000000000003" y="1008" font-size="20" font-weight="700" fill="#1F2333" text-anchor="middle">Simulators · co-simulation</text>
+<text x="2162.2000000000003" y="1038" font-size="16" fill="#3F4659" text-anchor="middle">EUReCA · EnergyPlus · mosaik</text>
+<text x="2162.2000000000003" y="1064" font-size="16" fill="#3F4659" text-anchor="middle">read results from the 3DCityDB</text>
+<rect x="16" y="1116" width="2368" height="218" rx="40" fill="#E4F1E7" stroke="#97C3A1" stroke-width="2" />
+<text x="59.0" y="1225.0" font-size="26" fill="#1F2333" text-anchor="middle" transform="rotate(-90 59.0 1225.0)">Data source</text>
+<text x="91.0" y="1225.0" font-size="26" fill="#1F2333" text-anchor="middle" transform="rotate(-90 91.0 1225.0)">layer</text>
+<path d="M126 1150 L126 1302 A160.0 18 0 0 0 446 1302 L446 1150" fill="#CB9CD5" stroke="#8A5C98" stroke-width="2"/>
+<ellipse cx="286.0" cy="1150" rx="160.0" ry="18" fill="#DDBDE4" stroke="#8A5C98" stroke-width="2"/>
+<text x="286.0" y="1198" font-size="21" font-weight="700" fill="#1F2333" text-anchor="middle">3DCityDB 4.4</text>
+<text x="286.0" y="1225" font-size="16" fill="#1F2333" text-anchor="middle">PostGIS :65432</text>
+<text x="286.0" y="1252" font-size="15.5" fill="#1F2333" text-anchor="middle">city model · 52,003 buildings</text>
+<text x="286.0" y="1279" font-size="15.5" fill="#1F2333" text-anchor="middle">results as cimw2_ attributes</text>
+<path d="M462 1150 L462 1302 A160.0 18 0 0 0 782 1302 L782 1150" fill="#CB9CD5" stroke="#8A5C98" stroke-width="2"/>
+<ellipse cx="622.0" cy="1150" rx="160.0" ry="18" fill="#DDBDE4" stroke="#8A5C98" stroke-width="2"/>
+<text x="622.0" y="1198" font-size="21" font-weight="700" fill="#1F2333" text-anchor="middle">semi_datawarehouse</text>
+<text x="622.0" y="1225" font-size="16" fill="#1F2333" text-anchor="middle">PostGIS :35432 + MinIO</text>
+<text x="622.0" y="1252" font-size="15.5" fill="#1F2333" text-anchor="middle">inputs: CSV, census, URBEM</text>
+<text x="622.0" y="1279" font-size="15.5" fill="#1F2333" text-anchor="middle">COG rasters: DSM 10/50 cm, DTM</text>
+<path d="M798 1150 L798 1302 A180.0 18 0 0 0 1158 1302 L1158 1150" fill="#D9A6C9" stroke="#8A5C98" stroke-width="2"/>
+<ellipse cx="978.0" cy="1150" rx="180.0" ry="18" fill="#DDBDE4" stroke="#8A5C98" stroke-width="2"/>
+<text x="978.0" y="1198" font-size="21" font-weight="700" fill="#1F2333" text-anchor="middle">Process &amp; performance DB</text>
+<text x="978.0" y="1225" font-size="16" fill="#1F2333" text-anchor="middle">cim_wizard_process · :15432</text>
+<text x="978.0" y="1252" font-size="15.5" fill="#1F2333" text-anchor="middle">queues · plans · lineage</text>
+<text x="978.0" y="1279" font-size="15.5" fill="#1F2333" text-anchor="middle">time and memory per method</text>
+<rect x="1196" y="1170" width="280" height="160" rx="10" fill="#EBD7EF" stroke="#8A5C98" stroke-width="2" />
+<rect x="1186" y="1160" width="280" height="160" rx="10" fill="#EBD7EF" stroke="#8A5C98" stroke-width="2" />
+<rect x="1176" y="1150" width="280" height="160" rx="10" fill="#CB9CD5" stroke="#8A5C98" stroke-width="2" />
+<text x="1316" y="1206" font-size="21" font-weight="700" fill="#1F2333" text-anchor="middle">Step store &amp; cache</text>
+<text x="1316" y="1234" font-size="16" fill="#1F2333" text-anchor="middle">Parquet by fingerprint</text>
+<text x="1316" y="1260" font-size="15.5" fill="#1F2333" text-anchor="middle">city index · DSM windows</text>
+<text x="1316" y="1286" font-size="15.5" fill="#1F2333" text-anchor="middle">every step’s result</text>
+<path d="M1570 1282 C1510 1282 1505 1217 1560 1212 C1555 1157 1640 1142 1680 1177 C1710 1127 1820 1137 1820 1187 C1900 1177 1930 1252 1870 1282 C1880 1332 1770 1342 1740 1312 C1700 1347 1600 1342 1570 1282 Z" fill="#DDBDE4" stroke="#8A5C98" stroke-width="2"/>
+<text x="1715" y="1220" font-size="21" font-weight="700" fill="#1F2333" text-anchor="middle">External data sources</text>
+<text x="1715" y="1248" font-size="16" fill="#1F2333" text-anchor="middle">OSM · ISTAT census · DBGT</text>
+<text x="1715" y="1274" font-size="16" fill="#1F2333" text-anchor="middle">DSM · EPW · GTFS</text>
+<text x="1715" y="1300" font-size="15.5" font-style="italic" fill="#3F4659" text-anchor="middle">→ ingest wizard</text>
+<path d="M2060 1322 L2060 1200 L1990 1200 L2180 1128 L2370 1200 L2300 1200 L2300 1322 Z" fill="#CB9CD5" stroke="#8A5C98" stroke-width="2"/>
+<text x="2180" y="1236" font-size="22" font-weight="700" fill="#1F2333" text-anchor="middle">User input</text>
+<text x="2180" y="1264" font-size="15.5" fill="#1F2333" text-anchor="middle">pipelines · batch YAML</text>
+<text x="2180" y="1288" font-size="15.5" fill="#1F2333" text-anchor="middle">plan edits · approve</text>
+</g>
+</svg>

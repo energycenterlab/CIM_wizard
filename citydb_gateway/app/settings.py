@@ -10,7 +10,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
@@ -45,6 +45,31 @@ class Settings(BaseSettings):
 
     LIST_MAX_LIMIT: int = Field(5000, gt=0)
     EXPORT_MAX_BUILDINGS: int = Field(2000, gt=0)
+    # EuReCa contracts (/eureca/contracts): contracts per page when `limit` is not given, and
+    # the most a client may ask for in one page. Each contract is ~50 surfaces, so keep
+    # the maximum modest.
+    EURECA_PAGE_SIZE_DEFAULT: int = Field(50, gt=0)
+    EURECA_PAGE_SIZE_MAX: int = Field(500, gt=0)
+    # The most building ids one POST /eureca/contracts may list.
+    EURECA_LIST_MAX: int = Field(10000, gt=0)
+    # EnergyPlus IDF contracts (/idf/contracts): the same three limits, plus the largest neighbour
+    # distance R (metres) a request may ask for. A contract holds every polygon of its building
+    # (and, with neighbours, the outside faces of the buildings within R), so pages stay smaller.
+    IDF_PAGE_SIZE_DEFAULT: int = Field(20, gt=0)
+    IDF_PAGE_SIZE_MAX: int = Field(200, gt=0)
+    IDF_LIST_MAX: int = Field(10000, gt=0)
+    IDF_NEIGHBOURS_MAX_M: float = Field(100.0, gt=0)
+    # Polygon clip (/clip/{format}): the largest polygon accepted, in km².
+    CLIP_MAX_AREA_KM2: float = Field(1.0, gt=0)
+    # Stored clips (/clip/glb, /clip/webmap): where they live and how long an unused one is kept.
+    # Empty = the container's temp dir. On the server it is the clip-cache volume (docker-compose.yml).
+    CLIP_CACHE_DIR: Path | None = None
+    CLIP_KEEP_HOURS: float = Field(168.0, gt=0)
+    # Importer/Exporter VIS layers the web-map link of a clip shows, as clip layer:VIS layer name.
+    CLIP_WEBMAP_LAYERS: str = (
+        "buildings:torino_v2.5,buildings:torino_windows_v2.4,vegetation:torino_trees_v2,"
+        "relief:torino_relief,roads:torino_roads,water:torino_water"
+    )
     UPLOAD_MAX_BYTES: int = Field(200 * 1024 * 1024, gt=0)
 
     # Area of use of the storage CRS (EPSG:32632, UTM 32N: 6°E–12°E, 0°N–84°N), as
@@ -57,6 +82,14 @@ class Settings(BaseSettings):
     # Public address of this gateway, used in links it hands out (CityJSON extension URL,
     # viewer thematic-data URL). Empty = derive from the request, which trusts the Host header.
     GATEWAY_PUBLIC_BASE_URL: str = ""
+
+    @model_validator(mode="after")
+    def _eureca_page_default_within_max(self) -> "Settings":
+        if self.EURECA_PAGE_SIZE_DEFAULT > self.EURECA_PAGE_SIZE_MAX:
+            raise ValueError("EURECA_PAGE_SIZE_DEFAULT must be <= EURECA_PAGE_SIZE_MAX")
+        if self.IDF_PAGE_SIZE_DEFAULT > self.IDF_PAGE_SIZE_MAX:
+            raise ValueError("IDF_PAGE_SIZE_DEFAULT must be <= IDF_PAGE_SIZE_MAX")
+        return self
 
     @field_validator("CITYDB_SCHEMA")
     @classmethod

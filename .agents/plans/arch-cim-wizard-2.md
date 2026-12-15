@@ -20,6 +20,9 @@ Decisions taken with the user on 2026-11-25:
 | City objects and pipelines | Every calculator declares an object type (`Building` in v1) and a family (geometric, energetic, demographic). Named pipelines in `config/pipelines/` are reusable goal sets (user's request of 2026-11-26). §18. |
 | Batch format | A batch lists several pipeline × scope entries. The scope is cut into chunks of whole census sections; every step runs per chunk (user's request of 2026-11-26). §19. |
 | Scan, then plan | Before a batch runs, cim_wizard_2 scans the server (cores, RAM, cgroup limits, gateway speed), the workload and each method's cost, and drafts an execution plan (chunk size, vectorised or split per step, workers, `mem_mb`). The user edits the plan; a check refuses an impossible one (user's request of 2026-11-26). §20–§21. |
+| Task scan and preview | Before a batch runs, every job gets a fingerprint; cached and shared jobs are skipped, cheap jobs of a chunk are grouped, and the user sees the preview, then approves (user's request of 2026-12-02). §24.4. |
+| Coverage, objects, events | Each method declares where its data exist; the task scan gives every chunk the chain its coverage allows; constants only as a labelled last method; chunks at two nested levels; trees, lamps and relief beside buildings; Kafka as the event bus (user's request of 2026-12-02). §25. |
+| Queues and cache | Queues stay in Postgres, hardened with leases, retries, dead letters, fair share and I/O lanes; a content-addressed step store caches every result; chunks are fixed per city so work is shared across batches; data contracts, lineage and crash tests (user's request of 2026-12-02). §24. |
 
 ## 1. Owner and read-only folders
 
@@ -122,7 +125,7 @@ Every calculator also declares `object_type = "Building"` and a `family` (§18).
 | Calculator | Family | Feature → columns | Methods, default order | Notebook source (cell) |
 |---|---|---|---|---|
 | `FootprintCalculator` | geometric | `footprint` → geometry, `area_m2`, `perimeter_m`, `n_corners` | `from_gateway` | `add_n_corners` env_gdf 147; areas via `core/geometry.py` |
-| `HeightCalculator` | geometric | `height` → `height_m` | `from_gateway_measured_height`, `from_dbgt_altezza`, `from_eave_minus_ground` | `buildings_with_height` env_gdf 135 |
+| `HeightCalculator` | geometric | `height` → `height_m` | `from_dsm_10cm`, `from_dsm_50cm` (§25.4), `from_gateway_measured_height`, `from_dbgt_altezza` (the municipality's heights), `from_eave_minus_ground`, `constant_12m` (estimate, last; §25.3) | `buildings_with_height` env_gdf 135 |
 | `StoreysCalculator` | geometric | `n_floors` | `from_gateway_storeys`, `from_dbgt_floor_string`, `from_height` (estimate, needs `storey_height_m`) | one of four parsers, see 5.2 |
 | `VolumeCalculator` | geometric | `gross_floor_area_m2`, `volume_m3` | `from_footprint_height_storeys` | new, two lines over `core/geometry.py` |
 | `UseCalculator` | energetic | `building_use` | `from_gateway_function`, `from_dbgt_landuse` | `building_type` env_gdf 162, `bdtre_use` env_gdf 191, `dbgt_use` address 24 |
@@ -184,6 +187,9 @@ exceptions and never calls `sys.exit`; `wildcard_constraints` are generated from
 catalogue; with the service, jobs go to the warm pool through `--executor cimw`, and without
 it `--executor local` runs the same rules.
 
+Since 2026-12-02 (§24.3): every rule's inputs and outputs are manifests; the data sits in the
+step store, addressed by fingerprint.
+
 ### 4.5 The application layer (`cim_wizard_2/api/`, FastAPI)
 
 | Route | Does |
@@ -205,8 +211,10 @@ it `--executor local` runs the same rules.
 | `POST /api/v1/scans` | Batch YAML → `scan_id`; a queued scan the supervisor runs (§20). `GET /api/v1/scans/{id}` returns capacity, workload and method profiles. |
 | `POST /api/v1/plans` | `{batch, scan_id}` → a drafted plan with estimates and the reason for every choice (§21). |
 | `PUT /api/v1/plans/{id}` · `POST /api/v1/plans/{id}/check` | Save the user's edit; check it and recompute the estimates. |
-| `POST /api/v1/plans/{id}/approve` | Freeze the plan and its chunk list (hashes stored) and queue the batch run. |
-| `GET /api/v1/pool` · `PUT /api/v1/pool` · `POST /api/v1/pool/pause`, `/resume` | The shared worker pool (§9, §23): budget in use, queued and running jobs; resize slots and MB; pause and resume claiming. |
+| `POST /api/v1/plans/{id}/preview` · `GET /api/v1/plans/{id}/preview` | Queue the task scan; read the preview: jobs cached, shared, new and grouped, with reasons and the estimate (§24.4). |
+| `POST /api/v1/plans/{id}/approve` | Freeze the plan, its chunk list and the preview (hashes stored) and queue the batch run. Takes an `Idempotency-Key`. |
+| `GET /api/v1/cache` · `GET /api/v1/jobs/dead` | Step store size and hit rates per method; dead jobs with their input keys, and a replay action (§24.5–§24.6). |
+| `GET /api/v1/pool` · `PUT /api/v1/pool` · `POST /api/v1/pool/pause`, `/resume` | The shared worker pool (§9, §23): budget in use, queued and running jobs, I/O lanes and their breaker state; resize slots and MB; pause and resume claiming. |
 | `POST /api/v1/runs/{run_id}/jobs/{job_id}/kill` | Cancel one queued or running job; the others go on. |
 
 Data lives in the run folder (immutable Parquet per step). Run, job, event and metric rows
@@ -332,7 +340,7 @@ pause, so L1 and L2 now share one pool.
 | Level | What runs in parallel | Who decides | Sized by |
 |---|---|---|---|
 | L1 batch | Several batches | `supervisor`: claims queued batches from Postgres (`FOR UPDATE SKIP LOCKED`), starts one Snakemake per batch in its own process group, with `--executor cimw --logger cimw`. Snakemake keeps the DAG and decides which jobs are ready; `--jobs` only caps how many it has queued at once. | `compute.yaml: max_runs` (Snakemake processes, about 100–300 MB each) |
-| L2 job | Ready jobs of every batch | The **warm pool**: one server-wide budget of slots and MB. It claims a ready job only if its `threads` and `mem_mb` fit what is free, highest priority first, and forks a child per job. A job whose output files are already queued or running for another batch is attached to that job, not run twice. | `pool_control` (slots, MB), set from the scan of the supervisor container; resizable live |
+| L2 job | Ready jobs of every batch | The **warm pool**: one server-wide budget of slots and MB. It claims a ready job only if its `threads` and `mem_mb` fit what is free, highest priority first, and forks a child per job. A job whose fingerprint is already stored is never queued; one whose fingerprint is queued or running for another batch is attached to that job (§24). Leases, retries, fair share and I/O lanes: §24.5. | `pool_control` (slots, MB), set from the scan of the supervisor container; resizable live |
 | L3 data | Row batches or tiles of one step | `parallel.Runner` (ProcessPool for cpu, threads for io) per the method's `@parallelizable` | the job's `threads` |
 
 **The pool** is its own single-threaded process in the supervisor container, started and
@@ -428,12 +436,15 @@ env_info_modeler/app1/
   cim_wizard_2/
     core/        geometry.py  functions/<domain>.py  calculators/*.py  registry.py  resolver.py
     parallel/    contracts.py (@parallelizable)  runner.py (Runner)
-    adapters/    sources/*.py  sinks/*.py  gateway_client.py  datalake_client.py   # the only I/O
+    adapters/    sources/*.py  sinks/*.py  gateway_client.py  datalake_client.py
+                 services/solar_client.py   # the only I/O
     pipeline/    Snakefile  step_runner.py (every rule body calls it)  manifests.py  reconcile.py
+    cache/       fingerprint.py  stepstore.py  eviction.py  contracts.py (pandera schemas)
     planning/    batch.py (batch model, chains)  stage0.py  chunks.py  scanner.py  profiles.py
-                 planner.py  plan_check.py
+                 planner.py  plan_check.py  taskscan.py (dry run, classes, grouping, preview)
     supervisor/  queue.py  launcher.py  sampler.py  main.py
-    pool/        main.py (warm parent, fork per job)  budget.py  watchdog.py
+    pool/        main.py (warm parent, fork per job)  budget.py  lanes.py (I/O lanes, breaker)
+                 leases.py  retry.py  watchdog.py
     plugins/     snakemake_executor_plugin_cimw/  snakemake_logger_plugin_cimw/   # installed with pip -e
     store/       models.py  migrations/   # schema cim_wizard_process: batches, scans, plans, runs,
                                           # jobs, pool_control, events, metrics, step_stats,
@@ -444,7 +455,7 @@ env_info_modeler/app1/
                  batches/example_torino.yaml
   tools/         extract_notebook_functions.py
   tests/
-  runs/          (gitignored)
+  runs/  cache/  (gitignored; volumes in compose)
   Dockerfile  docker-compose.yml  requirements.txt  README.md
 ```
 
@@ -573,24 +584,26 @@ plan: auto                                         # or the id of a plan the use
 **Two stages: stage 0 in the scan, stage 1 in Snakemake** (revised 2026-11-26, §23: a
 checkpoint hid every chunk job from the dry run, 2 jobs listed instead of 126).
 
-- **Stage 0, whole scope, once, run by the scan job (§20), not by Snakemake:**
-  - `read_index`: gmlid and footprint of every building in the union of the scopes, paged.
+- **Stage 0, once per city and gateway snapshot (§24.2), run by the scan job (§20), not by
+  Snakemake:**
+  - `read_index`: gmlid and footprint of every building of the city, paged.
   - `census_section`: the `CensusZoneCalculator`, vectorised over the whole scope (it is the
     grouping key, so it runs before chunking).
-- **Cutting the chunks, in the planner (§21):** sections ordered along a Hilbert curve of
-  their centroids, then cut into chunks of about the plan's `chunk_buildings`. Cheap
-  (milliseconds), so an edited chunk size is recut at check time. Approve freezes the chunk
-  list with the plan.
+- **Cutting the chunks, once per city (§24.2):** sections ordered along a Hilbert curve of
+  their centroids, then cut into fixed chunks of about `city_chunk_buildings` (2,000 for
+  Torino). A batch takes the chunks that touch its scopes. Approve freezes the chunk list with
+  the plan. (Until 2026-12-02 the planner cut chunks per batch; then no two batches could
+  share work.)
 - **Stage 1, per chunk, in Snakemake:** the Snakefile reads the frozen chunk list at parse
   time, so the DAG is static and the dry run lists every job. `read_chunk_sources` →
   `run_step` per fallback step → `resolve_feature` → `write_gateway` (per chunk and feature).
   `all` collects the receipts.
 
-**Manifests at the two ends of a chunk** (§23). The read rule writes the chunk's Parquet and a
-small manifest `{"rows", "sha"}`; the steps take the manifest as input, so a re-read of
-unchanged data reruns nothing (Snakemake compares files up to 1 MB by checksum). The write
-rule's receipt is that manifest, written only after the gateway has committed. Parquet stays
-between steps.
+**Manifests everywhere, data in the step store** (§24.3, replacing "manifests at the two ends"
+of 2026-11-26). Every rule reads and writes manifests `{"key", "rows", "sha", "schema"}`;
+Snakemake compares them by checksum, so unchanged data reruns nothing. The data is Parquet in
+the step store, by fingerprint. The write rule's receipt is its manifest, written only after
+the gateway has committed.
 
 **Why chunks are whole census sections.**
 
@@ -602,17 +615,17 @@ between steps.
 **Files.**
 
 ```
-scans/<scan_id>/index/{buildings,census_section}.parquet        # stage 0, in the scan
-runs/<batch_id>/index/{buildings,census_section,chunks}.parquet # copied at approve, hashes in the plan
-runs/<batch_id>/chunks/{chunk}/sources/{source}.parquet
-runs/<batch_id>/chunks/{chunk}/sources/{source}.json            # manifest: rows, sha
-runs/<batch_id>/chunks/{chunk}/features/{feature}@{chain}/{step}_{method}.parquet
-runs/<batch_id>/chunks/{chunk}/features/{feature}@{chain}.parquet
-runs/<batch_id>/chunks/{chunk}/published/{feature}@{entry}.json  # receipt after the commit: rows, sha, run
+cache/index/<city>/<snapshot>/{buildings,census_section,chunks}.parquet  # stage 0, once per city and snapshot
+cache/store/<key[:2]>/<key>.parquet                                     # every result, by fingerprint
+runs/<batch_id>/plan.yaml, preview.json                                 # frozen at approve
+runs/<batch_id>/chunks/{chunk}/sources/{source}.json                    # manifest: key, rows, sha, schema
+runs/<batch_id>/chunks/{chunk}/features/{feature}@{chain}/{step}_{method}.json
+runs/<batch_id>/chunks/{chunk}/features/{feature}@{chain}.json
+runs/<batch_id>/chunks/{chunk}/published/{entry}.json                   # receipt after the commit: rows, sha, run
 ```
 
-**Resume.** Finished chunks are kept. A resume may change modes, workers and concurrency, but
-not `chunk_buildings`: chunk ids would change and nothing could be reused. Before every run
+**Resume.** Finished chunks are kept. A resume may change modes, workers and concurrency; the
+chunks are fixed per city, so they do not change. Before every run
 and resume, the supervisor reconciles: a receipt whose rows the 3DCityDB does not hold (asked
 through the gateway's count route, W1) is removed, so that write runs again.
 
@@ -630,8 +643,9 @@ The API queues a scan and the supervisor runs it. Two reasons:
 | Workload | buildings per entry and in the union; input dataset sizes (manifests); fill rate of each source column (for example `year_of_construction` in 1,759 of 52,003 buildings), which gives the expected rows for every fallback step | gateway `/meta` and an index read, datalake manifests |
 | Method cost | per method version: seconds per 1,000 rows, MB per 1,000 rows, fixed MB | `method_profiles` (median of past `step_stats`); else a **probe** on one sample chunk (about 500 buildings); else the method's declared `cost` (cheap, medium, heavy) |
 
-The scan job also runs **stage 0** (§19): `read_index` and `census_section` over the union of
-the scopes, into `scans/<scan_id>/index/`. The planner cuts the chunks from it.
+The scan job also makes sure **stage 0** (§19) exists for the city and the current gateway
+snapshot: if `cache/index/<city>/<snapshot>/` is there, it is reused; otherwise `read_index`,
+`census_section` and the chunk cut run once.
 
 Every number in the scan says where it came from (measured now, history, probe, declared).
 The gateway has no count or light listing today: slice W3 adds
@@ -645,8 +659,8 @@ shows the reason next to the value.
 | Decision | Rule |
 |---|---|
 | Cores, RAM budget | the shared pool's budget (§9): slots = usable cores, MB = 80 % of available RAM, both from the scan; the plan estimates with what the pool has free, and says so |
-| Chunk size (`chunk_buildings`) | the largest size where the heaviest step's peak memory, times the parallel jobs, fits the RAM budget; with at least 2 chunks per core slot (load balance) and at least 2,000 buildings per chunk (keeps a city at hundreds of jobs, not thousands); rounded to whole sections |
-| Chunks | sections of the scan's stage 0 along a Hilbert curve of their centroids, cut at `chunk_buildings`; recut whenever the size is edited; frozen at approve, so Snakemake gets a static list (no checkpoint) |
+| Chunks | the city's fixed chunks (§24.2) that touch the batch's scopes; frozen at approve, so Snakemake gets a static list (no checkpoint). Parallel jobs per step = how many of its chunk peaks fit the RAM budget. A custom chunk size is allowed and shares nothing with other batches. |
+| Grouping | consecutive cheap steps of a chunk in one job; heavy steps alone; one write job per chunk and entry (§24.4) |
 | Mode per step | **vector**: one process on the whole chunk, for vectorised methods; **processes(k)**: `parallel.Runner` over a ProcessPool, for Python-loop methods over 30 s per chunk whose `@parallelizable` allows a split; **threads(k)**: read and write rules; **serial**: methods declared `SPLIT_NONE` |
 | Rule resources | `threads` = k; `mem_mb` = fixed MB + MB per 1,000 rows × expected rows × 1.3; a timeout per job (3 × the expected time, at least 60 s); the pool packs jobs into its budget by these numbers |
 | I/O | gateway page size; write calls of at most 5,000 rows; HTTP concurrency at most the gateway's limit |
@@ -657,7 +671,8 @@ shows the reason next to the value.
 
 ```yaml
 plan: {batch: torino_2026_11, scan: s_0042, cores: 14, ram_budget_gb: 40}
-chunks: {chunk_buildings: 4000, n_chunks: 14, unit: census_section, list: chunks.parquet, sha: 9c1e…}
+chunks: {city: torino, version: c2k-v1, n_chunks: 26, unit: census_section, list: chunks.parquet, sha: 9c1e…}
+preview: {jobs: 910, cached: 310, shared: 42, new: 558, jobs_after_grouping: 190}
 steps:
   height.from_gateway_measured_height: {mode: vector, threads: 1, mem_mb: 600}
   address.from_civic_points:           {mode: vector, threads: 1, mem_mb: 1500, halo_m: 30}
@@ -668,8 +683,8 @@ estimate: {wall_min: 11, peak_ram_gb: 23}
 
 (Numbers here are an illustration, not a measurement of eclab3.)
 
-**The user edits** cores, RAM budget, chunk size, per-step mode, workers and `mem_mb`, I/O
-concurrency, entry priorities and the write mode. `POST /plans/{id}/check` refuses:
+**The user edits** cores, RAM budget, per-step mode, workers and `mem_mb`, grouping, I/O
+concurrency, entry priorities and the write mode (and, with a warning, a custom chunk size). `POST /plans/{id}/check` refuses:
 
 - the parallel jobs' `mem_mb` above the RAM budget;
 - one job's `mem_mb` or `threads` above the pool's whole budget (the pool would never claim it);
@@ -679,8 +694,8 @@ concurrency, entry priorities and the write mode. `POST /plans/{id}/check` refus
 - a chunk smaller than one census section;
 - HTTP concurrency above the gateway's limit.
 
-Then it recomputes the estimates. Approve freezes the plan and its chunk list; the run records
-both hashes.
+Then it recomputes the estimates; the preview (§24.4) shows what will run. Approve freezes the
+plan, the chunk list and the preview; the run records their hashes.
 
 **Learn.** Every finished job's cost, recorded by the pool (wall time, CPU time, max RSS,
 rows), goes to `step_stats`. `method_profiles` is the
@@ -695,12 +710,14 @@ estimate against actual per step.
 | citydb_gateway (:8012) | Reads: meta, buildings by bbox, gmlid or function, detail, surfaces, CityGML/CityJSON export, validation, visualisation. New: the attribute write route and its count route for reconcile (W1), the light index for scans (W3). The only way cim_wizard_2 reaches the 3DCityDB. |
 | Warehouse + datalake gateway (:8008) | Keeps uploaded inputs as tagged datasets with manifests. Serves datasets with keyset paging and bbox (D1). The manifests give the scan its input sizes. |
 | cim_wizard_2 API (:8013) | Catalogue, pipeline library, batch validate, scans, plans (draft, edit, check, approve), runs and control, the pool's controls, SSE events, Prometheus metrics. Writes rows; never computes. |
-| Scanner and planner (`planning/`) | Measures capacity, I/O, workload and method cost; runs stage 0 (index, census sections) in the scan; cuts the chunks; drafts and checks plans. Library code: the supervisor runs scans, the API runs the planner (rules only, milliseconds). |
+| Batch orchestrator: scanner, planner, task scan (`planning/`) | Measures capacity, I/O, workload and method cost; makes sure the city's stage 0 and fixed chunks exist; drafts and checks plans; the task scan fingerprints every job, finds cached and shared ones, groups cheap ones and builds the preview. Library code: the supervisor runs scans and task scans, the API runs the planner (rules only, milliseconds). |
 | Supervisor (`cimw2-supervisor`) | Claims queued scans and batches; reconciles receipts with the 3DCityDB; starts Snakemake per batch in its own process group with `--executor cimw --logger cimw`; starts and watches the pool; heartbeat; psutil sampler; task control; moves the pool's job costs into `step_stats` and updates `method_profiles`. |
-| Snakemake (per batch) | Builds the static DAG from the batch, the plan and its chunk list; decides which jobs are ready, what is done and what reruns; hands ready jobs to the cimw executor and its events to the cimw logger; resume. Pinned at 9.27.2 with its interface packages. |
+| Snakemake (per batch) | Builds the static DAG from the batch, the plan and its chunk list; decides which jobs are ready, what is done and what reruns; sees only manifests; groups cheap jobs; hands ready jobs to the cimw executor (which checks the step store first) and its events to the cimw logger; the dry run behind the preview; resume. Pinned at 9.27.2 with its interface packages. |
 | Warm worker pool (`cimw2-pool`, in the supervisor container) | One budget of slots and MB for every batch; claims ready jobs that fit, by priority; forks a child per job (heavy libraries loaded once); attaches a job to an identical one already queued; pause, resize, cancel one job, timeouts, the memory watchdog; records wall, CPU and max RSS per job. `parallel.Runner` pools run inside a child. |
-| `cim_wizard_process` (CIM Wizard DB :15432) | Tables: batches, scans, plans, runs, jobs (also the pool's queue), pool_control, events, metrics (hypertable), step_stats, method_profiles. The queues (`SKIP LOCKED`), the history, the calibration source. |
-| UI (`ui/cim_wizard_2`) | Pipeline editor, batch builder, scan and plan view with editing and check, run monitor with the pool's controls, results and dry-run counts before publishing. |
+| `cim_wizard_process` (CIM Wizard DB :15432), the process and performance database | Tables: batches, scans, plans, previews, runs, jobs (also the pool's queue, with leases and attempts), pool_control, io_lanes, events, metrics (hypertable), step_stats, method_profiles, cache_entries, artifacts. The queues (`SKIP LOCKED`), the history, method costs (time, memory, CPU per method version), lineage. |
+| Step store (`cache/` volume) | Content-addressed Parquet: the city index, source reads and every step result, by fingerprint; LRU within `store_gb`. |
+| External feature services | Solar API (PV) on eclab3; later the electric grid generator. Called through `ServiceClient` adapters in their own I/O lanes (§24.8). |
+| UI (`ui/cim_wizard_2`) | Pipeline editor, batch builder, scan and plan view with editing and check, the preview (cached, shared, new, grouped) with Approve and run, run monitor with the pool's controls and dead jobs, results and dry-run counts before publishing. |
 
 ## 23. Snakemake: drawbacks, tests and fixes (2026-11-26, adopted)
 
@@ -714,8 +731,8 @@ plugins and the pool.
 up to `--max-checksum-file-size` (1 MB by default), a checksum. A rule may have no input (it reads the
 DB) and its output may be a manifest `{"rows": n, "sha": h}`. Because small files are compared by
 checksum, a rewritten manifest with the same bytes triggers nothing downstream; a new hash reruns the
-jobs after it. Use manifests at the two ends of a chunk (gateway read, gateway write); keep Parquet
-between steps.
+jobs after it. (Since 2026-12-02 every rule uses manifests and the data sits in the step store:
+§24.3.)
 
 | Drawback | Seen in the test | Proposed handling | Status |
 |---|---|---|---|
@@ -762,3 +779,310 @@ with `wait4`.
 
 **Still open:** a storage plugin whose `exists()` asks the DB (not tested; the reconcile step covers
 the same need for now); the plugins against Postgres (slice E1, in a test container) and on eclab3 (slice L1).
+
+## 24. Task scan, preview, queues, cache and stability (2026-12-02, adopted)
+
+The user asked on 2026-12-02 for three things: scan the tasks and batch similar ones; show the
+process to the user, then run; a stable, professional data pipeline with queues and a cache.
+This section adds them. It changes §4.4, §9, §19–§22 where they say otherwise.
+
+### 24.1 A flaw it fixes
+
+§9 and §23 said the pool attaches a job to an identical one of another batch by its output
+files. That could never happen: each batch writes under `runs/<batch_id>/`, and each batch
+cut its own chunks, so the same buildings sat in different chunks. Work is now identified by a
+fingerprint (24.3) over fixed chunks (24.2), not by paths.
+
+### 24.2 Fixed city-wide chunks
+
+- Stage 0 (the building index and census sections) runs once per city and gateway snapshot,
+  and its sections are cut once along a Hilbert curve into chunks of about
+  `city_chunk_buildings` (2,000 for Torino: about 26 chunks). Chunk ids are stable and
+  versioned: `torino/s<snapshot>/c2k-v1/c07`.
+- A batch takes the chunks that touch its scopes. Steps run on whole chunks, so a few
+  buildings outside the scope are computed too (border chunks only); writes stay filtered to
+  each entry's scope.
+- The planner no longer picks the chunk size: it sizes parallelism, mode and memory per step.
+  A custom size is still possible (`chunks: custom`); the check warns that such a batch shares
+  nothing with other batches.
+
+### 24.3 Fingerprints, manifests and the step store
+
+- **Fingerprint** of a job: sha256 of (rule, calculator, method, method version, params with
+  the seed, chunk id, fingerprints of its inputs), built upstream to downstream like
+  Snakemake's provenance hash. A source read's fingerprint is (source, version token, chunk):
+  the datalake manifest id, or the gateway snapshot token from W3.
+- **Snakemake sees only manifests** ("fake files"): every rule's inputs and outputs are
+  `{"key", "rows", "sha", "schema"}`, well under 1 MB, so Snakemake compares them by checksum
+  and a step that reproduces the same key reruns nothing downstream.
+- **The data lives in the step store:** `cache/store/<key[:2]>/<key>.parquet`, write-once,
+  content-addressed. A step loads its inputs by the keys in its input manifests, writes its
+  result to the store, then its manifest. Inside a grouped job (24.4) steps hand frames to
+  each other in memory and still store each result.
+- **Why Parquet and not the database between steps:** P15. Database I/O between steps made the
+  old service slow; a chunk's frame is a few MB of Parquet, read in milliseconds. Databases
+  are reached at the ends only: sources through the gateways, results into the 3DCityDB
+  through the write route, costs and state into `cim_wizard_process`.
+
+### 24.4 The task scan, grouping and the preview
+
+Between the plan draft and approval, the supervisor runs the **task scan** (seconds):
+
+1. `snakemake -n` for the batch with the plan; the cimw logger plugin records every job with
+   Snakemake's reason (missing output, params changed, input changed).
+2. Each job gets its fingerprint and a class: **cached** (key in the store), **shared** (key
+   queued or running for another batch), **new**.
+3. **Grouping:** consecutive cheap jobs of one chunk (vector mode, expected under 2 s each) go
+   into one Snakemake `group:`; the cimw executor runs a group as one pool job: one fork, the
+   steps in order, frames passed in memory. Heavy steps (processes(k), over 30 s, or over
+   25 % of the pool's MB) stay alone. Writes: one job per chunk and entry with all its
+   features, in calls of at most 5,000 rows.
+4. The estimate is recomputed without cached and shared jobs.
+
+**The preview** (`POST /plans/{id}/preview`, then `GET`) shows the user, before anything runs:
+jobs per class, per entry and per step; jobs before and after grouping; the reasons; which
+batch a shared job waits for; the estimate. **Approve and run** freezes the plan, the chunk
+list and the preview (hashes stored) and queues the batch.
+
+`group:` with a custom executor is not tested yet: slice E1 tests it. If it fails, the
+Snakefile emits one rule per fused segment, with one manifest output per step.
+
+### 24.5 Queues: Postgres, hardened
+
+The queues stay in Postgres (§16): hundreds to a few thousand jobs per batch and tens of
+claims a second at most. Redis, RabbitMQ or Kafka would add a second source of truth without
+need.
+
+- **Queues:** `scans`, `batches` and `jobs`. A job row holds key, batch, rule, chunk, group,
+  state (`ready`, `running`, `done`, `failed`, `dead`, `cancelled`), priority, threads,
+  `mem_mb`, `io_lane`, attempts, `next_attempt_at`, `lease_owner`, `lease_until`,
+  `error_class`, error.
+- **Claim:** `FOR UPDATE SKIP LOCKED` on a ready job whose `next_attempt_at` has passed and
+  whose threads, MB and lane slot fit what is free; ordered by priority, then the batch with
+  the fewest running jobs (fair share), then age.
+- **Wake-up:** `NOTIFY cimw_jobs` on insert; the pool `LISTEN`s, with a 1 s poll as fallback.
+- **Leases:** the pool renews a running job's lease every 5 s; an expired lease (dead pool)
+  puts the job back to `ready`, counted as an attempt.
+- **Retries:** transient errors (HTTP 5xx, timeouts, lost connection, lost lease) retry with
+  exponential backoff and jitter, at most 3 attempts; permanent errors (a data contract
+  violation, a method exception) fail at once; an exhausted job goes to `dead`, listed in the
+  UI with its input keys so it can be replayed. Snakemake sees only the final state.
+- **I/O lanes:** one slot budget per gateway or service (`citydb`, `datalake`, `solar`, …),
+  shared by every batch and set from its connection limit.
+- **Circuit breaker:** after 5 transient errors in a row from one service its lane pauses, a
+  health probe runs every 30 s, and the lane resumes by itself; compute jobs go on.
+- **Idempotency:** `POST /scans`, `/runs` and `/plans/{id}/approve` take an `Idempotency-Key`;
+  a batch is also keyed by hash(batch YAML, plan hash), so a resubmission returns the
+  existing run.
+- **Graceful shutdown:** on SIGTERM the pool stops claiming, running jobs get a grace period,
+  and what is left returns to `ready`.
+
+### 24.6 Cache layer
+
+| Tier | Holds | Key | Reused by |
+|---|---|---|---|
+| City index | building index, census sections, chunk list | city, gateway snapshot, chunking version | every scan and plan of that city |
+| Sources | a chunk's reads from the gateways | source, version token, chunk | every batch reading that chunk |
+| Step store | every step's result | fingerprint (24.3) | every batch, every day, until evicted |
+| Write ledger | receipts after the commit | chunk, feature, entry, run | resume and reconcile (§19) |
+
+- **Lookup before the pool:** the cimw executor's `run_job` computes the fingerprint; a hit
+  writes the manifest and reports success at once, so the job never reaches the pool; a key
+  already queued or running is attached to that job.
+- **Table `cache_entries`:** key, tier, method, chunk, rows, bytes, created, last used, hits,
+  pinned by. The UI shows hit rates per method.
+- **Eviction:** a size budget (`compute.yaml: store_gb`), least recently used first; never a
+  key pinned by an active batch, never the latest result per (chain, chunk).
+- **Snakemake's own cache, tested on 2026-12-02:** `cache:` with `--cache` works across
+  folders (a second folder with the same input took the result without running; one changed
+  input value missed), but it runs only inside the local executor (`executors/local.py`), it
+  does not hash `run:` code, and it failed when the output folder did not exist yet. So the
+  step store is our own, and under `--executor local` the step runner does the same lookup.
+
+### 24.7 Stability
+
+- **Data contracts:** a pandera schema per source (columns, dtypes, CRS, unique gmlid,
+  allowed nulls) checked on read; outputs are checked by `BaseCalculator.run` (§8). A
+  violation is a permanent error that names the column.
+- **Atomic files:** write to a temporary name, fsync, rename; store entries are write-once.
+- **Lineage:** table `artifacts`: key, tier, producing job, input keys, method, version,
+  params hash, code version (git sha), rows, sha. A written attribute's `__run` leads back to
+  every input that made it.
+- **Disk:** `runs/` keeps only manifests and logs, with a retention period; the store has its
+  budget; the pool stops claiming below a free-disk floor.
+- **Determinism:** seeds are params, so part of the fingerprint; chunked equals unchunked (B2).
+- **Migrations:** alembic, on schema `cim_wizard_process` only.
+- **Observability:** JSON logs carrying batch id, job id and key; Prometheus metrics for queue
+  depth and wait, cache hit rate, job time per method, errors per class, lane state.
+- **Crash tests:** kill -9 the pool mid-job, kill the supervisor, a gateway answering 503 for
+  60 s, a full disk, a Postgres restart. Each must end resumable, with no duplicate write.
+- **Security:** an API key on control and write routes; the gateway write key only in the
+  supervisor container.
+
+### 24.8 External feature services
+
+- An `ExternalCalculator` is a `BaseCalculator` (`kind = "external"`) whose methods call a
+  service through an injected `ServiceClient` adapter, so the method holds no URL. The plan
+  runs its jobs in that service's I/O lane, with retries and the circuit breaker, and the
+  step store caches their results like any other step.
+- **PV estimator:** the Solar API on eclab3 (GRASS/Actinia,
+  `0micro_services/rest-grass-gis-solar-api-main`): rooftop PV area and yield per building.
+  Its jobs are long, so the client submits and polls. Output names to be fixed in its slice.
+- **Electric grid generator:** `0micro_services/grid` (Torino substations, their service
+  areas, a topology study) is not a service yet; later it would take buildings and loads and
+  return feeder assignments.
+- Simulators and co-simulation (EUReCA, EnergyPlus, mosaik or HELICS) read the results from
+  the 3DCityDB; they stay outside cim_wizard_2.
+
+### 24.9 The architecture schema
+
+`.agents/plans/cim-wizard-2-architecture/architecture.svg` (and `.png`, drawn by
+`make_diagram.py` in the same folder): data sources, gateways and
+external services, cim_wizard_2's core (application layer, batch orchestrator, pipeline
+orchestrator, execution, utilities), the feature calculators with their methods, and the
+clients.
+
+## 25. Coverage-aware methods, more city objects and a Kafka event bus (2026-12-02)
+
+### 25.1 The case
+
+The user's sketch of 2026-12-02: height has four methods (a fixed 12 m, DSM 50 cm, DSM 10 cm,
+the municipality's heights). Their data cover different areas: no DSM everywhere, DSM 50 cm
+over a large rectangle, DSM 10 cm over a smaller rotated tile, municipal heights over most of
+the comune. A study area crosses all of them, and the same batch also holds trees, relief and
+street lamps. The batch orchestrator must give each chunk the methods its data allow, and size
+the work to the server.
+
+### 25.2 What the architecture already handled, and what it lacked
+
+- **Handled:** the fallback chain per feature, with the method recorded per value (§4.3);
+  fixed chunks (§24.2); the task scan and preview (§24.4); the pool budget (§9); the cache (§24.6).
+- **Lacked:**
+  1. methods did not say where their data exist;
+  2. rasters had no access path (the datalake gateway serves features);
+  3. chunks of 2,000 buildings leave a 28-slot pool idle on a 10,000-building study area;
+  4. only buildings had calculators;
+  5. a constant height was banned outright (P5);
+  6. there was no event bus.
+- §25.3–§25.8 add them.
+
+### 25.3 Coverage-aware methods
+
+- Every datalake source carries its **coverage**: the valid-data outline for a raster, the
+  extent of a vector dataset, plus resolution, acquisition date and version.
+- A method declares the source that bounds it: `@calculator_method(..., coverage="dsm_10cm")`
+  (by default, the intersection of its required sources' coverages).
+- The scan intersects every chunk with every coverage.
+- The task scan builds each chunk's **effective chain**:
+  - a method whose coverage misses the chunk gets no job;
+  - in a partly covered chunk, the method runs only on the objects inside its coverage
+    (a footprint at least 90 % covered, a param) and leaves the rest null for the next method.
+- **Default height chain, by quality:** `from_dsm_10cm` → `from_dsm_50cm` → `from_municipal`
+  (the DBGT `altezza_edificio`) → `constant_12m`. The user may reorder it.
+- **The three chunk classes of the sketch:** inside the 10 cm tile, 4 methods; inside 50 cm
+  only, 3; outside any DSM, 2 (municipal, constant).
+- **Constants:** allowed only as an explicit last method marked `estimate=True`. The value
+  carries `height__method = constant_12m`, and the UI and the preview count estimates
+  separately. P5 still holds: no hidden default. This changes the 2026-11-25 rule "no
+  constant defaults" to "constants only as an explicit, labelled last method".
+
+### 25.4 Raster sources
+
+- **Storage and access:** DSM 10 cm, DSM 50 cm and the DTM are Cloud-Optimized GeoTIFFs in the
+  warehouse's MinIO, registered in the datalake with their coverage. The datalake gateway gives
+  short-lived signed URLs (slice D3). The `RasterSource` adapter reads only a chunk's window plus
+  a halo, with HTTP range requests (GDAL `/vsicurl/`).
+- **Sharing a window:** the source cache tier keeps that window, so the tree, lamp, roof and
+  relief jobs of the chunk reuse the building pipeline's read.
+- **Heights from the DSM** (nDSM = DSM − DTM):
+  - building: the 95th percentile over the footprint shrunk 0.5 m from its edges;
+  - tree: the maximum within the crown radius;
+  - lamp: the maximum within 0.5 m of the point, 10 cm only.
+- **Cost:** 10 cm has 25 times the pixels of 50 cm. Method profiles are per (method,
+  resolution); a DSM 10 cm step runs as processes(k) over tiles of the chunk (L3).
+
+### 25.5 Chunks sized by the server
+
+- Fixed chunks get two nested levels:
+  - **L1**, about 2,000 buildings;
+  - **L2**, about 500 buildings, nested in L1.
+  Both are made of whole census sections, with stable ids.
+- The planner takes the finer level when the coarser one gives fewer heavy jobs than twice the
+  pool's slots. Cache reuse works between batches at the same level.
+
+### 25.6 More city objects in one batch
+
+| Object type | Calculators (methods in fallback order) | In 65432 today |
+|---|---|---|
+| Building | footprint; height (DSM 10 cm, DSM 50 cm, municipal, 12 m estimate); storeys; volume; roof slope, aspect and type (DSM; roof geometry later) | 52,003 buildings |
+| SolitaryVegetationObject | height (DSM canopy, census class); crown diameter (DSM, census); species (census) | street trees with phenology Dynamizers |
+| CityFurniture (street lamps) | height (DSM 10 cm, class default as estimate); mount type (OSM, class) | 51,090 lamps (833 OSM, the rest estimated) |
+| ReliefFeature | a grid per chunk from the DTM, with a vertical accuracy attribute; writing geometry needs the import job (later) | relief in use for vertical placement |
+
+- **Pipelines:** `building_geometry`, `building_roof`, `vegetation`, `street_lighting`,
+  `relief`.
+- **Chunks:** trees and lamps belong to the chunk whose sections contain them; a relief tile is
+  the chunk outline plus a halo.
+- **Gateway:** citydb_gateway needs read and index routes for vegetation and city furniture
+  (slice W4), as W3 adds for buildings.
+
+### 25.7 The scenario on eclab3
+
+**eclab3, measured on 2026-12-02:** 32 vCPU (Xeon Skylake), 125 GB RAM with 114 GB available,
+load 1.2 (the 3DCityDB container keeps one core busy), 108 GB free disk. By §21's rule the pool
+gets **28 slots and 90 GB**.
+
+**Simulation** (`.agents/plans/cim-wizard-2-architecture/flow_video/scenario.py`). The coverage
+follows the sketch; the counts and job times are assumptions.
+
+| | Result |
+|---|---|
+| Objects | 10,000 buildings, 20,000 trees, 9,800 lamps (scaled from 51,090 city-wide), relief |
+| Chunks | 20 L2 chunks (L1 would give 5): 6 with the 4-method height chain, 10 with 3, 4 with 2 |
+| Steps → jobs | 462 steps → 358 jobs after grouping (40 groups hold 144 cheap steps); 14 DSM 10 cm reads and heights not created |
+| Cache, sharing | 26 jobs cached from an earlier batch over the west chunks; 3 roof jobs shared with a concurrent PV batch |
+| Run | 5.4 min (6.4 min without the cache); 28 of 28 slots busy at the peak; at most 23.6 GB of the 90 GB budget; one transient 503 from the datalake gateway paused its lane for 30 s, and the job was retried |
+| Height by method | DSM 10 cm 1,544 · DSM 50 cm 5,260 · municipal 2,854 · 12 m estimate 342 |
+| Trees, lamps | trees: DSM 15,627 · census 4,373; lamps: DSM 10 cm 1,637 · class default 8,163 |
+
+A study area of this size uses eclab3 for minutes and about a quarter of its memory, so the pool
+can run it beside other batches.
+
+### 25.8 Kafka: the event bus, beside the Postgres queue
+
+At the user's request (2026-12-02) Kafka joins as the **event bus**. Postgres keeps the state and
+the job queue; §24.5 stands for the queue.
+
+- **Why not as the job queue:** the pool claims a job only if its threads, MB and lane fit; it
+  renews leases, orders by priority and fair share, and retries one job with backoff. Kafka
+  delivers by partition offset to consumer groups, with no per-message lease or fit-based claim,
+  so a scheduler would have to be rebuilt on top of it.
+- **Deployment:** Apache Kafka 4.x in KRaft mode (no ZooKeeper), one broker on eclab3 to begin
+  with (about 1–2 GB of RAM), a compose service `cimw2-kafka`.
+- **Topics** (partition key in brackets):
+  - `cimw.batches` (batch): submitted, scanned, previewed, approved, finished;
+  - `cimw.jobs` (batch): queued, started, finished, failed, cached, dead;
+  - `cimw.metrics` (host): the 2 s samples;
+  - `cimw.results` (object type): a feature published for chunks, with run id and counts;
+  - `datalake.datasets` (dataset): uploaded or updated, with its coverage;
+  - `citydb.changes` (object type): writes and imports, with the new snapshot token.
+- **Producing:** a transactional outbox. The API, supervisor and pool write an `outbox` row in
+  the same transaction as the state change; a relay in the supervisor publishes it with an
+  idempotent producer and marks it sent. Delivery is at least once; consumers dedupe by event id.
+- **Consuming:**
+  - the API's SSE reads `cimw.jobs` and `cimw.metrics`, with no Postgres polling;
+  - the cache invalidator reads `datalake.datasets` and `citydb.changes`. A new DSM tile marks
+    the affected chunks' source and step entries stale, and the next preview shows them as
+    "input changed";
+  - outside consumers: the Cesium layer builder (rebuilds the 3D Tiles of changed chunks), the
+    Solar API (PV for new roofs), simulators, Grafana.
+- **Retention:** 7 days for jobs and metrics, 30 days for batches, results and datasets.
+  Postgres stays the archive.
+
+### 25.9 Slices
+
+New: V1 (coverage-aware methods), V2 (raster sources and DSM methods), V3 (trees, lamps and relief
+calculators), N1 (Kafka event bus), D3 (datalake rasters and signed URLs), W4 (gateway routes for
+vegetation and city furniture). Changed: B2 (two chunk levels), C3 (constant methods marked as
+estimates). The video `.agents/plans/cim-wizard-2-architecture/flow_video/` shows this scenario
+layer by layer.

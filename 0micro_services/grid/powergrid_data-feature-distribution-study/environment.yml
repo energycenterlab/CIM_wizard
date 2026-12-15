@@ -1,0 +1,32 @@
+name: powergrid
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.11
+  - psycopg2=2.9
+  - geopandas=0.14
+  - shapely=2.0
+  - pandas=2.0
+  - sqlalchemy=2.0
+  - tabulate=0.9
+  - matplotlib=3.7
+  - folium=0.14
+  - overpy=0.7
+  - osmnx=1.6
+  - networkx=3.0
+  - scipy=1.11
+  - requests=2.31
+  - tqdm=4.65
+  - jupyter
+  - pytest=7.4
+  - pytest-cov=4.0
+  - pytest-timeout=2.1
+  - pip
+  # NOTE: ding0 and pylovo are German-grid-specific tools with incompatible deps.
+  # ding0 (v0.2.1) pins ancient deps (pandas 1.2, shapely 1.7, pypsa<=0.17) — install --no-deps:
+  #   conda run -n powergrid pip install ding0 --no-deps
+  # pylovo (v0.7+) requires its own PostgreSQL schema + German PLZ data:
+  #   conda run -n powergrid pip install "git+ssh://git@github.com/tum-ens/pylovo.git" --no-deps
+  #   conda run -n powergrid pip install pandapower pyyaml python-dotenv scikit-learn
+  # Both wrappers fall back to MST-based generators for Italian case studies.

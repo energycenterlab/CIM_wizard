@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ============================================================================================
+  CIM Synthesizer ADE 1.0, a CityGML 2.0 Application Domain Extension
+  Politecnico di Torino, CIM Wizard project. Guide: ../README.md
+
+  Namespace (the ADE's identity, fixed for every 1.x): http://www.polito.it/cim/ade/synthesizer/1.0
+  Prefix (XML and 3DCityDB tables):                    syn
+  Code lists (values of gml:CodeType/@codeSpace):      ../codelists/*.xml
+
+  What it models
+  - Synthesis: one alternative of a city model, made of the official data plus values and objects
+    estimated by rules and assumptions. It is a city object, so a CityModel holds it as a
+    core:cityObjectMember. In 3DCityDB 4 that link is a row in citydb.cityobject_member, which is
+    "the synthesis_id of a citymodel". (A CityModel hook cannot be stored by 3DCityDB 4.)
+  - SynthesisStep: the ordered steps of a Synthesis, each applying one SynthesisMethod.
+  - SynthesisMethod: one rule, assumption or algorithm, with its formula, parameters, assumptions,
+    software and references. Many Syntheses can reuse one method.
+  - AttributeEstimate (on any city object): how one attribute got its value in one Synthesis.
+    Two Syntheses can hold different estimates for the same attribute of the same object.
+  - ObjectOrigin (on any city object): where the object itself comes from, for objects that do not
+    exist in the official data (an estimated lamp, a window).
+
+  The two ADE mechanisms
+  1. Hook properties: elements in the substitution group core:_GenericApplicationPropertyOfCityObject
+     add properties to every CityGML city object without changing CityGML.
+  2. New types: Synthesis (city object), SynthesisMethod (feature), and the data types
+     SynthesisStep, MethodParameter, AttributeEstimate and ObjectOrigin (gml:_Object).
+  ============================================================================================
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:gml="http://www.opengis.net/gml"
+           xmlns:core="http://www.opengis.net/citygml/2.0"
+           xmlns:syn="http://www.polito.it/cim/ade/synthesizer/1.0"
+           targetNamespace="http://www.polito.it/cim/ade/synthesizer/1.0"
+           elementFormDefault="qualified" attributeFormDefault="unqualified" version="1.0.0">
+
+  <xs:import namespace="http://www.opengis.net/gml"
+             schemaLocation="http://schemas.opengis.net/gml/3.1.1/base/gml.xsd"/>
+  <xs:import namespace="http://www.opengis.net/citygml/2.0"
+             schemaLocation="http://schemas.opengis.net/citygml/2.0/cityGMLBase.xsd"/>
+
+  <!-- ======================================================================================= -->
+  <!-- 1. Hooks: new properties of every CityGML city object                                   -->
+  <!-- ======================================================================================= -->
+
+  <!-- 0..1: the origin of the object itself -->
+  <xs:element name="origin" type="syn:ObjectOriginPropertyType"
+              substitutionGroup="core:_GenericApplicationPropertyOfCityObject"/>
+
+  <!-- 0..n: estimated attribute values, with their provenance -->
+  <xs:element name="attributeEstimate" type="syn:AttributeEstimatePropertyType"
+              substitutionGroup="core:_GenericApplicationPropertyOfCityObject"/>
+
+  <!-- ======================================================================================= -->
+  <!-- 2. Synthesis: one alternative of the city model                                         -->
+  <!-- ======================================================================================= -->
+  <xs:element name="Synthesis" type="syn:SynthesisType" substitutionGroup="core:_CityObject"/>
+  <xs:complexType name="SynthesisType">
+    <xs:complexContent>
+      <!-- inherits gml:id, gml:name, gml:description, creationDate, externalReference, ... -->
+      <xs:extension base="core:AbstractCityObjectType">
+        <xs:sequence>
+          <!-- codeSpace: ../codelists/SynthesisStatus.xml -->
+          <xs:element name="status" type="gml:CodeType" minOccurs="0"/>
+          <xs:element name="purpose" type="xs:string" minOccurs="0"/>
+          <!-- the official model the alternative starts from (CityModel name, gml:id or URL) -->
+          <xs:element name="baseModel" type="xs:anyURI" minOccurs="0"/>
+          <!-- an alternative can branch from another one -->
+          <xs:element name="parentSynthesis" type="syn:SynthesisPropertyType" minOccurs="0"/>
+          <xs:element name="creator" type="xs:string" minOccurs="0"/>
+          <!-- stochastic methods: the same seed must give the same alternative -->
+          <xs:element name="randomSeed" type="xs:integer" minOccurs="0"/>
+          <xs:element name="step" type="syn:SynthesisStepPropertyType" minOccurs="0" maxOccurs="unbounded"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="SynthesisPropertyType">
+    <xs:sequence minOccurs="0">
+      <xs:element ref="syn:Synthesis"/>
+    </xs:sequence>
+    <xs:attributeGroup ref="gml:AssociationAttributeGroup"/>
+  </xs:complexType>
+
+  <!-- One step of a Synthesis: apply one method. The step is the link table between
+       Synthesis and SynthesisMethod, so one method can serve many Syntheses. -->
+  <xs:element name="SynthesisStep" type="syn:SynthesisStepType" substitutionGroup="gml:_Object"/>
+  <xs:complexType name="SynthesisStepType">
+    <xs:sequence>
+      <xs:element name="stepNumber" type="xs:integer"/>
+      <xs:element name="method" type="syn:SynthesisMethodPropertyType"/>
+      <xs:element name="note" type="xs:string" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="SynthesisStepPropertyType">
+    <xs:sequence>
+      <xs:element ref="syn:SynthesisStep"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- ======================================================================================= -->
+  <!-- 3. SynthesisMethod: one rule, assumption or algorithm                                   -->
+  <!-- ======================================================================================= -->
+  <xs:element name="SynthesisMethod" type="syn:SynthesisMethodType" substitutionGroup="gml:_Feature"/>
+  <xs:complexType name="SynthesisMethodType">
+    <xs:complexContent>
+      <xs:extension base="gml:AbstractFeatureType">
+        <xs:sequence>
+          <!-- codeSpace: ../codelists/MethodType.xml -->
+          <xs:element name="methodType" type="gml:CodeType"/>
+          <!-- the rule in words or as a formula, e.g. "storeys = round(height / storeyHeight)" -->
+          <xs:element name="formula" type="xs:string" minOccurs="0"/>
+          <!-- what the method assumes, one statement each -->
+          <xs:element name="assumption" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+          <!-- the properties the method fills, e.g. "bldg:storeysAboveGround", "gen:windowCount" -->
+          <xs:element name="targetProperty" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+          <xs:element name="parameter" type="syn:MethodParameterPropertyType" minOccurs="0" maxOccurs="unbounded"/>
+          <xs:element name="softwareName" type="xs:string" minOccurs="0"/>
+          <xs:element name="softwareVersion" type="xs:string" minOccurs="0"/>
+          <!-- source code (commit URL), paper (DOI), standard -->
+          <xs:element name="reference" type="xs:anyURI" minOccurs="0" maxOccurs="unbounded"/>
+          <xs:element name="inputDataset" type="xs:anyURI" minOccurs="0" maxOccurs="unbounded"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="SynthesisMethodPropertyType">
+    <xs:sequence minOccurs="0">
+      <xs:element ref="syn:SynthesisMethod"/>
+    </xs:sequence>
+    <xs:attributeGroup ref="gml:AssociationAttributeGroup"/>
+  </xs:complexType>
+
+  <!-- A named parameter of a method, e.g. storeyHeight = 3.0 m -->
+  <xs:element name="MethodParameter" type="syn:MethodParameterType" substitutionGroup="gml:_Object"/>
+  <xs:complexType name="MethodParameterType">
+    <xs:sequence>
+      <xs:element name="name" type="xs:string"/>
+      <xs:element name="value" type="xs:string"/>
+      <xs:element name="uom" type="xs:string" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="MethodParameterPropertyType">
+    <xs:sequence>
+      <xs:element ref="syn:MethodParameter"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- ======================================================================================= -->
+  <!-- 4. AttributeEstimate: how one attribute of one object got its value in one Synthesis    -->
+  <!-- ======================================================================================= -->
+  <xs:element name="AttributeEstimate" type="syn:AttributeEstimateType" substitutionGroup="gml:_Object"/>
+  <xs:complexType name="AttributeEstimateType">
+    <xs:sequence>
+      <!-- qualified property name: "bldg:measuredHeight", "ng3:volume", "gen:windowCount" -->
+      <xs:element name="targetProperty" type="xs:string"/>
+      <!-- the value in this Synthesis: numericValue (with uom) for numbers, value for text and codes -->
+      <xs:element name="value" type="xs:string" minOccurs="0"/>
+      <xs:element name="numericValue" type="gml:MeasureType" minOccurs="0"/>
+      <!-- codeSpace: ../codelists/DataOrigin.xml -->
+      <xs:element name="dataOrigin" type="gml:CodeType"/>
+      <!-- 0 = a guess, 1 = certain -->
+      <xs:element name="confidence" type="xs:double" minOccurs="0"/>
+      <!-- e.g. one standard deviation, in the unit of numericValue -->
+      <xs:element name="uncertainty" type="gml:MeasureType" minOccurs="0"/>
+      <xs:element name="estimationDate" type="xs:dateTime" minOccurs="0"/>
+      <xs:element name="method" type="syn:SynthesisMethodPropertyType"/>
+      <xs:element name="synthesis" type="syn:SynthesisPropertyType"/>
+      <!-- the inputs, one each: properties ("bldg:measuredHeight") or datasets (URL) -->
+      <xs:element name="input" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="AttributeEstimatePropertyType">
+    <xs:sequence>
+      <xs:element ref="syn:AttributeEstimate"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- ======================================================================================= -->
+  <!-- 5. ObjectOrigin: where a whole city object comes from                                   -->
+  <!-- ======================================================================================= -->
+  <xs:element name="ObjectOrigin" type="syn:ObjectOriginType" substitutionGroup="gml:_Object"/>
+  <xs:complexType name="ObjectOriginType">
+    <xs:sequence>
+      <!-- codeSpace: ../codelists/DataOrigin.xml -->
+      <xs:element name="dataOrigin" type="gml:CodeType"/>
+      <xs:element name="confidence" type="xs:double" minOccurs="0"/>
+      <!-- both empty for official objects -->
+      <xs:element name="generatedBy" type="syn:SynthesisMethodPropertyType" minOccurs="0"/>
+      <xs:element name="generatedIn" type="syn:SynthesisPropertyType" minOccurs="0"/>
+      <!-- the official source, for official objects: dataset URL, record id -->
+      <xs:element name="source" type="xs:string" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="ObjectOriginPropertyType">
+    <xs:sequence>
+      <xs:element ref="syn:ObjectOrigin"/>
+    </xs:sequence>
+  </xs:complexType>
+</xs:schema>

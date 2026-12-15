@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.eggs/
+dist/
+build/
+*.egg
+
+# Environments
+.env
+venv/
+.venv/
+env/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Large generated outputs
+reports/*.html
+reports/*.png
+
+# External data (large, not committed)
+data/external/
+
+# Docker volumes
+.docker-data/
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# IDE
+.vscode/
+.idea/
+
+# Backup data (large binary files — not committed to git)
+data_powergridDBA/
+
+# Generated cache (OSM downloads, query results)
+cache/

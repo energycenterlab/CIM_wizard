@@ -1,0 +1,568 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>cim_wizard_2 data flow</title>
+<style>
+:root{--ink:#1F2333;--soft:#4A5266;--paper:#F4F2EC;--line:#D6D0C4;--blue:#2E6FD0;--green:#1E9E58;--orange:#E08A1E;--grey:#8E8E8E;--red:#D04545;}
+*{margin:0;box-sizing:border-box}
+body{width:1920px;height:1080px;overflow:hidden;background:var(--paper);font-family:'Noto Sans',sans-serif;color:var(--ink);position:relative}
+#head{position:absolute;left:24px;top:14px;width:1872px;height:60px;display:flex;align-items:center;gap:20px}
+#eyebrow{font-size:16px;font-weight:700;letter-spacing:1.5px;color:var(--blue);white-space:nowrap}
+#title{font-size:27px;font-weight:700;flex:1;white-space:nowrap;overflow:hidden}
+#steps{display:flex;gap:6px}
+.st{width:30px;height:8px;border-radius:4px;background:#D9D4C8}
+.st.on{background:var(--blue)} .st.done{background:#9DB4D8}
+#mapbox{position:absolute;left:24px;top:84px;width:920px;height:500px;border-radius:14px;background:#FBFAF7;border:2px solid var(--line);overflow:hidden}
+#ctx{position:absolute;left:24px;top:596px;width:920px;height:460px;border-radius:14px;background:#FBFAF7;border:2px solid var(--line);padding:18px 24px;overflow:hidden}
+#arch{position:absolute;left:0;top:0}
+.ch{font-size:15px;font-weight:700;letter-spacing:1.2px;color:var(--blue);text-transform:uppercase;margin-bottom:8px}
+.big{font-size:22px;font-weight:700;margin-bottom:10px}
+.mono{font-family:'DejaVu Sans Mono',monospace;font-size:17px;line-height:1.45;white-space:pre;color:#E9EEF6;background:#1F2633;border-radius:10px;padding:12px 16px}
+.row{display:flex;gap:14px;margin-top:10px}
+.kpi{flex:1;background:#fff;border:2px solid #C9D6EC;border-radius:10px;padding:8px 12px}
+.kv{font-size:28px;font-weight:700}
+.kl{font-size:15px;color:var(--soft)}
+table{border-collapse:collapse;width:100%;font-size:17px}
+td,th{padding:6px 8px;border-bottom:1px solid #E4DED2;text-align:left}
+th{font-size:14px;color:var(--soft);font-weight:700;letter-spacing:.5px}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:15px;font-weight:600;color:#fff;margin:1px 3px 1px 0}
+.p10{background:var(--green)}.p50{background:var(--blue)}.pmu{background:var(--orange)}.p12{background:var(--grey)}
+.bar{height:14px;border-radius:7px;background:#E6E1D6;overflow:hidden;margin-top:4px}
+.bar>div{height:100%;border-radius:7px}
+.lst{font-size:18px;line-height:1.5}
+.lst b{color:var(--blue)}
+#title-card{position:absolute;inset:0;background:#1C2433;color:#F3F1EA;display:flex;flex-direction:column;justify-content:center;padding:0 160px}
+#title-card .a{font-size:22px;letter-spacing:2px;color:#9DB7DC;font-weight:700}
+#title-card .b{font-size:72px;font-weight:700;margin-top:18px;line-height:1.1}
+#title-card .c{font-size:28px;color:#C9D3E3;margin-top:28px;line-height:1.45}
+#title-card .d{font-size:20px;color:#9DB7DC;margin-top:40px}
+</style></head>
+<body>
+<div id="head"><p id="eyebrow">CIM_WIZARD_2 · DATA FLOW</p><p id="title"></p><div id="steps"></div></div>
+<div id="mapbox"><canvas id="map" width="920" height="500"></canvas></div>
+<div id="ctx"></div>
+<svg id="arch" width="1920" height="1080" xmlns="http://www.w3.org/2000/svg"></svg>
+<div id="title-card"><p class="a">CIM_WIZARD_2 · ONE BATCH, LAYER BY LAYER</p>
+<p class="b">From a study area to published attributes</p>
+<p class="c">10,000 buildings · 20,000 trees · 9,800 street lamps · relief<br>four height methods over three DSM coverages · eclab3: 32 vCPU, 125 GB</p>
+<p class="d">Illustration: coverage follows the user's sketch; counts and job times are a simulation; server capacity measured on 2 December 2026</p></div>
+<script src="scenario.js"></script>
+<script>
+const S = window.SCN, J = S.jobs, SUM = S.summary, WALL = SUM.wall_s, CH = S.chunks;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, f) => a + (b - a) * f;
+const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+const win = (t, a, b, d = 0.5) => Math.min(ease((t - a) / d), ease((b - t) / d)); // 0..1 inside [a,b]
+const fin = (t, a, d = 0.6) => ease((t - a) / d);
+const fmt = n => n.toLocaleString('en-US');
+const RUN0 = 50, RUN1 = 82;
+const sim = t => clamp((t - RUN0) / (RUN1 - RUN0), 0, 1) * WALL;
+const SCENES = [
+  [0, 6, ''],
+  [6, 16, '1 · The user draws a study area and picks pipelines'],
+  [16, 28, '2 · Scan: what the server and the data can do'],
+  [28, 42, '3 · Task scan: each chunk gets the methods its data allow'],
+  [42, 50, '4 · Preview, then approve'],
+  [50, 82, '5 · Run: Snakemake decides what is ready, the pool runs it'],
+  [82, 92, '6 · Every value records the method that made it'],
+  [92, 101, '7 · Publish to the 3DCityDB and notify through Kafka'],
+];
+const METH = ['dsm10', 'dsm50', 'municipal', 'const12'];
+const MCOL = {dsm10: '#1E9E58', dsm50: '#2E6FD0', municipal: '#E08A1E', const12: '#8E8E8E'};
+const KCOL = {io: '#7FB2E5', cpu: '#7CCB98', heavy: '#E46B5B', group: '#B58DD8', write: '#F0B24A'};
+
+// ------------------------------------------------------------ precompute job timing
+const end = {};
+J.forEach(j => end[j.id] = j.end);
+J.forEach(j => { j.ready = j.status === 'cached' ? 0 : Math.max(0, ...j.deps.map(d => end[d])); });
+const CODES = {'read buildings': 'rd bld', 'read trees': 'rd tree', 'read lamps': 'rd lamp', 'read municipal data': 'rd muni',
+  'read DTM window': 'rd DTM', 'read DSM 10 cm window': 'rd DSM10', 'read DSM 50 cm window': 'rd DSM50', 'footprint': 'footprint',
+  'height · DSM 10 cm': 'h DSM10', 'height · DSM 50 cm': 'h DSM50', 'roof slope, aspect, type': 'roof', 'write buildings': 'wr bld',
+  'write trees': 'wr tree', 'write lamps': 'wr lamp', 'tree height · canopy from DSM': 'tree DSM', 'lamp height · DSM 10 cm': 'lamp DSM',
+  'lamp class default (estimate)': 'lamp cls', 'relief grid from DTM': 'relief', 'relief → CityJSON (import later)': 'rel out'};
+const short = n => CODES[n] || ('grp×' + n.split('→').length);
+J.forEach(j => j.code = short(j.name));
+const chunkDone = CH.map(() => ({h: Infinity, t: Infinity, l: Infinity, all: 0, n: 0}));
+J.forEach(j => {
+  const c = chunkDone[j.c]; c.n++; c.all = Math.max(c.all, j.end);
+  if (j.pipe === 'buildings' && j.kind === 'group') c.h = j.end;
+  if (j.pipe === 'trees' && j.kind === 'group') c.t = j.end;
+  if (j.name.startsWith('lamp class')) c.l = j.end;
+});
+const failJob = J.find(j => j.failed_at !== undefined);
+const rasterReads = new Set(J.filter(j => /DSM|DTM/.test(j.name) && j.pipe === 'io').map(j => j.id));
+
+// ------------------------------------------------------------ the architecture (right column)
+const NS = 'http://www.w3.org/2000/svg';
+const svg = document.getElementById('arch');
+function el(tag, attrs, parent = svg, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e); return e;
+}
+const BOX = {};
+function box(id, x, y, w, h, fill, stroke, label, sub, opts = {}) {
+  const g = el('g', {});
+  const glow = el('rect', {x: x - 4, y: y - 4, width: w + 8, height: h + 8, rx: (opts.rx || 10) + 4, fill: 'none', stroke: '#F2A51A', 'stroke-width': 4, opacity: 0}, g);
+  el('rect', {x, y, width: w, height: h, rx: opts.rx || 10, fill, stroke, 'stroke-width': 1.6}, g);
+  let lt = null, st = null;
+  if (label) lt = el('text', {x: x + (opts.left ? 12 : w / 2), y: y + (sub ? h / 2 - 3 : h / 2 + 6), 'font-size': opts.fs || 16, 'font-weight': 700, fill: opts.color || '#1F2333', 'text-anchor': opts.left ? 'start' : 'middle'}, g, label);
+  if (sub) st = el('text', {x: x + (opts.left ? 12 : w / 2), y: y + h / 2 + 16, 'font-size': opts.ss || 13, fill: opts.sc || '#4A5266', 'text-anchor': opts.left ? 'start' : 'middle'}, g, sub);
+  BOX[id] = {x, y, w, h, cx: x + w / 2, cy: y + h / 2, glow, lt, st};
+  return BOX[id];
+}
+function band(y, h, fill, stroke, l1, l2) {
+  el('rect', {x: 960, y, width: 936, height: h, rx: 14, fill, stroke, 'stroke-width': 1.5});
+  el('text', {x: 972, y: y + h / 2 - (l2 ? 3 : -5), 'font-size': 14, 'font-weight': 700, fill: '#3F4659'}, svg, l1);
+  if (l2) el('text', {x: 972, y: y + h / 2 + 14, 'font-size': 13, fill: '#5B6274'}, svg, l2);
+}
+band(84, 72, '#F8F2D9', '#C9BB82', 'Representation');
+box('ui', 1084, 92, 340, 56, '#DCE8FB', '#86A8DA', 'UI · ui/cim_wizard_2', 'batch builder · preview · monitor');
+box('cesium', 1436, 92, 216, 56, '#DCE8FB', '#86A8DA', 'Cesium visualizer', '3D Tiles · Dynamizers');
+box('grafana', 1664, 92, 224, 56, '#DCE8FB', '#86A8DA', 'Grafana', 'dashboards from metrics');
+band(164, 48, '#D3ECF7', '#78B4D3', 'Application');
+box('api', 1084, 170, 804, 36, '#FFFFFF', '#78B4D3', 'FastAPI :8013 · batches · scans · plans · preview · runs · pool · SSE', null, {fs: 15});
+el('rect', {x: 960, y: 220, width: 936, height: 58, rx: 14, fill: '#2F3542', stroke: '#1E232D'});
+el('text', {x: 972, y: 245, 'font-size': 14, 'font-weight': 700, fill: '#FFFFFF'}, svg, 'Kafka');
+el('text', {x: 972, y: 263, 'font-size': 13, fill: '#C9D0DC'}, svg, 'event bus');
+const TOPICS = ['cimw.batches', 'cimw.jobs', 'cimw.metrics', 'cimw.results', 'datalake.datasets', 'citydb.changes'];
+const topicCount = {};
+let tx = 1084;
+TOPICS.forEach(tp => {
+  const w = tp.length * 6.3 + 46;
+  el('rect', {x: tx, y: 227, width: w, height: 20, rx: 10, fill: '#3E4656', stroke: '#8C96AA'});
+  el('text', {x: tx + 9, y: 241, 'font-size': 12, fill: '#F1F3F7'}, svg, tp);
+  topicCount[tp] = el('text', {x: tx + w - 8, y: 241, 'font-size': 12, 'font-weight': 700, fill: '#FFD27A', 'text-anchor': 'end'}, svg, '0');
+  tx += w + 8;
+});
+BOX.kafka = {x: 1084, y: 252, w: 804, h: 22, cx: 1486, cy: 264, glow: el('rect', {x: 958, y: 218, width: 940, height: 62, rx: 16, fill: 'none', stroke: '#F2A51A', 'stroke-width': 4, opacity: 0})};
+band(286, 424, '#F8CCCC', '#D58C8C', 'Core', 'cim_wizard_2');
+box('bo', 1084, 294, 150, 76, '#FBB36A', '#C9813C', 'Batch', 'orchestrator', {fs: 16, ss: 14, sc: '#1F2333'});
+box('scanner', 1242, 294, 154, 76, '#FFF4E6', '#C9813C', 'Scanner', 'capacity · coverage');
+box('planner', 1404, 294, 154, 76, '#FFF4E6', '#C9813C', 'Planner', 'chunks · modes · MB');
+box('taskscan', 1566, 294, 154, 76, '#FFF4E6', '#C9813C', 'Task scan', 'chains · cache · groups');
+box('preview', 1728, 294, 160, 76, '#FFF4E6', '#C9813C', 'Preview', 'approve → run');
+box('smk', 1084, 378, 804, 60, '#FF8080', '#C64A4A', 'Pipeline orchestrator · Snakemake 9.27.2', 'DAG per batch · manifests only · executor + logger plugins', {left: true, fs: 16});
+const dagDots = [];
+for (let i = 0; i < 46; i++) dagDots.push(el('circle', {cx: 1560 + (i % 23) * 14, cy: 396 + Math.floor(i / 23) * 18, r: 4.5, fill: '#FFFFFF', stroke: '#C64A4A', 'stroke-width': 1}));
+box('exec', 1084, 446, 804, 256, '#E1B7DE', '#A26C9F', null, null);
+el('text', {x: 1096, y: 468, 'font-size': 16, 'font-weight': 700, fill: '#1F2333'}, svg, 'Execution · supervisor + warm pool');
+box('queue', 1096, 480, 132, 208, '#FFFFFF', '#A26C9F', null, null);
+el('text', {x: 1162, y: 500, 'font-size': 13, 'font-weight': 700, fill: '#1F2333', 'text-anchor': 'middle'}, svg, 'Job queue');
+el('text', {x: 1162, y: 516, 'font-size': 12, fill: '#4A5266', 'text-anchor': 'middle'}, svg, 'Postgres · leases');
+const qbar = el('rect', {x: 1116, y: 680, width: 92, height: 0, rx: 4, fill: '#A26C9F'});
+const qtxt = el('text', {x: 1162, y: 548, 'font-size': 24, 'font-weight': 700, fill: '#1F2333', 'text-anchor': 'middle'}, svg, '0');
+el('text', {x: 1162, y: 566, 'font-size': 12, fill: '#4A5266', 'text-anchor': 'middle'}, svg, 'ready jobs');
+const CELL = [];
+for (let i = 0; i < 28; i++) {
+  const cx = 1240 + (i % 7) * 92, cy = 478 + Math.floor(i / 7) * 42;
+  const r = el('rect', {x: cx, y: cy, width: 86, height: 36, rx: 6, fill: '#F6EEF5', stroke: '#BF95BC', 'stroke-width': 1});
+  const tt = el('text', {x: cx + 43, y: cy + 23, 'font-size': 11.5, 'font-weight': 600, fill: '#1F2333', 'text-anchor': 'middle'}, svg, '');
+  CELL.push({r, tt});
+}
+BOX.pool = {x: 1240, y: 478, w: 638, h: 162, cx: 1559, cy: 559, glow: el('rect', {x: 1234, y: 472, width: 650, height: 174, rx: 10, fill: 'none', stroke: '#F2A51A', 'stroke-width': 4, opacity: 0})};
+el('text', {x: 1240, y: 662, 'font-size': 13, 'font-weight': 700, fill: '#1F2333'}, svg, 'RAM');
+el('rect', {x: 1276, y: 652, width: 380, height: 12, rx: 6, fill: '#F6EEF5', stroke: '#BF95BC'});
+const ramBar = el('rect', {x: 1276, y: 652, width: 0, height: 12, rx: 6, fill: '#A26C9F'});
+const ramTxt = el('text', {x: 1664, y: 662, 'font-size': 13, fill: '#1F2333'}, svg, '0 of 90 GB');
+el('text', {x: 1240, y: 690, 'font-size': 13, 'font-weight': 700, fill: '#1F2333'}, svg, 'lanes');
+const LANE = {citydb: [], datalake: []};
+el('text', {x: 1284, y: 690, 'font-size': 12, fill: '#4A5266'}, svg, 'citydb');
+for (let i = 0; i < 4; i++) LANE.citydb.push(el('rect', {x: 1330 + i * 18, y: 679, width: 14, height: 14, rx: 3, fill: '#FFFFFF', stroke: '#7FB2E5'}));
+el('text', {x: 1414, y: 690, 'font-size': 12, fill: '#4A5266'}, svg, 'datalake');
+for (let i = 0; i < 6; i++) LANE.datalake.push(el('rect', {x: 1470 + i * 18, y: 679, width: 14, height: 14, rx: 3, fill: '#FFFFFF', stroke: '#7FB2E5'}));
+const brk = el('text', {x: 1584, y: 690, 'font-size': 13, 'font-weight': 700, fill: '#2E8B57'}, svg, 'breaker closed');
+const simClock = el('text', {x: 1876, y: 468, 'font-size': 14, 'font-weight': 700, fill: '#1F2333', 'text-anchor': 'end'}, svg, '');
+band(718, 86, '#E7F3EA', '#97C3A1', 'Cache', 'layer');
+const TIERS = [['ci', 'City index'], ['src', 'Sources · DSM windows'], ['store', 'Step store'], ['ledger', 'Write ledger']];
+const tierTxt = {};
+TIERS.forEach(([id, lab], i) => {
+  const b = box(id, 1084 + i * 203, 726, 195, 70, '#FFFFFF', '#6FB384', lab, ' ', {fs: 15});
+  tierTxt[id] = b.st;
+});
+band(812, 64, '#E8EAEF', '#A6ADBC', 'Services', 'outside');
+box('cgw', 1084, 818, 262, 52, '#FFFFFF', '#A6ADBC', 'citydb_gateway :8012', 'read · write · count · index');
+box('dgw', 1354, 818, 262, 52, '#FFFFFF', '#A6ADBC', 'datalake gateway :8008', 'coverage · COG signed URLs');
+box('solar', 1624, 818, 264, 52, '#FFFFFF', '#A6ADBC', 'Solar API · PV', 'consumes cimw.results');
+band(884, 172, '#E4F1E7', '#97C3A1', 'Data', 'sources');
+function cyl(id, x, w, l1, l2, l3, fill) {
+  const y = 896, h = 150, e = 14;
+  el('path', {d: `M${x} ${y + e} L${x} ${y + h - e} A${w / 2} ${e} 0 0 0 ${x + w} ${y + h - e} L${x + w} ${y + e}`, fill, stroke: '#8A5C98', 'stroke-width': 1.6});
+  el('ellipse', {cx: x + w / 2, cy: y + e, rx: w / 2, ry: e, fill: '#E5CBEA', stroke: '#8A5C98', 'stroke-width': 1.6});
+  el('text', {x: x + w / 2, y: y + 60, 'font-size': 16, 'font-weight': 700, fill: '#1F2333', 'text-anchor': 'middle'}, svg, l1);
+  el('text', {x: x + w / 2, y: y + 84, 'font-size': 13, fill: '#1F2333', 'text-anchor': 'middle'}, svg, l2);
+  el('text', {x: x + w / 2, y: y + 104, 'font-size': 13, fill: '#1F2333', 'text-anchor': 'middle'}, svg, l3);
+  BOX[id] = {x, y, w, h, cx: x + w / 2, cy: y + 70, glow: el('rect', {x: x - 4, y: y - 4, width: w + 8, height: h + 8, rx: 14, fill: 'none', stroke: '#F2A51A', 'stroke-width': 4, opacity: 0})};
+}
+cyl('citydb', 1084, 250, '3DCityDB 4.4', 'PostGIS :65432', 'buildings · trees · lamps · relief', '#CB9CD5');
+cyl('sdw', 1350, 260, 'semi_datawarehouse', 'PostGIS + MinIO', 'COG: DSM 10/50 cm · DTM', '#CB9CD5');
+cyl('pdb', 1626, 262, 'Process & performance DB', 'cim_wizard_process', 'queues · outbox · method costs', '#D9A6C9');
+const TOK = el('g', {});
+
+// ------------------------------------------------------------ tokens
+function pt(id, side) {
+  const b = BOX[id];
+  if (side === 'top') return [b.cx, b.y];
+  if (side === 'bottom') return [b.cx, b.y + b.h];
+  return [b.cx, b.cy];
+}
+function route(ids) { return ids.map(i => Array.isArray(i) ? i : pt(i)); }
+function along(pts, f) {
+  const seg = []; let L = 0;
+  for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); L += d; }
+  let s = f * L;
+  for (let i = 0; i < seg.length; i++) {
+    if (s <= seg[i] || i === seg.length - 1) { const g = seg[i] ? s / seg[i] : 0; return [lerp(pts[i][0], pts[i + 1][0], g), lerp(pts[i][1], pts[i + 1][1], g)]; }
+    s -= seg[i];
+  }
+}
+let tokens = [];
+function token(t, t0, dur, ids, color, r = 6) {
+  if (t < t0 || t > t0 + dur) return;
+  const p = along(route(ids), ease((t - t0) / dur));
+  tokens.push(`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${r}" fill="${color}" stroke="#fff" stroke-width="1.5" opacity="0.95"/>`);
+}
+function pill(t, t0, dur, label, color = '#FFD27A') {
+  if (t < t0 || t > t0 + dur) return;
+  const x = lerp(1090, 1860, ease((t - t0) / dur));
+  tokens.push(`<g><rect x="${(x - 4).toFixed(1)}" y="257" width="${label.length * 6.8 + 12}" height="16" rx="8" fill="${color}"/><text x="${(x + 2).toFixed(1)}" y="269" font-size="11" font-weight="700" fill="#1F2333">${label}</text></g>`);
+}
+
+// ------------------------------------------------------------ the map
+const cv = document.getElementById('map'), cx = cv.getContext('2d');
+const Z = S.zones, ST = Z.study;
+const FULL = [Z.no_dsm[0] - 30, Z.no_dsm[1] - 30, Z.no_dsm[2] + 30, Z.no_dsm[3] + 30];
+const ZOOM = [ST[0] - 8, ST[1] - 12, ST[2] + 8, ST[3] + 12];
+const chainCls = CH.map(c => c.chain.length);
+const CLSCOL = {4: 'rgba(30,158,88,0.20)', 3: 'rgba(46,111,208,0.17)', 2: 'rgba(224,138,30,0.20)'};
+const relief = [];
+for (let k = 0; k < 16; k++) {
+  const p = [];
+  for (let x = ST[0]; x <= ST[2]; x += 4) p.push([x, ST[1] + 6 + k * 10.5 + 5 * Math.sin(x / 31 + k * 0.7) + 3 * Math.cos(x / 13 + k)]);
+  relief.push(p);
+}
+function view(z) {
+  const r = [0, 1, 2, 3].map(i => lerp(FULL[i], ZOOM[i], z));
+  const sx = 920 / (r[2] - r[0]), sy = 500 / (r[3] - r[1]), s = Math.min(sx, sy);
+  const ox = (920 - (r[2] - r[0]) * s) / 2 - r[0] * s, oy = (500 - (r[3] - r[1]) * s) / 2 - r[1] * s;
+  return {s, X: x => ox + x * s, Y: y => oy + y * s};
+}
+function drawMap(t) {
+  const z = ease((t - 12.2) / 3.2);
+  const V = view(z), s = V.s;
+  cx.clearRect(0, 0, 920, 500);
+  cx.fillStyle = '#FBFAF7'; cx.fillRect(0, 0, 920, 500);
+  const a1 = fin(t, 6.3), a2 = fin(t, 7.6), a3 = fin(t, 8.9), a4 = fin(t, 10.3);
+  // zones
+  cx.globalAlpha = a1; cx.setLineDash([8, 6]); cx.strokeStyle = '#7A7A7A'; cx.lineWidth = 2;
+  cx.strokeRect(V.X(Z.no_dsm[0]), V.Y(Z.no_dsm[1]), (Z.no_dsm[2] - Z.no_dsm[0]) * s, (Z.no_dsm[3] - Z.no_dsm[1]) * s); cx.setLineDash([]);
+  cx.globalAlpha = a2; cx.fillStyle = 'rgba(46,111,208,0.10)'; cx.strokeStyle = '#2E6FD0';
+  cx.fillRect(V.X(Z.dsm50[0]), V.Y(Z.dsm50[1]), (Z.dsm50[2] - Z.dsm50[0]) * s, (Z.dsm50[3] - Z.dsm50[1]) * s);
+  cx.strokeRect(V.X(Z.dsm50[0]), V.Y(Z.dsm50[1]), (Z.dsm50[2] - Z.dsm50[0]) * s, (Z.dsm50[3] - Z.dsm50[1]) * s);
+  cx.globalAlpha = a3; cx.beginPath(); Z.dsm10.forEach((p, i) => i ? cx.lineTo(V.X(p[0]), V.Y(p[1])) : cx.moveTo(V.X(p[0]), V.Y(p[1]))); cx.closePath();
+  cx.fillStyle = 'rgba(30,158,88,0.16)'; cx.fill(); cx.strokeStyle = '#1E9E58'; cx.lineWidth = 2.5; cx.stroke();
+  cx.globalAlpha = 1;
+  // objects
+  const ao = fin(t, 13.2, 1.6);
+  if (ao > 0) {
+    cx.globalAlpha = ao;
+    cx.strokeStyle = '#E2DDD2'; cx.lineWidth = S.streets.half * 2 * s;
+    S.streets.xs.forEach(x => { cx.beginPath(); cx.moveTo(V.X(x), V.Y(ST[1])); cx.lineTo(V.X(x), V.Y(ST[3])); cx.stroke(); });
+    S.streets.ys.forEach(y => { cx.beginPath(); cx.moveTo(V.X(ST[0]), V.Y(y)); cx.lineTo(V.X(ST[2]), V.Y(y)); cx.stroke(); });
+    // chunk tints
+    const ac = fin(t, 22.5, 1.2), acls = fin(t, 28.5, 1.5);
+    const st = sim(t);
+    S.blocks.forEach(b => { if (b[5]) { cx.fillStyle = 'rgba(120,180,110,0.25)'; cx.fillRect(V.X(b[0]), V.Y(b[1]), (b[2] - b[0]) * s, (b[3] - b[1]) * s); } });
+    // relief contours
+    cx.strokeStyle = 'rgba(140,105,70,0.28)'; cx.lineWidth = 1;
+    relief.forEach(p => { cx.beginPath(); p.forEach((q, i) => i ? cx.lineTo(V.X(q[0]), V.Y(q[1])) : cx.moveTo(V.X(q[0]), V.Y(q[1]))); cx.stroke(); });
+    // buildings
+    const showM = t >= RUN0;
+    const finalAll = t >= 82;
+    S.buildings.forEach(b => {
+      let col = '#B5AA98';
+      if (showM && (finalAll || st >= chunkDone[b[4]].h)) col = MCOL[METH[b[5]]];
+      cx.fillStyle = col;
+      cx.fillRect(V.X(b[0]), V.Y(b[1]), b[2] * s, b[3] * s);
+    });
+    // trees and lamps
+    S.trees.forEach(tr => {
+      let col = 'rgba(95,160,90,0.75)';
+      if (showM && (finalAll || st >= chunkDone[tr[2]].t)) col = tr[3] === 'dsm' ? 'rgba(20,120,45,0.95)' : 'rgba(170,190,90,0.95)';
+      cx.fillStyle = col; cx.fillRect(V.X(tr[0]) - 1, V.Y(tr[1]) - 1, 2.2, 2.2);
+    });
+    S.lamps.forEach(l => {
+      let col = 'rgba(235,190,40,0.85)';
+      if (showM && (finalAll || st >= chunkDone[l[2]].l)) col = l[3] === 'dsm10' ? 'rgba(255,140,0,1)' : 'rgba(250,215,90,1)';
+      cx.fillStyle = col; cx.fillRect(V.X(l[0]) - 0.8, V.Y(l[1]) - 0.8, 1.7, 1.7);
+    });
+    // chunk overlay: partition (scan), chain class (task scan, preview), running (run)
+    const runningC = new Set();
+    if (t >= RUN0 && t < RUN1) J.forEach(j => { if (j.status !== 'cached' && j.start <= st && j.end > st) runningC.add(j.c); });
+    const PART = ['rgba(120,110,200,0.30)', 'rgba(200,120,90,0.30)', 'rgba(90,160,170,0.30)', 'rgba(190,170,80,0.30)'];
+    if (ac > 0) S.blocks.forEach(b => {
+      if (b[5]) return;
+      const c = b[4];
+      let k = null, a = 0;
+      if (t < 28.5 + 1.5) { k = PART[c % 4]; a = ac * (1 - acls); }
+      if (acls > 0 && t < RUN0) { k = CLSCOL[chainCls[c]].replace(/0\.\d+\)$/, '0.42)'); a = acls; }
+      if (t >= RUN0 && t < RUN1) { if (runningC.has(c)) { k = 'rgba(150,90,170,0.40)'; a = 1; } else { k = null; } }
+      if (k && a > 0) { cx.globalAlpha = ao * a; cx.fillStyle = k; cx.fillRect(V.X(b[0]), V.Y(b[1]), (b[2] - b[0]) * s, (b[3] - b[1]) * s); }
+    });
+    cx.globalAlpha = ao;
+    // coverage outlines on top
+    cx.strokeStyle = '#1E9E58'; cx.lineWidth = 3; cx.beginPath();
+    Z.dsm10.forEach((p, i) => i ? cx.lineTo(V.X(p[0]), V.Y(p[1])) : cx.moveTo(V.X(p[0]), V.Y(p[1]))); cx.closePath(); cx.stroke();
+    cx.strokeStyle = '#2E6FD0'; cx.strokeRect(V.X(Z.dsm50[0]), V.Y(Z.dsm50[1]), (Z.dsm50[2] - Z.dsm50[0]) * s, (Z.dsm50[3] - Z.dsm50[1]) * s);
+    // chunk labels
+    if (ac > 0) {
+      cx.globalAlpha = ao * ac; cx.font = '700 13px Noto Sans'; cx.textAlign = 'center';
+      CH.forEach((c, i) => {
+        const x = V.X(c.cx), y = V.Y(c.cy);
+        cx.fillStyle = 'rgba(255,255,255,0.88)'; cx.beginPath(); cx.roundRect(x - 22, y - 11, 44, 20, 9); cx.fill();
+        cx.fillStyle = '#1F2333'; cx.fillText('c' + String(i).padStart(2, '0'), x, y + 4);
+        if (t >= RUN0 && t < 86) {
+          const jc = J.filter(j => j.c === i); const dn = jc.filter(j => j.end <= st).length / jc.length;
+          cx.fillStyle = '#E6E1D6'; cx.fillRect(x - 20, y + 11, 40, 4); cx.fillStyle = '#1E9E58'; cx.fillRect(x - 20, y + 11, 40 * dn, 4);
+        }
+        if (acls > 0 && t < RUN0) {
+          const k = chainCls[i]; cx.fillStyle = k === 4 ? '#1E9E58' : k === 3 ? '#2E6FD0' : '#E08A1E';
+          cx.beginPath(); cx.arc(x + 30, y - 1, 8, 0, 7); cx.fill(); cx.fillStyle = '#fff'; cx.font = '700 11px Noto Sans'; cx.fillText(k, x + 30, y + 3); cx.font = '700 13px Noto Sans';
+        }
+      });
+      cx.textAlign = 'start';
+    }
+    cx.globalAlpha = 1;
+  }
+  // study area outline and labels
+  cx.globalAlpha = a4; cx.strokeStyle = '#B3261E'; cx.lineWidth = 3;
+  const sw = (ST[2] - ST[0]) * s * clamp((t - 10.3) / 1.2, 0, 1);
+  cx.strokeRect(V.X(ST[0]), V.Y(ST[1]), sw, (ST[3] - ST[1]) * s);
+  cx.globalAlpha = 1 - z * 0.9;
+  cx.font = '700 17px Noto Sans'; cx.fillStyle = '#5A5A5A';
+  if (a1) { cx.globalAlpha = a1 * (1 - z); cx.fillText('No DSM', V.X(Z.no_dsm[0]) + 12, V.Y(Z.no_dsm[1]) + 24); }
+  if (a2) { cx.globalAlpha = a2 * (1 - z); cx.fillStyle = '#2E6FD0'; cx.fillText('DSM 50 cm', V.X(Z.dsm50[0]) + 12, V.Y(Z.dsm50[1]) + 24); }
+  if (a3) { cx.globalAlpha = a3 * (1 - z); cx.fillStyle = '#1E9E58'; cx.fillText('DSM 10 cm', V.X(800), V.Y(330)); }
+  if (a4) { cx.globalAlpha = a4 * (1 - z); cx.fillStyle = '#B3261E'; cx.fillText('Study area', V.X(ST[2]) + 10, V.Y(ST[1]) + 18); }
+  cx.globalAlpha = 1;
+  // zoomed legend strip
+  if (z > 0.5) {
+    cx.globalAlpha = ease((z - 0.5) * 2);
+    cx.fillStyle = 'rgba(255,255,255,0.92)'; cx.beginPath(); cx.roundRect(10, 458, 900, 34, 10); cx.fill();
+    cx.font = '600 14px Noto Sans'; let x = 22;
+    const item = (c, l) => { cx.fillStyle = c; cx.fillRect(x, 468, 14, 14); cx.fillStyle = '#1F2333'; cx.fillText(l, x + 20, 480); x += cx.measureText(l).width + 40; };
+    if (t < RUN0) { item('rgba(30,158,88,0.5)', 'DSM 10 cm'); item('rgba(46,111,208,0.4)', 'DSM 50 cm'); item('#E2DDD2', 'no DSM'); item('#B5AA98', 'building'); item('rgba(60,140,70,0.9)', 'tree'); item('rgba(235,190,40,1)', 'street lamp'); item('rgba(140,105,70,0.6)', 'relief'); }
+    else { item(MCOL.dsm10, 'DSM 10 cm'); item(MCOL.dsm50, 'DSM 50 cm'); item(MCOL.municipal, 'municipal'); item(MCOL.const12, '12 m estimate'); item('rgba(20,120,45,1)', 'tree · DSM'); item('rgba(170,190,90,1)', 'tree · census'); item('rgba(255,140,0,1)', 'lamp · DSM'); }
+    cx.globalAlpha = 1;
+  }
+}
+
+// ------------------------------------------------------------ context panel
+const yaml = [
+  'batch: {name: study_area_2026_12}',
+  'scope: {polygon: study_area.geojson}',
+  'entries:',
+  '  - pipeline: building_geometry   # height: DSM 10cm, DSM 50cm,',
+  '                                  #   municipal, 12 m (estimate)',
+  '  - pipeline: building_roof',
+  '  - pipeline: vegetation          # 20,000 trees',
+  '  - pipeline: street_lighting     # ~9,800 lamps',
+  '  - pipeline: relief',
+  'write: {target: citydb_gateway, mode: upsert}',
+  'plan: auto',
+];
+let lastCtx = '';
+function setCtx(html) { if (html !== lastCtx) { document.getElementById('ctx').innerHTML = html; lastCtx = html; } }
+function bar(f, col) { return `<div class="bar"><div style="width:${(f * 100).toFixed(1)}%;background:${col}"></div></div>`; }
+function ctx(t) {
+  const sm = SUM;
+  if (t < 16) {
+    const n = Math.floor(clamp((t - 7) / 6, 0, 1) * yaml.length);
+    return `<p class="ch">User input · batch YAML from the UI</p><div class="mono">${yaml.slice(0, Math.max(n, 1)).join('\n')}</div>
+      <p class="lst" style="margin-top:12px">The API validates it, writes the batch row and an <b>outbox</b> row in one transaction; the relay publishes <b>cimw.batches · submitted</b>.</p>`;
+  }
+  if (t < 28) {
+    const c = t >= 22.5;
+    return `<p class="ch">Scanner · measured on eclab3 (130.192.238.11)</p>
+      <div class="row"><div class="kpi"><p class="kv">32 vCPU</p><p class="kl">Xeon Skylake · load 1.2</p></div><div class="kpi"><p class="kv">114 GB</p><p class="kl">free of 125 GB</p></div><div class="kpi"><p class="kv">28 · 90 GB</p><p class="kl">pool slots · RAM budget</p></div></div>
+      <p class="ch" style="margin-top:16px">Data coverage from the datalake manifests</p>
+      <table><tr><th>Source</th><th>Covers</th><th>Used by</th></tr>
+      <tr><td><span class="pill p10">DSM 10 cm</span></td><td>the rotated tile</td><td>height, roof, trees, lamps</td></tr>
+      <tr><td><span class="pill p50">DSM 50 cm</span></td><td>the large rectangle</td><td>height, roof, trees</td></tr>
+      <tr><td><span class="pill pmu">municipal</span></td><td>most buildings (DBGT)</td><td>height, tree census</td></tr>
+      <tr><td><span class="pill p12">DTM</span></td><td>everywhere</td><td>nDSM, relief</td></tr></table>
+      <p class="lst" style="margin-top:8px">${c ? 'City index: <b>cache hit</b> · chunk level <b>L2</b> (L1 gives only 5 chunks for 28 slots) → <b>20 chunks</b>' : 'Reading capacity, coverage and method costs…'}</p>`;
+  }
+  if (t < 42) {
+    const g = t >= 35;
+    return `<p class="ch">Task scan · effective height chain per chunk</p>
+      <table><tr><th>Chunks</th><th>Height methods, in fallback order</th></tr>
+      <tr><td><b>6</b> in the 10 cm tile</td><td><span class="pill p10">DSM 10 cm</span>→<span class="pill p50">DSM 50 cm</span>→<span class="pill pmu">municipal</span>→<span class="pill p12">12 m</span></td></tr>
+      <tr><td><b>10</b> in 50 cm only</td><td><span class="pill p50">DSM 50 cm</span>→<span class="pill pmu">municipal</span>→<span class="pill p12">12 m</span></td></tr>
+      <tr><td><b>4</b> without DSM</td><td><span class="pill pmu">municipal</span>→<span class="pill p12">12 m</span></td></tr></table>
+      <p class="lst" style="margin-top:10px">Trees: DSM canopy → census class · lamps: DSM 10 cm → class default · relief: DTM grid<br>
+      <b>${sm.dsm10_jobs_pruned}</b> chunks get no DSM 10 cm jobs: their data do not exist there.</p>
+      ${g ? `<p class="lst"><b>${sm.steps}</b> steps → <b>${sm.jobs}</b> jobs after grouping (${sm.groups} groups) · step store: <b>${sm.cached}</b> cached · <b>${sm.shared}</b> roof jobs shared with batch <i>pv_roofs</i></p>` : ''}`;
+  }
+  if (t < 50) {
+    const click = t >= 47;
+    return `<p class="ch">Preview · in the UI, before anything runs</p>
+      <div class="row"><div class="kpi"><p class="kv">${sm.jobs}</p><p class="kl">jobs (from ${sm.steps} steps)</p></div><div class="kpi"><p class="kv">${sm.cached}</p><p class="kl">cached: skipped</p></div><div class="kpi"><p class="kv">${sm.shared}</p><p class="kl">shared with pv_roofs</p></div><div class="kpi"><p class="kv">${(sm.wall_s / 60).toFixed(1)} min</p><p class="kl">estimate · ${(sm.wall_nocache_s / 60).toFixed(1)} without cache</p></div></div>
+      <table style="margin-top:12px"><tr><th>Height values expected</th><th></th></tr>
+      <tr><td><span class="pill p10">DSM 10 cm</span> ${fmt(sm.methods.dsm10)}</td><td><span class="pill p50">DSM 50 cm</span> ${fmt(sm.methods.dsm50)}</td></tr>
+      <tr><td><span class="pill pmu">municipal</span> ${fmt(sm.methods.municipal)}</td><td><span class="pill p12">12 m estimate</span> ${fmt(sm.methods.const12)}</td></tr></table>
+      <div class="row"><div class="kpi" style="flex:none;padding:8px 18px;${click ? 'background:#2E6FD0;color:#fff;border-color:#2E6FD0' : ''}"><p style="font-size:20px;font-weight:700">Approve and run</p></div><p class="lst" style="align-self:center">${click ? 'approved: plan, chunks and preview frozen · <b>cimw.batches · approved</b>' : ''}</p></div>`;
+  }
+  if (t < 82 + 0.0001 && t >= 50) return runCtx(t);
+  if (t < 92) {
+    const m = sm.methods, tm = sm.tree_methods, lm = sm.lamp_methods;
+    return `<p class="ch">Every value carries __method and __run</p>
+      <table><tr><th>Buildings · height</th><th>Count</th><th></th></tr>
+      ${METH.map(k => `<tr><td><span class="pill ${{dsm10: 'p10', dsm50: 'p50', municipal: 'pmu', const12: 'p12'}[k]}">${{dsm10: 'DSM 10 cm', dsm50: 'DSM 50 cm', municipal: 'municipal', const12: '12 m (estimate)'}[k]}</span></td><td>${fmt(m[k])}</td><td style="width:50%">${bar(m[k] / 10000, MCOL[k])}</td></tr>`).join('')}
+      <tr><td>Trees · height</td><td colspan="2">DSM canopy ${fmt(tm.dsm)} · census class ${fmt(tm.census)}</td></tr>
+      <tr><td>Lamps · height</td><td colspan="2">DSM 10 cm ${fmt(lm.dsm10)} · class default (estimate) ${fmt(lm.class)}</td></tr></table>
+      <p class="lst" style="margin-top:8px">Estimates are counted apart, so the UI can show where better data would help.</p>`;
+  }
+  return `<p class="ch">What each layer did</p><div class="lst">
+    <p><b>UI + API</b>: took the batch, showed the preview, never computed.</p>
+    <p><b>Batch orchestrator</b>: measured eclab3, matched methods to coverage, sized 20 chunks, found cached and shared work.</p>
+    <p><b>Snakemake</b>: one DAG, manifests only; reran nothing that was done.</p>
+    <p><b>Pool</b>: ${SUM.jobs - SUM.cached} jobs in ${(SUM.wall_s / 60).toFixed(1)} min, ≤ 28 slots, ≤ ${(SUM.peak_mb / 1000).toFixed(1)} GB; one 503 → breaker → retry.</p>
+    <p><b>Cache</b>: city index, DSM windows shared by 4 pipelines, ${SUM.cached} results reused, receipts after commit.</p>
+    <p><b>Kafka</b>: every state change as an event; Cesium, Solar API and Grafana react without polling.</p></div>`;
+}
+function runCtx(t) {
+  const st = sim(t);
+  const pipes = [['buildings', 'Buildings · height, roof', '#2E6FD0'], ['trees', 'Trees · height, crown', '#1E9E58'], ['lamps', 'Street lamps · height', '#E0A21E'], ['relief', 'Relief · DTM grid', '#8C6946'], ['io', 'Reads and writes', '#7FB2E5']];
+  const rows = pipes.map(([p, l, c]) => {
+    const js = J.filter(j => j.pipe === p); const d = js.filter(j => j.end <= st).length;
+    return `<tr><td style="width:36%">${l}</td><td style="width:16%">${d} / ${js.length}</td><td>${bar(d / js.length, c)}</td></tr>`;
+  }).join('');
+  const done = J.filter(j => j.end <= st).length;
+  return `<p class="ch">Run · simulated on eclab3 · ${Math.floor(st / 60)}:${String(Math.floor(st % 60)).padStart(2, '0')} of ${(WALL / 60).toFixed(1)} min (×${(WALL / (RUN1 - RUN0)).toFixed(0)})</p>
+    <table>${rows}</table>
+    <div class="row"><div class="kpi"><p class="kv">${done} / ${J.length}</p><p class="kl">jobs done (${SUM.cached} were cached)</p></div><div class="kpi"><p class="kv">${eventsUpTo(t)}</p><p class="kl">Kafka events</p></div></div>
+    <p class="lst" style="margin-top:10px">Heavy DSM 10 cm jobs take 4 slots and 3.6 GB each; reads share I/O lanes; the pool packs jobs by threads and MB.</p>`;
+}
+function eventsUpTo(t) {
+  const st = sim(t);
+  let n = 3; // submitted, previewed, approved
+  J.forEach(j => { if (j.status !== 'cached') { if (j.start <= st) n++; if (j.end <= st) n++; } });
+  n += Math.floor(st / 2);
+  return fmt(n);
+}
+
+// ------------------------------------------------------------ per-frame render
+function glow(id, v) { const b = BOX[id]; if (b && b.glow) b.glow.setAttribute('opacity', clamp(v, 0, 1).toFixed(2)); }
+const STEPS = document.getElementById('steps');
+for (let i = 1; i < SCENES.length; i++) { const d = document.createElement('div'); d.className = 'st'; STEPS.appendChild(d); }
+window.render = function (t) {
+  tokens = [];
+  const sc = SCENES.findIndex(s => t >= s[0] && t < s[1]);
+  document.getElementById('title').textContent = sc > 0 ? SCENES[sc][2] : '';
+  [...STEPS.children].forEach((d, i) => d.className = 'st' + (i + 1 === sc ? ' on' : (i + 1 < sc ? ' done' : '')));
+  document.getElementById('title-card').style.opacity = (1 - ease((t - 4.6) / 1.2)).toFixed(3);
+  drawMap(t);
+  setCtx(ctx(t));
+  // glows by scene
+  const G = {};
+  const g = (id, a, b) => { G[id] = Math.max(G[id] || 0, win(t, a, b, 0.4)); };
+  g('ui', 6.5, 11); g('api', 10, 13); g('pdb', 12, 14.5); g('kafka', 13.5, 16);
+  g('bo', 16, 28); g('scanner', 16.5, 26); g('dgw', 17.5, 21); g('sdw', 17.5, 20.5); g('ci', 21, 24); g('planner', 23, 27.5);
+  g('taskscan', 28.5, 41); g('smk', 30, 34); g('store', 35, 39); g('kafka', 39.5, 41.5);
+  g('ui', 42.5, 49.5); g('preview', 42.5, 49); g('api', 47, 49); g('pdb', 47.5, 49.5); g('kafka', 48, 50);
+  g('smk', 50, 81); g('pool', 50.5, 81.5); g('queue', 50.5, 81);
+  g('cesium', 93, 99); g('solar', 94, 100); g('grafana', 95, 100); g('ledger', 92, 96); g('cgw', 92, 96); g('citydb', 92.5, 96.5); g('pdb', 96, 100);
+  Object.keys(BOX).forEach(k => glow(k, G[k] || 0));
+  // scene tokens
+  token(t, 9.2, 1.2, [pt('ui', 'bottom'), pt('api', 'top')], '#2E6FD0');
+  token(t, 10.6, 1.6, [pt('api'), [1700, 220], pt('pdb', 'top')], '#2E6FD0');
+  pill(t, 13.2, 2.6, 'batch.submitted');
+  token(t, 17.6, 1.6, [pt('sdw', 'top'), pt('dgw'), pt('scanner', 'bottom')], '#1E9E58');
+  token(t, 18.4, 1.6, [pt('sdw', 'top'), pt('dgw'), pt('scanner', 'bottom')], '#2E6FD0');
+  token(t, 19.2, 1.6, [pt('sdw', 'top'), pt('dgw'), pt('scanner', 'bottom')], '#E08A1E');
+  token(t, 21.2, 1.2, [pt('ci', 'top'), pt('scanner', 'bottom')], '#2E8B57', 8);
+  token(t, 23.5, 1.0, [pt('scanner'), pt('planner')], '#C9813C');
+  token(t, 29, 1.0, [pt('planner'), pt('taskscan')], '#C9813C');
+  token(t, 30.5, 1.2, [pt('taskscan', 'bottom'), [1640, 400]], '#C64A4A');
+  token(t, 32.0, 1.2, [[1640, 400], pt('taskscan', 'bottom')], '#C64A4A');
+  for (let i = 0; i < 6; i++) token(t, 35 + i * 0.5, 1.0, [pt('taskscan', 'bottom'), pt('store', 'top')], '#2E8B57', 5);
+  pill(t, 39.4, 2.4, 'batch.previewed');
+  token(t, 47.1, 1.0, [pt('ui', 'bottom'), pt('api', 'top')], '#2E6FD0');
+  token(t, 47.8, 1.2, [pt('api'), [1700, 220], pt('pdb', 'top')], '#2E6FD0');
+  pill(t, 48.2, 2.0, 'batch.approved');
+  // run: queue, pool, ram, lanes, tokens from the schedule
+  const st = sim(t), running = t >= RUN0 && t < RUN1 + 0.5;
+  let used = new Array(28).fill(null), mb = 0, lanes = {citydb: 0, datalake: 0}, queued = 0;
+  if (running) {
+    J.forEach(j => {
+      if (j.status === 'cached') return;
+      if (j.first_start !== undefined && st >= j.first_start && st < j.failed_at) { j.first_slots.forEach(s => used[s] = {j, fail: true}); mb += j.mb; if (j.lane) lanes[j.lane]++; }
+      if (st >= j.start && st < j.end) { j.slots.forEach(s => used[s] = {j}); mb += j.mb; if (j.lane) lanes[j.lane]++; }
+      if (j.ready <= st && st < j.start && !(j.first_start !== undefined && st >= j.first_start && st < j.failed_at)) queued++;
+    });
+  }
+  CELL.forEach((c, i) => {
+    const u = used[i];
+    c.r.setAttribute('fill', u ? (u.fail ? '#D04545' : KCOL[u.j.kind]) : '#F6EEF5');
+    c.tt.textContent = u ? ('c' + String(u.j.c).padStart(2, '0') + ' ' + u.j.code) : '';
+  });
+  qtxt.textContent = running ? queued : (t >= RUN1 ? 0 : '');
+  qbar.setAttribute('height', (Math.min(queued, 60) / 60 * 100).toFixed(1)); qbar.setAttribute('y', (680 - Math.min(queued, 60) / 60 * 100).toFixed(1));
+  ramBar.setAttribute('width', (mb / 90000 * 380).toFixed(1));
+  ramTxt.textContent = `${(mb / 1000).toFixed(1)} of 90 GB`;
+  LANE.citydb.forEach((r, i) => r.setAttribute('fill', i < lanes.citydb ? '#7FB2E5' : '#FFFFFF'));
+  const brkOpen = running && failJob && st >= failJob.failed_at && st < SUM.breaker.until;
+  LANE.datalake.forEach((r, i) => r.setAttribute('fill', brkOpen ? '#F3C2C2' : (i < lanes.datalake ? '#7FB2E5' : '#FFFFFF')));
+  brk.textContent = brkOpen ? 'datalake 503 · breaker open' : 'breaker closed';
+  brk.setAttribute('fill', brkOpen ? '#D04545' : '#2E8B57');
+  simClock.textContent = (t >= RUN0 && t < RUN1 + 0.01) ? `eclab3 ${Math.floor(st / 60)}:${String(Math.floor(st % 60)).padStart(2, '0')} (×${(WALL / (RUN1 - RUN0)).toFixed(0)})` : '';
+  dagDots.forEach((d, i) => { const f = running ? clamp(st / WALL * 46 - i, 0, 1) : (t >= RUN1 ? 1 : 0); d.setAttribute('fill', f > 0 ? '#1E9E58' : '#FFFFFF'); });
+  // tokens per job event during the run
+  if (running) {
+    const k = (RUN1 - RUN0) / WALL, TD = 0.9;
+    J.forEach(j => {
+      if (j.status === 'cached') return;
+      const vs = RUN0 + j.start * k, ve = RUN0 + j.end * k;
+      if (j.pipe === 'io' && j.kind === 'io') {
+        const src = j.lane === 'citydb' ? ['citydb', 'cgw'] : ['sdw', 'dgw'];
+        token(t, vs - TD, TD, [pt(src[0], 'top'), pt(src[1]), pt('src'), [1559, 600]], rasterReads.has(j.id) ? '#1E9E58' : '#7FB2E5', 5);
+      } else if (j.kind === 'write') {
+        token(t, ve, TD, [[1559, 600], pt('ledger'), pt('cgw'), pt('citydb', 'top')], '#F0B24A', 5);
+      } else {
+        token(t, ve, TD * 0.8, [[1559, 600], pt('store', 'top')], '#7CCB98', 4.5);
+      }
+      if (t >= ve && t < ve + 1.4) tokens.push(`<circle cx="${(1250 + (j.id * 37) % 600 + (t - ve) / 1.4 * 300).toFixed(1)}" cy="264" r="4" fill="#FFD27A"/>`);
+    });
+    // retry note
+    if (failJob) { const vf = RUN0 + failJob.failed_at * k; pill(t, vf, 2.4, 'job.failed · 503 · retry', '#F3A0A0'); }
+  }
+  // the final scenes
+  pill(t, 92.4, 2.2, 'cimw.results · height');
+  pill(t, 93.2, 2.2, 'citydb.changes');
+  token(t, 94.6, 1.2, [[1860, 264], pt('cesium', 'bottom')], '#FFD27A', 6);
+  token(t, 95.0, 1.4, [[1860, 264], [1756, 300], pt('solar', 'top')], '#FFD27A', 6);
+  token(t, 95.4, 1.2, [[1860, 264], pt('grafana', 'bottom')], '#FFD27A', 6);
+  for (let i = 0; i < 5; i++) token(t, 96 + i * 0.45, 1.2, [[1559, 600], pt('pdb', 'top')], '#A26C9F', 5);
+  document.getElementById('tokenlayer').innerHTML = tokens.join('');
+  // cache counters
+  const hitsSrc = running || t >= RUN1 ? J.filter(j => j.status !== 'cached' && j.start <= st && j.deps.some(d => rasterReads.has(d))).length : 0;
+  const readsSrc = running || t >= RUN1 ? J.filter(j => rasterReads.has(j.id) && j.status !== 'cached' && j.end <= st).length : 0;
+  const stored = running || t >= RUN1 ? J.filter(j => j.status !== 'cached' && j.kind !== 'io' && j.kind !== 'write' && j.end <= st).length : 0;
+  const receipts = running || t >= RUN1 ? J.filter(j => j.kind === 'write' && j.end <= st).length : 0;
+  tierTxt.ci.textContent = t >= 21.5 ? 'hit · index + 20 chunks' : 'index, chunks';
+  tierTxt.src.textContent = (running || t >= RUN1) ? `${readsSrc} windows read · ${hitsSrc} reuses` : 'per chunk and source';
+  tierTxt.store.textContent = t >= 36 ? `${SUM.cached} hits · ${stored} stored` : 'by fingerprint';
+  tierTxt.ledger.textContent = (running || t >= RUN1) ? `${receipts} receipts` : 'receipts after commit';
+  // topic counters
+  const evJobs = running || t >= RUN1 ? J.filter(j => j.status !== 'cached').reduce((n, j) => n + (j.start <= st) + (j.end <= st), 0) : 0;
+  topicCount['cimw.batches'].textContent = (t >= 14) + (t >= 40) + (t >= 48.5) + (t >= 82);
+  topicCount['cimw.jobs'].textContent = fmt(evJobs);
+  topicCount['cimw.metrics'].textContent = fmt(Math.floor((running || t >= RUN1 ? st : 0) / 2));
+  topicCount['cimw.results'].textContent = receipts;
+  topicCount['datalake.datasets'].textContent = 0;
+  topicCount['citydb.changes'].textContent = t >= 93.5 ? 1 : 0;
+};
+el('g', {id: 'tokenlayer'});
+window.READY = true;
+</script>
+</body></html>

@@ -70,31 +70,46 @@ class BuildingOpening:
 
 
 _SURFACES_SQL = """
-    SELECT ts.building_id, ts.id AS owner_id, sco.gmlid AS owner_gmlid, ts.objectclass_id, l.lod,
+    SELECT l.building_id, l.owner_id, sco.gmlid AS owner_gmlid, l.objectclass_id, l.lod,
            sg.id AS polygon_id, sg.gmlid AS polygon_gmlid, ST_AsBinary({geometry}) AS wkb
-    FROM thematic_surface ts
-    CROSS JOIN LATERAL (VALUES (2, ts.lod2_multi_surface_id),
-                               (3, ts.lod3_multi_surface_id),
-                               (4, ts.lod4_multi_surface_id)) AS l(lod, root_id)
-    JOIN cityobject sco ON sco.id = ts.id
+    FROM (
+        SELECT ts.building_id, ts.id AS owner_id, ts.objectclass_id, 2 AS lod, ts.lod2_multi_surface_id AS root_id
+        FROM thematic_surface ts WHERE ts.building_id IN :ids AND ts.lod2_multi_surface_id IS NOT NULL
+        UNION ALL
+        SELECT ts.building_id, ts.id, ts.objectclass_id, 3, ts.lod3_multi_surface_id
+        FROM thematic_surface ts WHERE ts.building_id IN :ids AND ts.lod3_multi_surface_id IS NOT NULL
+        UNION ALL
+        SELECT ts.building_id, ts.id, ts.objectclass_id, 4, ts.lod4_multi_surface_id
+        FROM thematic_surface ts WHERE ts.building_id IN :ids AND ts.lod4_multi_surface_id IS NOT NULL
+    ) AS l
+    JOIN cityobject sco ON sco.id = l.owner_id
     JOIN surface_geometry sg ON sg.root_id = l.root_id AND sg.geometry IS NOT NULL
-    WHERE ts.building_id IN :ids AND l.root_id IS NOT NULL
-    ORDER BY ts.building_id, ts.id, l.lod, sg.id
+    ORDER BY l.building_id, l.owner_id, l.lod, sg.id
 """
+# One branch per LoD instead of a LATERAL VALUES list: with VALUES the planner overestimated
+# the roots ~100x and hash-joined a sequential scan of all of surface_geometry (6 s for 199
+# buildings, measured 2026-12-02); the UNION ALL uses the root_id index.
 
 _OPENINGS_SQL = """
-    SELECT ts.building_id, ots.thematic_surface_id AS surface_id, o.id AS owner_id,
-           oco.gmlid AS owner_gmlid, o.objectclass_id, l.lod,
+    SELECT l.building_id, l.surface_id, l.owner_id, oco.gmlid AS owner_gmlid, l.objectclass_id, l.lod,
            sg.id AS polygon_id, sg.gmlid AS polygon_gmlid, ST_AsBinary({geometry}) AS wkb
-    FROM thematic_surface ts
-    JOIN opening_to_them_surface ots ON ots.thematic_surface_id = ts.id
-    JOIN opening o ON o.id = ots.opening_id
-    CROSS JOIN LATERAL (VALUES (3, o.lod3_multi_surface_id),
-                               (4, o.lod4_multi_surface_id)) AS l(lod, root_id)
-    JOIN cityobject oco ON oco.id = o.id
+    FROM (
+        SELECT ts.building_id, ots.thematic_surface_id AS surface_id, o.id AS owner_id, o.objectclass_id,
+               3 AS lod, o.lod3_multi_surface_id AS root_id
+        FROM thematic_surface ts
+        JOIN opening_to_them_surface ots ON ots.thematic_surface_id = ts.id
+        JOIN opening o ON o.id = ots.opening_id
+        WHERE ts.building_id IN :ids AND o.lod3_multi_surface_id IS NOT NULL
+        UNION ALL
+        SELECT ts.building_id, ots.thematic_surface_id, o.id, o.objectclass_id, 4, o.lod4_multi_surface_id
+        FROM thematic_surface ts
+        JOIN opening_to_them_surface ots ON ots.thematic_surface_id = ts.id
+        JOIN opening o ON o.id = ots.opening_id
+        WHERE ts.building_id IN :ids AND o.lod4_multi_surface_id IS NOT NULL
+    ) AS l
+    JOIN cityobject oco ON oco.id = l.owner_id
     JOIN surface_geometry sg ON sg.root_id = l.root_id AND sg.geometry IS NOT NULL
-    WHERE ts.building_id IN :ids AND l.root_id IS NOT NULL
-    ORDER BY ts.building_id, ots.thematic_surface_id, o.id, l.lod, sg.id
+    ORDER BY l.building_id, l.surface_id, l.owner_id, l.lod, sg.id
 """
 
 

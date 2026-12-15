@@ -1,0 +1,38 @@
+[   4.4s] building LoD2 polygons: [(2450194, 12624765, 419, 420478050)]
+[  43.1s] distinct points: exact per building, mm per building, mm city-wide, sub-mm points: [(3022083, 3013090, 2897068, 12537712)]
+[  17.6s] zone polygons: total, points, bytes, identical copies, their points: [(2458672, 12720745, 423183584, 2450194, 12624765)]
+[   0.8s] sample surface_geometry rows (all, with geometry, tuple bytes): [(196718, 98359, 39618021)]
+[   0.0s] surface_geometry indexes: [(Decimal('4718575616'), 16163747.0, 'surface_geometry_pk, surface_geom_inx, surface_geom_parent_fkx, surface_geom_root_fkx, surface_geom_cityobj_fkx, surface_geom_solid_spx, surface_geom_spx')]
+[   0.0s] a_poly: [(98359,)]
+[   0.0s] dmp: [(408713,)]
+[   0.0s] b_pt: [(120739,)]
+[   0.0s] b_ref: [(408713,)]
+[   0.0s] c_bld: [(2000,)]
+[   0.1s] sample polys, stored pts, refs, B pts, C pts: [(98359, 507086, 408713, 120739, 120929)]
+{
+ "A": {
+  "data": 21610496,
+  "btree": 2949120,
+  "spatial": 5824512
+ },
+ "B": {
+  "data": 29736960,
+  "btree": 14884864,
+  "spatial": 491520
+ },
+ "C": {
+  "data": 4202496,
+  "btree": 65536,
+  "spatial": 491520
+ }
+}
+[   0.0s] srid: [(32632,)]
+[   0.1s] check A stored polygons: [(98359, 13448787, 507086)]
+   A stored polygons: 1 building mean 0.06 / median 0.05 ms, 2000 buildings 54 ms
+[   1.3s] check B join + rebuild: [(98359, 13448787, 507086)]
+   B join + rebuild: 1 building mean 1.01 / median 0.66 ms, 2000 buildings 1257 ms
+[   0.7s] check C arrays + rebuild: [(98359, 13448787, 507086)]
+   C arrays + rebuild: 1 building mean 0.40 / median 0.26 ms, 2000 buildings 671 ms
+[   0.0s] check C arrays, no rebuild: [(2000, 362787, 802177)]
+   C arrays, no rebuild: 1 building mean 0.03 / median 0.02 ms, 2000 buildings 8 ms
+wrote results.json

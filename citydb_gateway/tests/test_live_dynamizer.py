@@ -78,3 +78,35 @@ def test_tree_colours_follow_the_season_in_any_year(live_client):
     assert autumn["sweetgum"]["comment"] == "autumn colour"
     assert winter["pine"]["hex"] == summer["pine"]["hex"]     # evergreen
     assert winter["oak_brown"]["comment"] == "dry leaves kept"
+
+
+WINDOWS = "dyn_window_lights_torino"  # cim-database/dynamizer/windows/load_window_lights.py, 2026-11-30
+
+
+def test_window_lights_follow_the_epw_and_eureca(live_client):
+    def states(at):
+        body = live_client.get("/api/v1/dynamizer/appearance", params={"lineage": WINDOWS, "at": at}).json()
+        assert body["count"] == 12
+        return {d["attributes"]["colourClass"]: d["valueAt"]["comment"] for d in body["dynamizers"]}
+    noon = states("2026-11-30T12:00:00+01:00")
+    assert set(noon.values()) == {"day"}
+    late = states("2026-11-30T22:30:00+01:00")                    # Monday: residential share 0.75
+    assert late["residential_g1"] == "lit" and late["residential_g4"] == "dark"
+    assert set(states("2026-12-01T02:00:00+01:00").values()) == {"dark"}
+    sunday = states("2026-12-06T19:00:00+01:00")                  # offices closed on Sunday
+    assert sunday["services_g1"] == "dark" and sunday["residential_g1"] == "lit"
+
+
+LAMPS = "dyn_street_lamps_torino"  # cim-database/public_lighting/load_street_lamps.py, 2026-11-30
+
+
+def test_street_lamps_light_from_dusk_to_dawn(live_client):
+    def light(at):
+        body = live_client.get("/api/v1/dynamizer/appearance", params={"lineage": LAMPS, "at": at}).json()
+        assert body["count"] == 1
+        return body["dynamizers"][0]
+    night = light("2026-12-01T02:00:00+01:00")
+    assert night["target"] == {"type": "X3DMaterial", "gmlid": "mat_lamp_head", "attribute": "emissiveColor"}
+    assert night["valueAt"]["comment"] == "on" and int(night["attributes"]["lampCount"]) > 50000
+    assert light("2026-06-21T13:00:00+02:00")["valueAt"]["comment"] == "off"
+    assert light("2026-06-21T22:30:00+02:00")["valueAt"]["comment"] == "on"   # after the summer sunset

@@ -3,6 +3,7 @@
     cd citydb_gateway
     python scripts/build_postman_collection.py             # from the OpenAPI spec only
     python scripts/build_postman_collection.py --examples  # also record example responses (needs .env + DB)
+    python scripts/build_postman_collection.py --examples-from http://130.192.238.11:8012  # from the server
 
 Writes `docs/openapi.json` and `docs/postman/`:
 - `CityDB-Gateway.postman_collection.json`: one folder per tag, one request per route, and a
@@ -31,13 +32,15 @@ from app.api_docs import (  # noqa: E402
     EXAMPLE_LAYER,
     TAGS,
 )
+from app.routers.clip import EXAMPLE_POLYGON_WKT  # noqa: E402
 
 COLLECTION_SCHEMA = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 NAMESPACE = uuid.UUID("6f1c2a52-6f0e-4c55-9d1e-3c2d5b7a9e10")
 SERVERS = {
     "local": ("http://localhost:8012", "Local development server"),
-    "server": ("http://130.192.238.11:8012", "Gateway on 130.192.238.11 (once deployed)"),
+    "server": ("http://130.192.238.11:8012", "Gateway on 130.192.238.11"),
 }
+FOLDER_NAMES = {"eureca": "EuReCa", "idf": "IDF"}
 MAX_LIST_ITEMS = 2
 MAX_TEXT_LINES = 45
 ADE_EXCERPT_LINES = 30
@@ -55,7 +58,30 @@ REQUEST_VALUES: dict[tuple[str, str], dict[str, Any]] = {
     ("get", "/api/v1/vis/viewer-link"): {"layer": EXAMPLE_LAYER},
     ("get", "/api/v1/vis/thematic"): {"gmlid": f"eq.{EXAMPLE_GMLID}"},
     ("post", "/api/v1/validate/citygml"): {"engine": "lxml"},
+    ("get", "/api/v1/clip/{format}"): {"polygon": EXAMPLE_POLYGON_WKT},
+    ("get", "/api/v1/eureca/contracts"): {"citymodel": "torino_dt_v2.5", "limit": 2},
+    ("get", "/api/v1/idf/contracts"): {"citymodel": "torino_dt_v2.5", "limit": 2},
 }
+
+
+# glb and webmap answers carry a clip id; keep it for the "stored clip" requests.
+CAPTURE_CLIP_ID = [
+    "// glb and webmap answers carry a clip id: keep it for the stored-clip requests.",
+    "const type = pm.response.headers.get('Content-Type') || '';",
+    "if (type.startsWith('application/json')) {",
+    "    const body = pm.response.json();",
+    "    if (body.clip_id) { pm.collectionVariables.set('clip_id', body.clip_id); }",
+    "}",
+]
+
+
+# Stored-clip requests fall back to the example clip until a glb/webmap answer sets clip_id.
+DEFAULT_CLIP_VARIABLES = [
+    "// Until a glb or webmap clip request sets clip_id, use the example clip (create it with",
+    "// 'Clip the city model to a polygon (WKT in the URL)' and format = glb).",
+    "if (!pm.collectionVariables.get('clip_id')) { pm.collectionVariables.set('clip_id', '9f715e60f9a564259920'); }",
+    "if (!pm.collectionVariables.get('layer')) { pm.collectionVariables.set('layer', 'buildings'); }",
+]
 
 
 def stable_id(*parts: str) -> str:
@@ -91,7 +117,7 @@ def parameter_description(parameter: dict[str, Any]) -> str:
 
 def build_url(path: str, parameters: list[dict[str, Any]], values: dict[str, Any]) -> dict[str, Any]:
     """A v2.1 URL. Path parameters become `{{name}}` collection variables (see `path_variables`)."""
-    segments = ["{{" + segment[1:-1] + "}}" if segment.startswith("{") else segment for segment in path.strip("/").split("/")]
+    segments = [re.sub(r"\{(\w+)\}", r"{{\1}}", segment) for segment in path.strip("/").split("/")]
     query = []
     for parameter in parameters:
         name = parameter["name"]
@@ -141,6 +167,16 @@ def multipart_body(spec: dict[str, Any], operation: dict[str, Any]) -> dict[str,
     return {"mode": "formdata", "formdata": fields}
 
 
+def json_body(operation: dict[str, Any]) -> dict[str, Any] | None:
+    """A raw JSON body holding the first example of an `application/json` request body."""
+    content = operation.get("requestBody", {}).get("content", {})
+    if "application/json" not in content:
+        return None
+    schema = content["application/json"].get("schema", {})
+    example = (schema.get("examples") or [content["application/json"].get("example", {})])[0]
+    return {"mode": "raw", "raw": json.dumps(example, indent=2), "options": {"raw": {"language": "json"}}}
+
+
 def request_item(spec: dict[str, Any], method: str, path: str, operation: dict[str, Any]) -> dict[str, Any]:
     values = REQUEST_VALUES.get((method, path), {})
     request: dict[str, Any] = {
@@ -149,21 +185,28 @@ def request_item(spec: dict[str, Any], method: str, path: str, operation: dict[s
         "url": build_url(path, operation.get("parameters", []), values),
         "description": operation.get("description", ""),
     }
-    body = multipart_body(spec, operation)
+    body = multipart_body(spec, operation) or json_body(operation)
     if body is not None:
         request["body"] = body
-    return {
+        if body["mode"] == "raw":
+            request["header"].append({"key": "Content-Type", "value": "application/json"})
+    item = {
         "id": stable_id(method, path),
         "name": operation.get("summary") or f"{method.upper()} {path}",
         "request": request,
         "response": [],
     }
+    if path == "/api/v1/clip/{format}":
+        item["event"] = [{"listen": "test", "script": {"type": "text/javascript", "exec": CAPTURE_CLIP_ID}}]
+    elif "{clip_id}" in path:
+        item["event"] = [{"listen": "prerequest", "script": {"type": "text/javascript", "exec": DEFAULT_CLIP_VARIABLES}}]
+    return item
 
 
 def build_collection(spec: dict[str, Any]) -> dict[str, Any]:
     tag_order = [tag["name"] for tag in TAGS]
     folders: dict[str, dict[str, Any]] = {
-        tag["name"]: {"id": stable_id("folder", tag["name"]), "name": tag["name"].capitalize(),
+        tag["name"]: {"id": stable_id("folder", tag["name"]), "name": FOLDER_NAMES.get(tag["name"], tag["name"].capitalize()),
                       "description": tag["description"], "item": []}
         for tag in TAGS
     }
@@ -184,7 +227,8 @@ def build_collection(spec: dict[str, Any]) -> dict[str, Any]:
             "version": info.get("version", ""),
         },
         "item": [folders[name] for name in tag_order if folders[name]["item"]],
-        "variable": [{"key": "baseUrl", "value": SERVERS["local"][0], "type": "string"}, *path_variables(spec)],
+        # The deployed server, so a fork works without choosing an environment.
+        "variable": [{"key": "baseUrl", "value": SERVERS["server"][0], "type": "string"}, *path_variables(spec)],
     }
 
 
@@ -203,10 +247,12 @@ def build_environment(name: str, base_url: str) -> dict[str, Any]:
 def shorten(value: Any) -> Any:
     """Cut lists to MAX_LIST_ITEMS items, recursively, so examples stay readable.
 
-    Short lists of numbers (coordinates, vertices, `transform.scale`, extents) stay whole.
+    Short lists of numbers (coordinates, vertices, `transform.scale`, extents) and of strings stay whole.
     """
     if isinstance(value, list):
         if len(value) <= 6 and all(isinstance(item, (int, float)) for item in value):
+            return value
+        if len(value) <= 8 and all(isinstance(item, str) for item in value):  # e.g. layer names
             return value
         return [shorten(item) for item in value[:MAX_LIST_ITEMS]]
     if isinstance(value, dict):
@@ -222,6 +268,8 @@ def example_body(response) -> tuple[str, str, bool]:  # noqa: ANN001 - httpx.Res
         short = shorten(data)
         return json.dumps(short, indent=2, ensure_ascii=False), "json", short != data
     if "xml" not in content_type:
+        if content_type.startswith(("model/", "application/octet-stream")):
+            return f"(binary {content_type}, {len(response.content):,} bytes)", "text", False
         return response.text, "text", False
     lines = pretty_xml(response.content).splitlines()
     if len(lines) <= MAX_TEXT_LINES:
@@ -250,7 +298,8 @@ def pretty_xml(document: bytes) -> str:
     return "\n".join(lines[:1] + [NS_DECLARATION.sub(drop_repeated, line) for line in lines[1:]])
 
 
-KEPT_HEADERS = ("content-type", "content-disposition", "x-building-count", "x-xsd-valid", "x-cityjson-valid")
+KEPT_HEADERS = ("content-type", "content-disposition", "x-building-count", "x-object-count", "x-origin", "x-crs",
+                "x-xsd-valid", "x-cityjson-valid")
 
 
 def postman_example(item: dict[str, Any], name: str, response, original: dict[str, Any]) -> dict[str, Any]:  # noqa: ANN001
@@ -274,6 +323,10 @@ def send(client, request: dict[str, Any], variables: dict[str, str], files: dict
     for key, value in variables.items():
         path = path.replace("{{" + key + "}}", value)
     params = [(item["key"], item["value"]) for item in url.get("query", []) if not item["disabled"]]
+    body = request.get("body", {})
+    if body.get("mode") == "raw":
+        return client.request(request["method"], path, params=params, content=body["raw"],
+                              headers={"Content-Type": "application/json"})
     return client.request(request["method"], path, params=params, files=files)
 
 
@@ -290,24 +343,35 @@ def with_variable(request: dict[str, Any], key: str, value: str) -> dict[str, An
     return copy
 
 
-def record_examples(collection: dict[str, Any]) -> None:
+def _client(base_url: str | None):  # noqa: ANN202 - TestClient or httpx.Client
+    """The in-process app (recorded URLs name the local server), or a running gateway."""
+    if base_url:
+        import httpx
+
+        return httpx.Client(base_url=base_url, timeout=300)
     from fastapi.testclient import TestClient
 
     from main import app
 
+    return TestClient(app, base_url=SERVERS["local"][0])
+
+
+def record_examples(collection: dict[str, Any], base_url: str | None = None) -> None:
     items = {item["id"]: item for folder in collection["item"] for item in folder["item"]}
     variables = {variable["key"]: variable["value"] for variable in collection["variable"]}
 
     def item_for(method: str, path: str) -> dict[str, Any]:
         return items[stable_id(method, path)]
 
-    # Recorded URLs (viewer link, CityJSON extension) should name the local server, not "testserver".
-    with TestClient(app, base_url=SERVERS["local"][0]) as client:
+    # Recorded URLs (viewer link, CityJSON extension) should name a real server, not "testserver".
+    with _client(base_url) as client:
+        # The stored-clip requests use the example clip: create it first.
+        client.get("/api/v1/clip/glb", params={"polygon": EXAMPLE_POLYGON_WKT})
         exported: dict[str, bytes] = {}
         for item in items.values():
             request = item["request"]
             files = None
-            if "body" in request:
+            if request.get("body", {}).get("mode") == "formdata":
                 kind = "citygml" if request["url"]["path"][-1] == "citygml" else "cityjson"
                 document = exported.get(kind)
                 if document is None:
@@ -326,7 +390,7 @@ def record_examples(collection: dict[str, Any]) -> None:
         # Validation examples need the exports above, which may come later in the folder order.
         for item in items.values():
             request = item["request"]
-            if "body" not in request or item["response"]:
+            if request.get("body", {}).get("mode") != "formdata" or item["response"]:
                 continue
             kind = "citygml" if request["url"]["path"][-1] == "citygml" else "cityjson"
             suffix = ".gml" if kind == "citygml" else ".city.json"
@@ -347,6 +411,8 @@ def record_examples(collection: dict[str, Any]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--examples", action="store_true", help="record example responses from the live database")
+    parser.add_argument("--examples-from", metavar="URL", help="record the examples from a running gateway instead, "
+                        "e.g. http://130.192.238.11:8012 (implies --examples)")
     parser.add_argument("--out", type=Path, default=PROJECT_DIR / "docs")
     args = parser.parse_args()
 
@@ -355,8 +421,8 @@ def main() -> None:
     spec = app.openapi()
     spec["servers"] = [{"url": url, "description": description} for url, description in SERVERS.values()]
     collection = build_collection(spec)
-    if args.examples:
-        record_examples(collection)
+    if args.examples or args.examples_from:
+        record_examples(collection, args.examples_from)
 
     postman_dir = args.out / "postman"
     postman_dir.mkdir(parents=True, exist_ok=True)

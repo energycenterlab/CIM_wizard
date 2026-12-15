@@ -1,0 +1,95 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+:root { --ink:#0b0b0b; --ink2:#52514e; --ink3:#7d7c77; --line:#dedcd5; --card:#fcfcfb; --bg:#f2f1ec;
+        --orange:#eb6834; --blue:#2a78d6; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { width:1920px; height:1080px; background:var(--bg); color:var(--ink); font-family:"Noto Sans","DejaVu Sans",sans-serif;
+       padding:30px 56px 0; overflow:hidden; }
+h1 { font-size:44px; font-weight:700; letter-spacing:-0.5px; }
+.sub { font-size:21px; color:var(--ink2); margin-top:6px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px 24px; }
+.tag { font-size:15px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:var(--ink2);
+        display:flex; align-items:center; gap:9px; }
+.kpis { display:grid; grid-template-columns:1fr 1fr 1.25fr; gap:26px; margin-top:26px; }
+.big { font-size:46px; font-weight:700; margin-top:6px; letter-spacing:-0.5px; }
+.big small { font-size:24px; color:var(--ink2); font-weight:400; }
+.cap { font-size:17px; color:var(--ink2); line-height:1.45; margin-top:4px; }
+.cap b { color:var(--ink); }
+.charts { display:grid; grid-template-columns:1fr 1fr; gap:26px; margin-top:26px; }
+.charts .card { padding:24px 26px; }
+h2 { font-size:24px; font-weight:700; margin:6px 0 16px; }
+.grid { display:grid; grid-template-columns:250px 1fr; row-gap:22px; column-gap:16px; align-items:center; }
+.bl .n { font-size:17px; font-weight:700; }
+.bl .s { font-size:14px; color:var(--ink3); }
+.brow { display:flex; align-items:center; }
+.bar { height:24px; border-radius:0 4px 4px 0; }
+.bar.t { background:var(--orange); } .bar.p { background:var(--blue); }
+.v { font-size:18px; font-weight:700; margin-left:12px; white-space:nowrap; }
+.legend { display:flex; gap:22px; font-size:15px; color:var(--ink2); margin-left:auto; text-transform:none;
+           letter-spacing:0; font-weight:400; }
+.sw { width:14px; height:14px; border-radius:4px; display:inline-block; vertical-align:-2px; margin-right:7px; }
+.note { font-size:15px; color:var(--ink3); margin-top:22px; }
+.verdict { margin-top:26px; display:flex; gap:20px; align-items:flex-start; border-left:6px solid var(--blue); }
+.verdict .h { font-size:22px; font-weight:700; white-space:nowrap; }
+.verdict .t { font-size:18px; color:var(--ink2); line-height:1.45; }
+.verdict .t b { color:var(--ink); }
+.foot { font-size:13.5px; color:var(--ink3); margin-top:12px; line-height:1.4; }
+</style></head><body>
+<h1>Measured on Torino: 52,003 buildings in 3DCityDB 4.4</h1>
+<div class="sub">LoD2 walls, roofs and grounds: 2.45 M polygons. Storage layouts compared on a 2,000-building sample.</div>
+
+<div class="kpis">
+  <div class="card"><div class="tag">Points, whole city</div>
+    <div class="big">12.6 M <small>→</small> 3.02 M</div>
+    <div class="cap">stored today vs. distinct per building: <b>4.2× fewer</b>.
+      Also sharing between buildings (party walls) adds little: 2.90 M.</div></div>
+  <div class="card"><div class="tag">No snapping needed</div>
+    <div class="big">3.022 M <small>vs</small> 3.013 M</div>
+    <div class="cap">distinct points matched exactly vs. rounded to the millimetre: shared corners are already
+      <b>bit-identical</b>, so points can be shared without changing a coordinate.</div></div>
+  <div class="card"><div class="tag">Bigger duplication: whole polygons</div>
+    <div class="big">2.45 M <small>polygons stored twice</small></div>
+    <div class="cap">Every building polygon is copied byte for byte as an Energy ADE thermal-zone boundary:
+      <b>423 MB</b> of geometry, <b>≈ 2.4 GB</b>
+      with surface_geometry rows and indexes.</div></div>
+</div>
+
+<div class="charts">
+  <div class="card">
+    <div class="tag">Storage · 2,000 buildings
+      <span class="legend"><span><span class="sw" style="background:var(--orange)"></span>today</span>
+      <span><span class="sw" style="background:var(--blue)"></span>shared points</span></span></div>
+    <h2>Table + indexes, MB</h2>
+    <div class="grid"><div class="bl"><div class="n">3DCityDB today</div><div class="s">surface_geometry rows + 7 indexes</div></div>
+          <div class="brow"><div class="bar t" style="width:430px"></div><div class="v">97 MB</div></div><div class="bl"><div class="n">A · polygon per row</div><div class="s">minimal: id, building, geometry</div></div>
+          <div class="brow"><div class="bar t" style="width:135px"></div><div class="v">30 MB</div></div><div class="bl"><div class="n">B · shared point table</div><div class="s">points + one row per reference</div></div>
+          <div class="brow"><div class="bar p" style="width:200px"></div><div class="v">45 MB</div></div><div class="bl"><div class="n">C · points per building</div><div class="s">vertex + index arrays (CityJSON-like)</div></div>
+          <div class="brow"><div class="bar p" style="width:21px"></div><div class="v">4.8 MB</div></div></div>
+    <div class="note">A shared point table (B) is <b>bigger</b> than polygons: each point and each reference becomes a row
+      with its own header and index entry.</div>
+  </div>
+  <div class="card">
+    <div class="tag">Read time · 2,000 buildings
+      <span class="legend"><span><span class="sw" style="background:var(--orange)"></span>today</span>
+      <span><span class="sw" style="background:var(--blue)"></span>shared points</span></span></div>
+    <h2>Server time to deliver all polygons, ms</h2>
+    <div class="grid"><div class="bl"><div class="n">A · stored polygons</div><div class="s">read as they are</div></div>
+          <div class="brow"><div class="bar t" style="width:18px"></div><div class="v">54 ms</div></div><div class="bl"><div class="n">B · join + rebuild</div><div class="s">3-table join, then build polygons</div></div>
+          <div class="brow"><div class="bar p" style="width:430px"></div><div class="v">1,257 ms</div></div><div class="bl"><div class="n">C · rebuild in the DB</div><div class="s">decode arrays to PostGIS polygons</div></div>
+          <div class="brow"><div class="bar p" style="width:230px"></div><div class="v">671 ms</div></div><div class="bl"><div class="n">C · no rebuild</div><div class="s">client decodes (CityJSON, 3D Tiles)</div></div>
+          <div class="brow"><div class="bar p" style="width:3px"></div><div class="v">8 ms</div></div></div>
+    <div class="note">One building: A 0.06 ms · B 1.01 ms · C rebuild in the DB 0.40 ms · C no rebuild 0.03 ms.</div>
+  </div>
+</div>
+
+<div class="card verdict">
+  <div class="h">Verdict</div>
+  <div class="t">Share points <b>inside each building</b> (C), not in one city-wide table (B). C is <b>6× smaller</b> than
+    polygon rows and 20× smaller than today's 3DCityDB rows. Reading it is
+    <b>7× faster</b> when the client decodes it (CityJSON, 3D Tiles, the gateway) and
+    <b>12× slower</b> when PostGIS polygons must be rebuilt in the database, so keep ready polygons only where SQL needs them.</div>
+</div>
+<div class="foot">Sample: 2,000 random buildings, 98,359 polygons, 507,086 stored points. Times: server execution
+  (EXPLAIN ANALYZE), warm cache; 2,000 buildings = median of 5 runs, one building = mean of 50. All variants return the same
+  98,359 polygons. "Today" = real tuple bytes + proportional share of the table's 7 indexes. B and C use one 2D envelope per
+  building for spatial search.</div>
+</body></html>
