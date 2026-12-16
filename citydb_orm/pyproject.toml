@@ -1,0 +1,54 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "citydb-orm"
+dynamic = ["version"]
+description = "SQLAlchemy 2.0 + GeoAlchemy2 models and Pydantic v2 schemas for 3DCityDB 4.x with the CityGML Energy ADE 3.0 and the Dynamizer ADE"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+keywords = ["3dcitydb", "citygml", "energy-ade", "dynamizer", "postgis", "sqlalchemy", "pydantic"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Topic :: Database",
+    "Topic :: Scientific/Engineering :: GIS",
+    "Typing :: Typed",
+]
+dependencies = [
+    "sqlalchemy>=2.0.30,<2.1",
+    "geoalchemy2>=0.15",
+    "psycopg[binary]>=3.1",
+    "pydantic>=2.6,<3",
+    "shapely>=2.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[tool.hatch.version]
+path = "src/citydb_orm/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/citydb_orm"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tools", "tests", "README.md"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]  # long lines: left to `ruff format`
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "db: needs a writable throwaway 3DCityDB 4.x (CITYDB_TEST_URL); tables are created and rows written",
+    "live: reads a real 3DCityDB 4.x read-only (CITYDB_LIVE_URL)",
+]
