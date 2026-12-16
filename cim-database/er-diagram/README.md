@@ -83,3 +83,43 @@ python cim-database/er-diagram/render_pdf.py    # .svg + .pdf (headless Chrome, 
 ```
 
 Run them with the conda env `webgis`. `render_pdf.py --png preview.png --no-pdf` writes only a preview image.
+
+## Simplified variant: one table each for buildings, bridges and tunnels
+
+`3dcitydb_energyade_dynamizer_simplified.{er,pdf,svg}` draws a merged schema (`schema_simplified.json`, written
+by `simplify_schema.py`). The database is not changed: this is a design proposal.
+- 101 → 77 tables;
+- 85 → 66 entities and 320 → 224 relationships.
+
+Each feature family becomes one table (single-table inheritance), and `objectclass_id` says what a row is:
+
+| Merged table | From |
+|---|---|
+| `building` | `building`, `building_installation`, `building_furniture`, `room`, `thematic_surface`, `opening`, `opening_to_them_surface`, `address_to_building`, plus the Energy ADE hooks `ng3_building`, `ng3_thematic_surface`, `ng3_opening` |
+| `bridge` | `bridge`, `bridge_constr_element`, `bridge_installation`, `bridge_furniture`, `bridge_room`, `bridge_thematic_surface`, `bridge_opening`, `bridge_open_to_them_srf`, `address_to_bridge` |
+| `tunnel` | `tunnel`, `tunnel_installation`, `tunnel_furniture`, `tunnel_hollow_space`, `tunnel_thematic_surface`, `tunnel_opening`, `tunnel_open_to_them_srf` |
+
+**Column rules** (every old column → new column is listed in `simplified_column_map.json`):
+- Every "belongs to" key becomes one self reference, `parent_id`:
+  - for example `building_parent_id`, `building_id`, `room_id`, `building_installation_id`, and the link from an
+    opening to its wall;
+  - when a row had more than one, the most specific is kept: a surface of a room points to the room, a window
+    to its wall, and `root_id` still gives the building.
+- `*_root_id` → `root_id`.
+- `lodN_brep_id` → `lodN_multi_surface_id`. Both are `surface_geometry` roots.
+- The address link tables become one `address_id` column. A feature with more than one address loses the extra
+  ones.
+- Every other column is kept once. A column is NOT NULL only if it is NOT NULL in every merged table.
+- The Energy ADE columns of buildings, surfaces and openings are columns of `building`, for example
+  `is_protected`, `total_surf_area`, `azimuth`, `is_adiabatic` and `area`. They are always nullable.
+
+**Not merged:**
+- `ng3_building_partition` (thermal zones, usage zones, building units) keeps its own table.
+- Its `building_id`, and the foreign keys of `ng3_energy_perf_cert`, `ng3_qualified_attribute`,
+  `ng3_refurbishment_measure` and `ng3_them_surf_to_thermal_zone`, now point to `building`.
+
+```bash
+python cim-database/er-diagram/simplify_schema.py
+ER_NAME=3dcitydb_energyade_dynamizer_simplified python cim-database/er-diagram/build_er.py cim-database/er-diagram/schema_simplified.json
+ER_NAME=3dcitydb_energyade_dynamizer_simplified python cim-database/er-diagram/render_pdf.py
+```

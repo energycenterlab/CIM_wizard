@@ -15,6 +15,7 @@ How the relational schema maps onto the ER model, and the layout, are described 
 from __future__ import annotations
 
 import json
+import os
 import math
 import re
 import subprocess
@@ -24,7 +25,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-NAME = "3dcitydb_energyade_dynamizer"
+NAME = os.environ.get("ER_NAME", "3dcitydb_energyade_dynamizer")
+LAYOUT = "layout.json" if NAME == "3dcitydb_energyade_dynamizer" else f"{NAME}.layout.json"
 
 # ---------------------------------------------------------------- modules (layout groups, PDF colours)
 MODULES = [  # key, title, tables (prefix "re:" = regex)
@@ -606,7 +608,7 @@ def main() -> None:
                                          "y": a.y, "type": a.column["type"] if a.column else ""} for a in r.attrs]}
                              for r in rels],
            "generalization": gen, "version": schema.get("version"), "ade": schema.get("ade")}
-    (HERE / "layout.json").write_text(json.dumps(lay, indent=1))
+    (HERE / LAYOUT).write_text(json.dumps(lay, indent=1))
     kinds = defaultdict(int)
     for e in entities.values():
         kinds[e.kind] += 1

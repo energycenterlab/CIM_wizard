@@ -18,6 +18,7 @@ import argparse
 import base64
 import html
 import json
+import os
 import math
 import subprocess
 import sys
@@ -27,7 +28,8 @@ import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-NAME = "3dcitydb_energyade_dynamizer"
+NAME = os.environ.get("ER_NAME", "3dcitydb_energyade_dynamizer")
+LAYOUT = "layout.json" if NAME == "3dcitydb_energyade_dynamizer" else f"{NAME}.layout.json"
 FONT = "Commissioner, 'DejaVu Sans', sans-serif"
 TINT = {"core": "#f3e7c9", "geom": "#dfe9f5", "meta": "#e9e4f2", "building": "#f6dcd5", "bridge": "#f2e1cc",
         "tunnel": "#e8e2d6", "relief": "#e2eedd", "thematic": "#dcefe6", "energy": "#fbe3b0", "dynamizer": "#d3ecf0"}
@@ -254,7 +256,7 @@ def main() -> None:
     ap.add_argument("--png", help="also write a preview PNG of the whole drawing")
     ap.add_argument("--no-pdf", action="store_true")
     a = ap.parse_args()
-    lay = json.loads((HERE / "layout.json").read_text())
+    lay = json.loads((HERE / LAYOUT).read_text())
     body, (x0, y0, x1, y1) = draw(lay)
     top = y0 - 900
     leg = legend(lay, x0 + 40, top + 120)
