@@ -46,4 +46,10 @@
       <gml:name>simulated</gml:name>
     </gml:Definition>
   </gml:dictionaryEntry>
+  <gml:dictionaryEntry>
+    <gml:Definition gml:id="DataOrigin_8">
+      <gml:description>From a crowdsourced source such as OpenStreetMap: real data, but not authoritative.</gml:description>
+      <gml:name>volunteered</gml:name>
+    </gml:Definition>
+  </gml:dictionaryEntry>
 </gml:Dictionary>

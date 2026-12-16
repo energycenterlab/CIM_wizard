@@ -64,4 +64,10 @@
       <gml:name>expertJudgement</gml:name>
     </gml:Definition>
   </gml:dictionaryEntry>
+  <gml:dictionaryEntry>
+    <gml:Definition gml:id="MethodType_11">
+      <gml:description>The value is taken unchanged from one chosen data source (OSM, municipality, cadastre); the method names the source.</gml:description>
+      <gml:name>sourceSelection</gml:name>
+    </gml:Definition>
+  </gml:dictionaryEntry>
 </gml:Dictionary>

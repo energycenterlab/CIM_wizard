@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Synthesizer ADE example: two alternatives (S1, S2) of a Torino city model.
-  - S1 assumes 3.0 m per storey, S2 branches from S1 and assumes 3.3 m.
+  Synthesizer ADE example: one city model (Torino) with two syntheses, TS_1 and TS_2.
+  - Energy Center building B1000: TS_1 takes its height from OSM, TS_2 from the municipality
+    (heights are illustrative).
+  - TS_1 assumes 3.0 m per storey, TS_2 branches from TS_1 and assumes 3.3 m.
   - Both reuse the 12 m fallback-height method.
   - Building b_6552 carries the estimates of both alternatives.
-  - lamp_est_w123456_3 is a lamp pole that is not in the official data: S1 generated it.
+  - lamp_est_w123456_3 is a lamp pole that is not in the official data: TS_1 generated it.
   Validate: ../README.md, section "Validate".
 -->
 <core:CityModel xmlns:core="http://www.opengis.net/citygml/2.0"
@@ -19,9 +21,28 @@
                                     http://www.opengis.net/citygml/cityfurniture/2.0 http://schemas.opengis.net/citygml/cityfurniture/2.0/cityFurniture.xsd
                                     http://www.opengis.net/citygml/generics/2.0 http://schemas.opengis.net/citygml/generics/2.0/generics.xsd
                                     http://www.polito.it/cim/ade/synthesizer/1.0 ../schema/synthesizer-ade-1.0.xsd">
-  <gml:name>torino_dt_v2.5 / synthesis S1</gml:name>
+  <gml:name>Torino</gml:name>
 
   <!-- ===== the methods (features, reusable) ===== -->
+  <gml:featureMember>
+    <syn:SynthesisMethod gml:id="method_height_osm">
+      <gml:name>Building height from OpenStreetMap</gml:name>
+      <syn:methodType codeSpace="http://www.polito.it/cim/ade/synthesizer/1.0/codelists/MethodType.xml">sourceSelection</syn:methodType>
+      <syn:formula>measuredHeight = OSM height tag, or building:levels * 3 m</syn:formula>
+      <syn:targetProperty>bldg:measuredHeight</syn:targetProperty>
+      <syn:inputDataset>https://www.openstreetmap.org/</syn:inputDataset>
+    </syn:SynthesisMethod>
+  </gml:featureMember>
+
+  <gml:featureMember>
+    <syn:SynthesisMethod gml:id="method_height_municipality">
+      <gml:description>Building heights of the Comune di Torino municipal data.</gml:description>
+      <gml:name>Building height from the municipality</gml:name>
+      <syn:methodType codeSpace="http://www.polito.it/cim/ade/synthesizer/1.0/codelists/MethodType.xml">sourceSelection</syn:methodType>
+      <syn:formula>measuredHeight = municipal height attribute</syn:formula>
+      <syn:targetProperty>bldg:measuredHeight</syn:targetProperty>
+    </syn:SynthesisMethod>
+  </gml:featureMember>
   <gml:featureMember>
     <syn:SynthesisMethod gml:id="method_fallback_height">
       <gml:description>Buildings without a LiDAR or cadastral height get a fixed height.</gml:description>
@@ -79,14 +100,15 @@
 
   <!-- ===== the alternatives (city objects) ===== -->
   <core:cityObjectMember>
-    <syn:Synthesis gml:id="S1">
-      <gml:name>S1 baseline estimates</gml:name>
+    <syn:Synthesis gml:id="TS_1">
+      <gml:name>TS_1 baseline estimates</gml:name>
       <core:creationDate>2026-12-15</core:creationDate>
       <syn:status codeSpace="http://www.polito.it/cim/ade/synthesizer/1.0/codelists/SynthesisStatus.xml">active</syn:status>
       <syn:purpose>Fill missing heights, storeys and street lamps for the energy model.</syn:purpose>
       <syn:baseModel>torino_dt_v2.5</syn:baseModel>
       <syn:creator>CIM Wizard team</syn:creator>
       <syn:randomSeed>42</syn:randomSeed>
+      <syn:step><syn:SynthesisStep><syn:stepNumber>0</syn:stepNumber><syn:method xlink:href="#method_height_osm"/></syn:SynthesisStep></syn:step>
       <syn:step><syn:SynthesisStep><syn:stepNumber>1</syn:stepNumber><syn:method xlink:href="#method_fallback_height"/></syn:SynthesisStep></syn:step>
       <syn:step><syn:SynthesisStep><syn:stepNumber>2</syn:stepNumber><syn:method xlink:href="#method_storeys_30"/></syn:SynthesisStep></syn:step>
       <syn:step><syn:SynthesisStep><syn:stepNumber>3</syn:stepNumber><syn:method xlink:href="#method_lamps_spacing"/></syn:SynthesisStep></syn:step>
@@ -94,21 +116,49 @@
   </core:cityObjectMember>
 
   <core:cityObjectMember>
-    <syn:Synthesis gml:id="S2">
-      <gml:name>S2 high storeys</gml:name>
+    <syn:Synthesis gml:id="TS_2">
+      <gml:name>TS_2 high storeys</gml:name>
       <core:creationDate>2026-12-15</core:creationDate>
       <syn:status codeSpace="http://www.polito.it/cim/ade/synthesizer/1.0/codelists/SynthesisStatus.xml">draft</syn:status>
       <syn:baseModel>torino_dt_v2.5</syn:baseModel>
-      <syn:parentSynthesis xlink:href="#S1"/>
+      <syn:parentSynthesis xlink:href="#TS_1"/>
+      <syn:step><syn:SynthesisStep><syn:stepNumber>0</syn:stepNumber><syn:method xlink:href="#method_height_municipality"/></syn:SynthesisStep></syn:step>
       <syn:step><syn:SynthesisStep><syn:stepNumber>1</syn:stepNumber><syn:method xlink:href="#method_fallback_height"/></syn:SynthesisStep></syn:step>
       <syn:step>
         <syn:SynthesisStep>
           <syn:stepNumber>2</syn:stepNumber>
           <syn:method xlink:href="#method_storeys_33"/>
-          <syn:note>Replaces S1 step 2.</syn:note>
+          <syn:note>Replaces TS_1 step 2.</syn:note>
         </syn:SynthesisStep>
       </syn:step>
     </syn:Synthesis>
+  </core:cityObjectMember>
+
+  <!-- ===== same object, same city model, a different height per synthesis ===== -->
+  <core:cityObjectMember>
+    <bldg:Building gml:id="B1000">
+      <gml:name>Energy Center</gml:name>
+      <syn:attributeEstimate>
+        <syn:AttributeEstimate>
+          <syn:targetProperty>bldg:measuredHeight</syn:targetProperty>
+          <syn:numericValue uom="m">18.5</syn:numericValue>
+          <syn:dataOrigin codeSpace="http://www.polito.it/cim/ade/synthesizer/1.0/codelists/DataOrigin.xml">volunteered</syn:dataOrigin>
+          <syn:confidence>0.6</syn:confidence>
+          <syn:method xlink:href="#method_height_osm"/>
+          <syn:synthesis xlink:href="#TS_1"/>
+        </syn:AttributeEstimate>
+      </syn:attributeEstimate>
+      <syn:attributeEstimate>
+        <syn:AttributeEstimate>
+          <syn:targetProperty>bldg:measuredHeight</syn:targetProperty>
+          <syn:numericValue uom="m">21.0</syn:numericValue>
+          <syn:dataOrigin codeSpace="http://www.polito.it/cim/ade/synthesizer/1.0/codelists/DataOrigin.xml">official</syn:dataOrigin>
+          <syn:confidence>0.9</syn:confidence>
+          <syn:method xlink:href="#method_height_municipality"/>
+          <syn:synthesis xlink:href="#TS_2"/>
+        </syn:AttributeEstimate>
+      </syn:attributeEstimate>
+    </bldg:Building>
   </core:cityObjectMember>
 
   <!-- ===== an official building with estimated attributes ===== -->
@@ -128,7 +178,7 @@
           <syn:confidence>0.2</syn:confidence>
           <syn:uncertainty uom="m">6</syn:uncertainty>
           <syn:method xlink:href="#method_fallback_height"/>
-          <syn:synthesis xlink:href="#S1"/>
+          <syn:synthesis xlink:href="#TS_1"/>
         </syn:AttributeEstimate>
       </syn:attributeEstimate>
       <syn:attributeEstimate>
@@ -138,7 +188,7 @@
           <syn:dataOrigin codeSpace="http://www.polito.it/cim/ade/synthesizer/1.0/codelists/DataOrigin.xml">estimated</syn:dataOrigin>
           <syn:confidence>0.5</syn:confidence>
           <syn:method xlink:href="#method_storeys_30"/>
-          <syn:synthesis xlink:href="#S1"/>
+          <syn:synthesis xlink:href="#TS_1"/>
           <syn:input>bldg:measuredHeight</syn:input>
         </syn:AttributeEstimate>
       </syn:attributeEstimate>
@@ -149,17 +199,17 @@
           <syn:dataOrigin codeSpace="http://www.polito.it/cim/ade/synthesizer/1.0/codelists/DataOrigin.xml">estimated</syn:dataOrigin>
           <syn:confidence>0.4</syn:confidence>
           <syn:method xlink:href="#method_storeys_33"/>
-          <syn:synthesis xlink:href="#S2"/>
+          <syn:synthesis xlink:href="#TS_2"/>
           <syn:input>bldg:measuredHeight</syn:input>
         </syn:AttributeEstimate>
       </syn:attributeEstimate>
-      <!-- the value the CityGML property itself carries = the estimate of the active synthesis (S1) -->
+      <!-- the value the CityGML property itself carries = the estimate of the active synthesis (TS_1) -->
       <bldg:measuredHeight uom="m">12</bldg:measuredHeight>
       <bldg:storeysAboveGround>4</bldg:storeysAboveGround>
     </bldg:Building>
   </core:cityObjectMember>
 
-  <!-- ===== an object that exists only in S1 ===== -->
+  <!-- ===== an object that exists only in TS_1 ===== -->
   <core:cityObjectMember>
     <frn:CityFurniture gml:id="lamp_est_w123456_3">
       <syn:origin>
@@ -167,7 +217,7 @@
           <syn:dataOrigin codeSpace="http://www.polito.it/cim/ade/synthesizer/1.0/codelists/DataOrigin.xml">synthetic</syn:dataOrigin>
           <syn:confidence>0.3</syn:confidence>
           <syn:generatedBy xlink:href="#method_lamps_spacing"/>
-          <syn:generatedIn xlink:href="#S1"/>
+          <syn:generatedIn xlink:href="#TS_1"/>
         </syn:ObjectOrigin>
       </syn:origin>
       <frn:class>street lighting</frn:class>

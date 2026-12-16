@@ -9,10 +9,11 @@
   Code lists (values of gml:CodeType/@codeSpace):      ../codelists/*.xml
 
   What it models
-  - Synthesis: one alternative of a city model, made of the official data plus values and objects
-    estimated by rules and assumptions. It is a city object, so a CityModel holds it as a
-    core:cityObjectMember. In 3DCityDB 4 that link is a row in citydb.cityobject_member, which is
-    "the synthesis_id of a citymodel". (A CityModel hook cannot be stored by 3DCityDB 4.)
+  - Synthesis: one alternative of a city model. The same city objects of the same CityModel get
+    different attribute values in different Syntheses (AttributeEstimate.synthesis).
+    A Synthesis is a city object, so a CityModel holds one or more of them as core:cityObjectMember.
+    In 3DCityDB 4 that link is a row in citydb.cityobject_member (citymodel -> synthesis).
+    (A CityModel hook cannot be stored by 3DCityDB 4.)
   - SynthesisStep: the ordered steps of a Synthesis, each applying one SynthesisMethod.
   - SynthesisMethod: one rule, assumption or algorithm, with its formula, parameters, assumptions,
     software and references. Many Syntheses can reuse one method.
