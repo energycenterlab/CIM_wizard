@@ -32,9 +32,9 @@ LAYOUT = "layout.json" if NAME == "3dcitydb_energyade_dynamizer" else f"{NAME}.l
 MODULES = [  # key, title, tables (prefix "re:" = regex)
     ("core", "Core: city objects", ["cityobject", "cityobject_genericattrib", "external_reference", "citymodel",
                                     "cityobject_member", "cityobjectgroup", "group_to_cityobject", "generalization",
-                                    "address", "generic_cityobject"]),
+                                    "address", "generic_cityobject", "cityobject_attribute", "cityobject_relation"]),
     ("geom", "Geometry and appearance", ["surface_geometry", "implicit_geometry", "grid_coverage", "appearance",
-                                         "surface_data", "tex_image", "textureparam", "appear_to_surface_data"]),
+                                         "surface_data", "tex_image", "textureparam", "appear_to_surface_data", "geometry"]),
     ("meta", "Metadata and ADE registry", ["objectclass", "ade", "schema", "schema_referencing", "schema_to_objectclass",
                                            "aggregation_info", "database_srs", "index_table"]),
     ("building", "Building", ["building", "building_installation", "building_furniture", "room", "thematic_surface",
@@ -44,7 +44,7 @@ MODULES = [  # key, title, tables (prefix "re:" = regex)
     ("relief", "Relief", ["re:relief"]),
     ("thematic", "Land use, vegetation, water, transport, furniture",
      ["land_use", "city_furniture", "solitary_vegetat_object", "plant_cover", "waterbody", "waterboundary_surface",
-      "waterbod_to_waterbnd_srf", "transportation_complex", "traffic_area"]),
+      "waterbod_to_waterbnd_srf", "transportation_complex", "traffic_area", "transportation", "vegetation"]),
     ("energy", "Energy ADE 3.0 (ng3)", ["re:^ng3_"]),
     ("dynamizer", "Dynamizer ADE 1.0 (dym)", ["re:^dym_"]),
 ]
@@ -295,8 +295,8 @@ GROUPS = [  # layout group, tier, title
     ("meta", "bottom", "Metadata and ADE registry"),
     ("geom", "bottom", "Geometry and appearance"),
 ]
-CORE_TOP = {"CITYOBJECT", "CITYOBJECT_GENERICATTRIB", "EXTERNAL_REFERENCE", "CITYMODEL"}
-HUBS = {"SURFACE_GEOMETRY", "IMPLICIT_GEOMETRY", "OBJECTCLASS", "CITYOBJECT"}
+CORE_TOP = {"CITYOBJECT", "CITYOBJECT_GENERICATTRIB", "EXTERNAL_REFERENCE", "CITYMODEL", "CITYOBJECT_ATTRIBUTE"}
+HUBS = {"SURFACE_GEOMETRY", "IMPLICIT_GEOMETRY", "OBJECTCLASS", "CITYOBJECT", "GEOMETRY"}
 GAP = 450
 ROW_H = 4200.0          # target height of the middle row
 FILL = 0.45

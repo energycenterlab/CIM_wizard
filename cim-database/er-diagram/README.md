@@ -84,39 +84,81 @@ python cim-database/er-diagram/render_pdf.py    # .svg + .pdf (headless Chrome, 
 
 Run them with the conda env `webgis`. `render_pdf.py --png preview.png --no-pdf` writes only a preview image.
 
-## Simplified variant: one table each for buildings, bridges and tunnels
+## Simplified variant: as few tables as possible per module
 
-`3dcitydb_energyade_dynamizer_simplified.{er,pdf,svg}` draws a merged schema (`schema_simplified.json`, written
-by `simplify_schema.py`). The database is not changed: this is a design proposal.
-- 101 → 77 tables;
-- 85 → 66 entities and 320 → 224 relationships.
+`3dcitydb_energyade_dynamizer_simplified.{er,pdf,svg}` draws a merged schema, `schema_simplified.json`, written
+by `simplify_schema.py`. It is a design proposal: the database is not changed.
 
-Each feature family becomes one table (single-table inheritance), and `objectclass_id` says what a row is:
+| | Tables | Entities | Relationships |
+|---|---|---|---|
+| live schema | 101 | 85 | 320 |
+| simplified | 30 | 24 | 66 |
 
-| Merged table | From |
-|---|---|
-| `building` | `building`, `building_installation`, `building_furniture`, `room`, `thematic_surface`, `opening`, `opening_to_them_surface`, `address_to_building`, plus the Energy ADE hooks `ng3_building`, `ng3_thematic_surface`, `ng3_opening` |
-| `bridge` | `bridge`, `bridge_constr_element`, `bridge_installation`, `bridge_furniture`, `bridge_room`, `bridge_thematic_surface`, `bridge_opening`, `bridge_open_to_them_srf`, `address_to_bridge` |
-| `tunnel` | `tunnel`, `tunnel_installation`, `tunnel_furniture`, `tunnel_hollow_space`, `tunnel_thematic_surface`, `tunnel_opening`, `tunnel_open_to_them_srf` |
+**Three changes across the whole schema:**
+1. **Geometry leaves the feature tables.** Every geometry column of a feature becomes a row of the one
+   `geometry` table, which points to its owner (`cityobject_id`) and says which property the row is (`lod`,
+   `property`). This covers `lodN_multi_surface_id`, `lodN_solid_id`, implicit representations, terrain
+   intersections, multi-curves and `other_geom`. Implicit placements use `prototype_id`, `implicit_ref_point` and
+   `implicit_transformation`.
+   - A feature table is then attributes only, with one relationship to geometry instead of up to 13.
+   - Kept in place: `cityobject.envelope`, `address.multi_point` and the geometry value of a generic attribute.
+2. **`objectclass_id` stays only in `cityobject`.** The copies in the subclass tables held the same value.
+3. **`index_table`**, 3DCityDB's own index bookkeeping, is left out.
 
-**Column rules** (every old column → new column is listed in `simplified_column_map.json`):
-- Every "belongs to" key becomes one self reference, `parent_id`:
-  - for example `building_parent_id`, `building_id`, `room_id`, `building_installation_id`, and the link from an
-    opening to its wall;
-  - when a row had more than one, the most specific is kept: a surface of a room points to the room, a window
-    to its wall, and `root_id` still gives the building.
-- `*_root_id` → `root_id`.
-- `lodN_brep_id` → `lodN_multi_surface_id`. Both are `surface_geometry` roots.
-- The address link tables become one `address_id` column. A feature with more than one address loses the extra
-  ones.
-- Every other column is kept once. A column is NOT NULL only if it is NOT NULL in every merged table.
-- The Energy ADE columns of buildings, surfaces and openings are columns of `building`, for example
-  `is_protected`, `total_surf_area`, `azimuth`, `is_adiabatic` and `area`. They are always nullable.
+**One table per family.** Each table uses single-table inheritance: the row's `objectclass_id` says what the row is.
 
-**Not merged:**
-- `ng3_building_partition` (thermal zones, usage zones, building units) keeps its own table.
-- Its `building_id`, and the foreign keys of `ng3_energy_perf_cert`, `ng3_qualified_attribute`,
-  `ng3_refurbishment_measure` and `ng3_them_surf_to_thermal_zone`, now point to `building`.
+| Module | Table | Merged from |
+|---|---|---|
+| Core | `cityobject` | `cityobject`, `citymodel` (a city model is a row), hooks `ng3_cityobject`, `dym_cityobject` |
+| | `cityobject_attribute` | `cityobject_genericattrib`, `external_reference` |
+| | `generic_cityobject` | `generic_cityobject`, `cityobjectgroup`, `ng3_urban_function_area` |
+| | `cityobject_relation` (relationship) | `cityobject_member`, `group_to_cityobject`, `generalization`, `ng3_ctyobj_relation` (`source_id`, `target_id`, `kind`, `role`, `relation_type`) |
+| | `address` | unchanged |
+| Geometry, appearance | `geometry` | `surface_geometry`, `implicit_geometry`, `grid_coverage`, and every feature geometry column |
+| | `surface_data` | `appearance`, `surface_data`, `tex_image`, `appear_to_surface_data` (`parent_id` = the appearance) |
+| | `textureparam` (relationship) | unchanged |
+| Metadata | `ade` | `ade`, `schema` (`parent_id` = the ADE) |
+| | `objectclass`, `database_srs` | unchanged; `aggregation_info`, `schema_referencing`, `schema_to_objectclass` are relationships |
+| Building | `building` | building, parts, rooms, installations, furniture, boundary surfaces, openings, address link, hooks `ng3_building`, `ng3_thematic_surface`, `ng3_opening` |
+| Bridge | `bridge` | all 9 bridge tables |
+| Tunnel | `tunnel` | all 7 tunnel tables |
+| Relief | `relief` | `relief_feature`, `relief_component`, `tin_relief`, `masspoint_relief`, `breakline_relief`, `raster_relief`, `relief_feat_to_rel_comp` |
+| Transportation | `transportation` | `transportation_complex`, `traffic_area` |
+| Vegetation | `vegetation` | `solitary_vegetat_object`, `plant_cover` |
+| Water | `waterbody` | `waterbody`, `waterboundary_surface`, `waterbod_to_waterbnd_srf` |
+| Land use, furniture | `land_use`, `city_furniture` | unchanged (without geometry columns) |
+| Dynamizer ADE | `dym_dynamizer` | `dym_dynamizer`, `dym_timeseries`, `dym_atomictimeseries`, `dym_timeseriescomponent`, `dym_sensorconnection`; `cityobject_id` points straight to the city object |
+| Energy ADE | `ng3_zone` | `ng3_building_partition`, `ng3_occupants`, `ng3_address_to_building_unit` |
+| | `ng3_construction` | `ng3_library`, `ng3_layered_construction`, `ng3_layer`, `ng3_material`, `ng3_optical_property` |
+| | `ng3_schedule` | `ng3_schedule`, `ng3_schedule_component`, `ng3_time_series`, `ng3_weather_data` |
+| | `ng3_system` | `ng3_device`, `ng3_solar_collector`, `ng3_storage_device`, `ng3_device_operation`, `ng3_resource`, `ng3_utl_ntw_connection` |
+| | `ng3_attribute` | `ng3_qualified_attribute`, `ng3_energy_perf_cert`, `ng3_refurbishment_measure`, `ng3_suitability` |
+| | `ng3_them_surf_to_thermal_zone` (relationship) | unchanged: `building` ↔ `ng3_zone` |
+
+**Column rules inside a merged table** (`simplified_column_map.json` lists every original column and where it went):
+- **`parent_id`.** "Belongs to" keys become one `parent_id`, for example room → building, window → wall, traffic
+  area → complex, layer → construction, operation → device. When a row had several, the most specific is kept.
+  - `root_id` gives the top-level building, bridge or tunnel.
+  - Link tables that were really 1:N become `parent_id`: opening ↔ surface, appearance ↔ surface data, relief
+    feature ↔ component, water body ↔ boundary surface.
+- **Owner columns.** An Energy ADE record's owner (building, zone or city object) is one `cityobject_id`, because
+  all three are city objects. The same holds for an appearance's owner (city object or city model).
+- **Addresses.** Address link tables become one `address_id`, so a feature keeps one address.
+- **Same name, same column.** A column is NOT NULL only if it was NOT NULL everywhere. The solar collector's `type`
+  is kept apart as `collector_type`.
+
+**What the proposal costs:**
+- **Many-to-many links become one-to-many.** A surface shared by two appearances, a feature with two addresses, or
+  an opening in two surfaces can't be stored as they are. The live data has none of these. Checked on 16 Dec 2026,
+  each link table has exactly one row per child:
+  - `appear_to_surface_data`: 12,860 rows;
+  - `opening_to_them_surface`: 1,406,058;
+  - `relief_feat_to_rel_comp`: 5,818;
+  - `waterbod_to_waterbnd_srf`: 444;
+  - `address_to_building`: 1.
+- **Every row of a merged table is a CityObject.** This includes rows that were not CityObjects before: optical
+  properties, sensor connections, qualified attributes, occupants.
+- **Wide tables.** `ng3_system` has 99 columns and `ng3_schedule` 62; most are empty on any given row.
 
 ```bash
 python cim-database/er-diagram/simplify_schema.py
