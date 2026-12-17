@@ -16,6 +16,10 @@ services:
     environment:
       DATABASE_URL: postgresql://cim_wizard_user:cim_wizard_password@cim-integrateddb:5432/cim_wizard_integrated
 
+    # osmnx response cache survives rebuilds (repeat areas never hit Overpass)
+    volumes:
+      - ../osmnx_cache:/app/cache
+
     networks:
       - cim-database_default
 
