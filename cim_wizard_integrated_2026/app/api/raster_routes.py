@@ -17,7 +17,7 @@ router = APIRouter()
 
 
 @router.post("/height")
-async def calculate_building_height(
+def calculate_building_height(
     building_geometry: Dict[str, Any] = Body(..., description="Building geometry in GeoJSON format"),
     building_id: Optional[str] = Body(None, description="Building ID for caching"),
     use_cache: bool = Body(True, description="Use cached values if available"),
@@ -41,7 +41,7 @@ async def calculate_building_height(
 
 
 @router.post("/height_batch")
-async def calculate_building_heights_batch(
+def calculate_building_heights_batch(
     features: List[Dict[str, Any]] = Body(..., description="GeoJSON features with building geometries"),
     db: Session = Depends(get_db)
 ):
@@ -63,7 +63,7 @@ async def calculate_building_heights_batch(
 
 
 @router.get("/cached_height/{building_id}")
-async def get_cached_height(
+def get_cached_height(
     building_id: str,
     project_id: Optional[str] = Query(None),
     scenario_id: Optional[str] = Query(None),
@@ -92,7 +92,7 @@ async def get_cached_height(
 
 
 @router.post("/clip_dtm")
-async def clip_dtm_raster(
+def clip_dtm_raster(
     polygon: Dict[str, Any] = Body(..., description="Polygon geometry in GeoJSON format"),
     db: Session = Depends(get_db)
 ):
@@ -118,7 +118,7 @@ async def clip_dtm_raster(
 
 
 @router.post("/clip_dsm")
-async def clip_dsm_raster(
+def clip_dsm_raster(
     polygon: Dict[str, Any] = Body(..., description="Polygon geometry in GeoJSON format"),
     db: Session = Depends(get_db)
 ):
@@ -144,7 +144,7 @@ async def clip_dsm_raster(
 
 
 @router.get("/elevation")
-async def get_elevation_at_point(
+def get_elevation_at_point(
     lat: float = Query(..., description="Latitude"),
     lon: float = Query(..., description="Longitude"),
     raster_type: str = Query("DTM", description="Raster type: DTM or DSM"),
@@ -183,7 +183,7 @@ async def get_elevation_at_point(
 
 
 @router.post("/statistics")
-async def get_raster_statistics(
+def get_raster_statistics(
     polygon: Dict[str, Any] = Body(..., description="Polygon geometry in GeoJSON format"),
     raster_type: str = Body("DTM", description="Raster type: DTM or DSM"),
     db: Session = Depends(get_db)
@@ -205,7 +205,7 @@ async def get_raster_statistics(
 
 
 @router.post("/height_fast")
-async def calculate_building_heights_fast(
+def calculate_building_heights_fast(
     features: List[Dict[str, Any]] = Body(..., description="GeoJSON features with building geometries"),
     use_cache: bool = Body(True, description="Use cached values where available"),
     db: Session = Depends(get_db)
@@ -262,6 +262,6 @@ async def calculate_building_heights_fast(
 
 
 @router.get("/health")
-async def raster_health():
+def raster_health():
     """Health check for raster service"""
     return {"status": "healthy", "service": "raster_service"}

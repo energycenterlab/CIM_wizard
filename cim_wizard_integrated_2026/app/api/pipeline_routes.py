@@ -28,7 +28,7 @@ def get_pipeline_executor(db: Session):
 
 
 @router.post("/execute")
-async def execute_pipeline(
+def execute_pipeline(
     request_data: dict,
     db: Session = Depends(get_db)
 ):
@@ -94,7 +94,7 @@ async def execute_pipeline(
 
 
 @router.post("/execute_explicit")
-async def execute_explicit_pipeline(
+def execute_explicit_pipeline(
     request_data: dict,
     db: Session = Depends(get_db)
 ):
@@ -142,7 +142,7 @@ async def execute_explicit_pipeline(
 
 
 @router.post("/execute_predefined")
-async def execute_predefined_pipeline(
+def execute_predefined_pipeline(
     request_data: dict,
     db: Session = Depends(get_db)
 ):
@@ -187,7 +187,7 @@ async def execute_predefined_pipeline(
 
 
 @router.post("/calculate_feature")
-async def calculate_feature(
+def calculate_feature(
     request_data: dict,
     db: Session = Depends(get_db)
 ):
@@ -259,7 +259,7 @@ async def calculate_feature(
 
 
 @router.get("/configuration")
-async def get_configuration(db: Session = Depends(get_db)):
+def get_configuration(db: Session = Depends(get_db)):
     """Get the current pipeline configuration"""
     try:
         data_manager = CimWizardDataManager(db_session=db)
@@ -270,7 +270,7 @@ async def get_configuration(db: Session = Depends(get_db)):
 
 
 @router.get("/available_features")
-async def get_available_features(db: Session = Depends(get_db)):
+def get_available_features(db: Session = Depends(get_db)):
     """Get list of available features from configuration"""
     try:
         data_manager = CimWizardDataManager(db_session=db)
@@ -289,7 +289,7 @@ async def get_available_features(db: Session = Depends(get_db)):
 
 
 @router.get("/predefined_pipelines")
-async def get_predefined_pipelines(db: Session = Depends(get_db)):
+def get_predefined_pipelines(db: Session = Depends(get_db)):
     """Get list of predefined pipelines"""
     try:
         data_manager = CimWizardDataManager(db_session=db)
@@ -313,7 +313,7 @@ async def get_predefined_pipelines(db: Session = Depends(get_db)):
 
 
 @router.get("/feature_methods/{feature_name}")
-async def get_feature_methods(
+def get_feature_methods(
     feature_name: str,
     db: Session = Depends(get_db)
 ):
@@ -344,7 +344,7 @@ async def get_feature_methods(
 
 
 @router.post("/load_scenario_geo")
-async def load_scenario_geo(
+def load_scenario_geo(
     project_id: str = Body(...),
     scenario_id: str = Body(...),
     scenario_geo: Dict[str, Any] = Body(...),
@@ -377,7 +377,7 @@ async def load_scenario_geo(
 
 
 @router.post("/load_building_geo")
-async def load_building_geo(
+def load_building_geo(
     project_id: str = Body(...),
     scenario_id: str = Body(...),
     building_geo: Dict[str, Any] = Body(...),
@@ -410,7 +410,7 @@ async def load_building_geo(
 
 
 @router.get("/execution_summary")
-async def get_execution_summary(db: Session = Depends(get_db)):
+def get_execution_summary(db: Session = Depends(get_db)):
     """Get summary of pipeline executions in current session"""
     try:
         # Note: This would need session management to track executions
@@ -424,7 +424,7 @@ async def get_execution_summary(db: Session = Depends(get_db)):
 
 
 @router.get("/health")
-async def pipeline_health():
+def pipeline_health():
     """Health check for pipeline execution routes"""
     return {
         "status": "healthy",
@@ -467,7 +467,7 @@ def _parse_chain_spec(chain_spec: str) -> List[Dict[str, str]]:
 
 
 @router.post("/chainable")
-async def chainable_pipeline(
+def chainable_pipeline(
     request_data: dict,
     db: Session = Depends(get_db)
 ):
@@ -553,7 +553,7 @@ async def chainable_pipeline(
 
 
 @router.post("/execute_complete_chain")
-async def execute_sansa_complete_chain(
+def execute_sansa_complete_chain(
     request_data: dict = Body(...),
     db: Session = Depends(get_db)
 ):

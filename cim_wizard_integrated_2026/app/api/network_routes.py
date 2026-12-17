@@ -108,7 +108,7 @@ def _fetch_buses(db: Session, grid_id: str, limit: int, offset: int) -> list:
 
 
 @router.get("/scenarios")
-async def get_network_scenarios(
+def get_network_scenarios(
     limit: int = Query(100, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db)
@@ -127,7 +127,7 @@ async def get_network_scenarios(
 
 
 @router.get("/lines/{grid_id}")
-async def get_network_lines(
+def get_network_lines(
     grid_id: str,
     limit: int = Query(1000, ge=1, le=10000),
     offset: int = Query(0, ge=0),
@@ -145,7 +145,7 @@ async def get_network_lines(
 
 
 @router.get("/buses/{grid_id}")
-async def get_network_buses(
+def get_network_buses(
     grid_id: str,
     limit: int = Query(1000, ge=1, le=10000),
     offset: int = Query(0, ge=0),
@@ -163,7 +163,7 @@ async def get_network_buses(
 
 
 @router.get("/grid/{grid_id}")
-async def get_network_grid(
+def get_network_grid(
     grid_id: str,
     limit_lines: int = Query(1000, ge=1, le=10000),
     limit_buses: int = Query(1000, ge=1, le=10000),
@@ -187,6 +187,6 @@ async def get_network_grid(
 
 
 @router.get("/health")
-async def network_health():
+def network_health():
     """Health check for network gateway routes"""
     return {"status": "healthy", "service": "network_gateway"}

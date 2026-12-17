@@ -32,6 +32,7 @@ def run_building_analysis_task(job_id: str, request_data: dict, project_id: str,
         mark_success(db, jid, job_summary(result))
         return {"status": "success", "project_id": project_id, "scenario_id": scenario_id}
     except Exception:
+        db.rollback()
         mark_failed(db, jid, traceback.format_exc())
         raise
     finally:
@@ -58,6 +59,7 @@ def run_assign_pv_task(
         mark_success(db, jid, result)
         return result
     except Exception:
+        db.rollback()
         mark_failed(db, jid, traceback.format_exc())
         raise
     finally:
@@ -73,10 +75,15 @@ def run_map_to_citydb_task(
     force_lod12: bool,
     force_remap: bool,
 ):
+    # The API saves generated CityJSON under /app/cache; drop that copy before and
+    # after the mapping (the worker needs the same /app/cache volume as the backend)
+    from app.api.building_analysis_route import _invalidate_cityjson_cache
+
     db = _session()
     jid = UUID(job_id)
     try:
         mark_running(db, jid, step="map_to_citydb", progress=0.05)
+        _invalidate_cityjson_cache(scenario_id)
         result = run_map_to_citydb(
             db, project_id, scenario_id, lod12_method,
             force_lod12=force_lod12, force_remap=force_remap,
@@ -84,7 +91,9 @@ def run_map_to_citydb_task(
         mark_success(db, jid, result)
         return result
     except Exception:
+        db.rollback()
         mark_failed(db, jid, traceback.format_exc())
         raise
     finally:
+        _invalidate_cityjson_cache(scenario_id)
         db.close()

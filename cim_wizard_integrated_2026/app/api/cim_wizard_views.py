@@ -71,7 +71,7 @@ def _parse_chain_spec(chain_spec: str) -> List[Dict[str, str]]:
 # ---------------------------------------------------------------------------
 
 @router.post("/calculate")
-async def single_feature_calculator_post(
+def single_feature_calculator_post(
     request_data: Dict[str, Any] = Body(default={}),
     db: Session = Depends(get_db)
 ):
@@ -83,7 +83,7 @@ async def single_feature_calculator_post(
         "building_geo": { "type": "FeatureCollection", "features": [...] }
     }
     """
-    return await _single_feature_calculator_impl(
+    return _single_feature_calculator_impl(
         feature_name=request_data.get("feature_name"),
         inputs=request_data,
         db=db
@@ -91,7 +91,7 @@ async def single_feature_calculator_post(
 
 
 @router.get("/calculate")
-async def single_feature_calculator_get(
+def single_feature_calculator_get(
     feature_name: str = Query(..., alias="feature_name"),
     db: Session = Depends(get_db)
 ):
@@ -101,14 +101,14 @@ async def single_feature_calculator_get(
     GET /cim-wizard/calculate/?feature_name=<name>
     Uses context from database if project_id/scenario_id are in session.
     """
-    return await _single_feature_calculator_impl(
+    return _single_feature_calculator_impl(
         feature_name=feature_name,
         inputs={},
         db=db
     )
 
 
-async def _single_feature_calculator_impl(
+def _single_feature_calculator_impl(
     feature_name: str,
     inputs: Dict[str, Any],
     db: Session
@@ -169,7 +169,7 @@ async def _single_feature_calculator_impl(
 # ---------------------------------------------------------------------------
 
 @router.post("/chainable")
-async def chainable_pipeline(
+def chainable_pipeline(
     request_data: Dict[str, Any] = Body(...),
     db: Session = Depends(get_db)
 ):
@@ -227,7 +227,7 @@ async def chainable_pipeline(
 # ---------------------------------------------------------------------------
 
 @router.post("/priority-override")
-async def priority_override(
+def priority_override(
     request_data: Dict[str, Any] = Body(...),
     db: Session = Depends(get_db)
 ):
@@ -305,7 +305,7 @@ async def priority_override(
 # ---------------------------------------------------------------------------
 
 @router.get("/list")
-async def list_features(db: Session = Depends(get_db)):
+def list_features(db: Session = Depends(get_db)):
     """List all available features and pipelines"""
     try:
         data_manager = CimWizardDataManager(db_session=db)

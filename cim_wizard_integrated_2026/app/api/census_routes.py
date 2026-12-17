@@ -17,7 +17,7 @@ router = APIRouter()
 
 
 @router.post("/census_spatial")
-async def census_spatial(
+def census_spatial(
     polygon_array: List[List[float]] = Body(..., description="Polygon coordinates as [[lon, lat], ...]"),
     db: Session = Depends(get_db)
 ):
@@ -43,7 +43,7 @@ async def census_spatial(
 
 
 @router.get("/census/{census_id}")
-async def get_census_by_id(
+def get_census_by_id(
     census_id: int,
     db: Session = Depends(get_db)
 ):
@@ -74,7 +74,7 @@ async def get_census_by_id(
 
 
 @router.post("/census_population")
-async def get_census_population(
+def get_census_population(
     census_ids: List[int] = Body(..., description="List of SEZ2011 census IDs"),
     db: Session = Depends(get_db)
 ):
@@ -94,7 +94,7 @@ async def get_census_population(
 
 
 @router.get("/building_age_distribution/{census_id}")
-async def get_building_age_distribution(
+def get_building_age_distribution(
     census_id: int,
     db: Session = Depends(get_db)
 ):
@@ -116,7 +116,7 @@ async def get_building_age_distribution(
 
 
 @router.post("/census_statistics")
-async def get_census_statistics(
+def get_census_statistics(
     polygon_array: List[List[float]] = Body(..., description="Polygon coordinates as [[lon, lat], ...]"),
     db: Session = Depends(get_db)
 ):
@@ -139,7 +139,7 @@ async def get_census_statistics(
 
 
 @router.post("/census_by_building")
-async def get_census_by_building_location(
+def get_census_by_building_location(
     building_geometry: Dict[str, Any] = Body(..., description="Building geometry in GeoJSON format"),
     db: Session = Depends(get_db)
 ):
@@ -172,7 +172,7 @@ async def get_census_by_building_location(
 
 
 @router.get("/query_census")
-async def query_census_properties(
+def query_census_properties(
     comune: Optional[str] = Query(None, description="Filter by comune"),
     provincia: Optional[str] = Query(None, description="Filter by provincia"),
     min_population: Optional[int] = Query(None, description="Minimum population"),
@@ -226,6 +226,6 @@ async def query_census_properties(
 
 
 @router.get("/health")
-async def census_health():
+def census_health():
     """Health check for census service"""
     return {"status": "healthy", "service": "census_service"}

@@ -7,6 +7,9 @@ OSM Data Fetching:
 - To install osmnx: pip install osmnx
 """
 from typing import Optional, Dict, Any, List
+from contextlib import contextmanager, nullcontext
+from pathlib import Path
+import threading
 import uuid
 import requests
 import json
@@ -17,6 +20,101 @@ except ImportError:
     OSMNX_AVAILABLE = False
 
 from app.calculators.base_calculator import BaseCalculator
+
+# Overpass servers reject the default python-requests User-Agent (406/429)
+OVERPASS_USER_AGENT = "COESI-UrbanSim-CIMWizard/1.0 (contact: ali.taherdoustmohammadi@polito.it)"
+OVERPASS_OSMNX_URL = "https://overpass-api.de/api"
+# lz4 and z are the two physical machines behind overpass-api.de
+OVERPASS_SERVERS = [
+    "https://lz4.overpass-api.de/api/interpreter",
+    "https://z.overpass-api.de/api/interpreter",
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+]
+
+# Our own Overpass on eclab-cloud4 holds Piemonte only (extract cut with piemonte.poly,
+# see report.md section 7); outside that area it returns nothing, without an error.
+OVERPASS_LOCAL_URL = "http://eclab-cloud4.polito.it/overpass-local"
+_PIEMONTE_POLY = Path(__file__).parent / "data" / "piemonte.poly"
+
+
+def _load_poly(path):
+    """Read an osmosis .poly file; sections whose name starts with '!' are holes."""
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+    outers, holes, name, ring = [], [], None, None
+    for line in path.read_text().splitlines()[1:]:
+        line = line.strip()
+        if not line:
+            continue
+        if ring is None:
+            if line == "END":
+                break
+            name, ring = line, []
+        elif line == "END":
+            (holes if name.startswith("!") else outers).append(Polygon(ring))
+            ring = None
+        else:
+            ring.append(tuple(float(v) for v in line.split()[:2]))
+    return unary_union(outers).difference(unary_union(holes)) if holes else unary_union(outers)
+
+
+try:
+    PIEMONTE_AREA = _load_poly(_PIEMONTE_POLY)
+except Exception as e:
+    PIEMONTE_AREA = None  # local server is then never used
+    print(f"BuildingGeoCalculator: could not load {_PIEMONTE_POLY}: {e}")
+
+
+def _use_local_overpass(boundary_geom) -> bool:
+    """True when the bounding box of the query area (what the fallback queries) is inside Piemonte."""
+    if PIEMONTE_AREA is None:
+        return False
+    try:
+        from shapely.geometry import shape
+        geom = boundary_geom.get('geometry', boundary_geom) if boundary_geom.get('type') == 'Feature' else boundary_geom
+        return PIEMONTE_AREA.contains(shape(geom).envelope)
+    except Exception:
+        return False
+
+# Overpass allows only 2-4 parallel slots per IP. Requests now run in a threadpool,
+# so serialize Overpass calls as the single-threaded server used to; after the wait
+# limit a job proceeds anyway rather than queueing forever behind a stuck query.
+_OVERPASS_LOCK = threading.Lock()
+_OVERPASS_LOCK_WAIT_S = 300
+
+
+@contextmanager
+def _overpass_slot():
+    acquired = _OVERPASS_LOCK.acquire(timeout=_OVERPASS_LOCK_WAIT_S)
+    try:
+        yield
+    finally:
+        if acquired:
+            _OVERPASS_LOCK.release()
+
+
+# osmnx re-sends a query every 55 s for as long as Overpass answers 429/504, and
+# Overpass now answers repeated 429s by refusing the IP. Allow one retry, then raise
+# so the calculator falls back to rotating servers. Queries and parsing are unchanged.
+_OSMNX_MAX_RETRIES = 1
+_osmnx_depth = threading.local()
+
+if OSMNX_AVAILABLE:
+    from osmnx import _overpass as _ox_overpass
+    _ox_overpass_request = _ox_overpass._overpass_request
+
+    def _overpass_request_capped(data):
+        depth = getattr(_osmnx_depth, "value", 0)
+        if depth > _OSMNX_MAX_RETRIES:
+            raise RuntimeError(f"Overpass still busy (429/504) after {_OSMNX_MAX_RETRIES} retry")
+        _osmnx_depth.value = depth + 1
+        try:
+            return _ox_overpass_request(data)
+        finally:
+            _osmnx_depth.value = depth
+
+    _ox_overpass._overpass_request = _overpass_request_capped
 
 
 class BuildingGeoCalculator(BaseCalculator):
@@ -236,11 +334,9 @@ class BuildingGeoCalculator(BaseCalculator):
             out skel qt;
             """
             
-            # Query Overpass API with retry logic
-            overpass_urls = [
-                "https://overpass-api.de/api/interpreter",
-                "https://overpass.kumi.systems/api/interpreter",
-            ]
+            # Query Overpass API with retry logic; inside Piemonte our own server goes first
+            local_url = OVERPASS_LOCAL_URL + "/interpreter"
+            overpass_urls = ([local_url] if _use_local_overpass(boundary_geom) else []) + OVERPASS_SERVERS
             self.pipeline.log_info(self.calculator_name, f"Querying OSM Overpass API for buildings in bounds: {min_lat},{min_lon},{max_lat},{max_lon}")
             
             import time
@@ -252,11 +348,14 @@ class BuildingGeoCalculator(BaseCalculator):
                     try:
                         server_name = overpass_url.split("//")[1].split("/")[0]
                         self.pipeline.log_info(self.calculator_name, f"Attempt {attempt + 1}/{max_retries} via {server_name}")
-                        response = requests.get(
-                            overpass_url,
-                            params={"data": overpass_query},
-                            timeout=180,
-                        )
+                        # our own server needs no politeness lock
+                        with (nullcontext() if overpass_url == local_url else _overpass_slot()):
+                            response = requests.get(
+                                overpass_url,
+                                params={"data": overpass_query},
+                                headers={"User-Agent": OVERPASS_USER_AGENT},
+                                timeout=(10, 180),  # fail fast on a dead server
+                            )
                         
                         if response.status_code == 200:
                             osm_data = response.json()
@@ -394,6 +493,7 @@ class BuildingGeoCalculator(BaseCalculator):
             # osmnx 2.x uses ox.settings; 1.x used ox.config
             if hasattr(ox, "settings"):
                 ox.settings.use_cache = True
+                ox.settings.http_user_agent = OVERPASS_USER_AGENT
             elif hasattr(ox, "config"):
                 ox.config(log_console=False, use_cache=True)
 
@@ -405,10 +505,17 @@ class BuildingGeoCalculator(BaseCalculator):
 
             # Query buildings using osmnx
             try:
-                gdf_buildings = query_buildings(
-                    boundary_shape,
-                    tags={'building': True}
-                )
+                # ox.settings.overpass_url is global, so it is set and used under the lock;
+                # osmnx talks to one server only, and if it fails the fallback rotates
+                overpass_url = OVERPASS_LOCAL_URL if _use_local_overpass(boundary_geom) else OVERPASS_OSMNX_URL
+                self.pipeline.log_info(self.calculator_name, f"osmnx server: {overpass_url}")
+                with _overpass_slot():
+                    if hasattr(ox, "settings"):
+                        ox.settings.overpass_url = overpass_url
+                    gdf_buildings = query_buildings(
+                        boundary_shape,
+                        tags={'building': True}
+                    )
                 
                 self.pipeline.log_info(self.calculator_name, f"osmnx returned {len(gdf_buildings)} buildings")
                 

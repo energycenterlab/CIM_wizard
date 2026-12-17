@@ -194,7 +194,7 @@ def run_building_analysis(
 
                     elif feature_name == "building_geo":
                         buildings = result.get("buildings", [])
-                        saved = sum(1 for b in buildings if data_manager.save_building(b))
+                        saved = data_manager.save_buildings(buildings)
                         db_update_status["updated_records"] = saved
                         db_update_status["status"] = "success"
 

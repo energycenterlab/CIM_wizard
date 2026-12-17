@@ -169,7 +169,7 @@ def _serialize_co(db: Session, co: CityObject) -> dict:
 
 
 @router.get("/cityjson/{citymodel_id}")
-async def get_cityjson(citymodel_id: str, db: Session = Depends(get_db)):
+def get_cityjson(citymodel_id: str, db: Session = Depends(get_db)):
     """
     Return a CityJSON v1.1 document for the given city model.
 
@@ -197,7 +197,7 @@ async def get_cityjson(citymodel_id: str, db: Session = Depends(get_db)):
 
 
 @router.get("/{citymodel_id}")
-async def get_citymodel_detail(citymodel_id: str, db: Session = Depends(get_db)):
+def get_citymodel_detail(citymodel_id: str, db: Session = Depends(get_db)):
     """
     CityModel metadata: envelope (bounding box), name, description,
     creation date, and a member-count breakdown by object class.
@@ -237,7 +237,7 @@ async def get_citymodel_detail(citymodel_id: str, db: Session = Depends(get_db))
 
 
 @router.get("/{citymodel_id}/cityobjects/{cityobject_id}")
-async def get_cityobject(
+def get_cityobject(
     citymodel_id: str,
     cityobject_id: int,
     db: Session = Depends(get_db),
@@ -295,7 +295,7 @@ async def get_cityobject(
 
 
 @router.get("/{citymodel_id}/buildings")
-async def list_buildings(citymodel_id: str, db: Session = Depends(get_db)):
+def list_buildings(citymodel_id: str, db: Session = Depends(get_db)):
     """
     List all buildings that belong to the CityModel.  Each entry includes
     basic building properties plus a summary of its generic attributes
@@ -348,7 +348,7 @@ async def list_buildings(citymodel_id: str, db: Session = Depends(get_db)):
 
 
 @router.get("/{citymodel_id}/buildings/{building_id}")
-async def get_building_detail(
+def get_building_detail(
     citymodel_id: str,
     building_id: str,
     db: Session = Depends(get_db),
@@ -430,7 +430,7 @@ async def get_building_detail(
 
 
 @router.get("/{citymodel_id}/buildings/{building_id}/surfaces")
-async def list_surfaces(
+def list_surfaces(
     citymodel_id: str,
     building_id: str,
     db: Session = Depends(get_db),
@@ -483,7 +483,7 @@ async def list_surfaces(
 
 
 @router.get("/{citymodel_id}/buildings/{building_id}/surfaces/{surface_id}")
-async def get_surface_detail(
+def get_surface_detail(
     citymodel_id: str,
     building_id: str,
     surface_id: str,
