@@ -1,6 +1,7 @@
 """Celery tasks for long-running CIM Wizard pipelines."""
 
 from uuid import UUID
+from typing import Optional
 import traceback
 
 from app.celery_app import celery
@@ -38,12 +39,22 @@ def run_building_analysis_task(job_id: str, request_data: dict, project_id: str,
 
 
 @celery.task(name="app.tasks.heavy.run_assign_pv")
-def run_assign_pv_task(job_id: str, project_id: str, scenario_id: str, lod: int, offset_m: float):
+def run_assign_pv_task(
+    job_id: str,
+    project_id: str,
+    scenario_id: str,
+    lod: int,
+    offset_m: float,
+    pv_source: Optional[str] = None,
+    pv_run_id: Optional[str] = None,
+):
     db = _session()
     jid = UUID(job_id)
     try:
         mark_running(db, jid, step="assign_pv", progress=0.05)
-        result = run_assign_pv(db, project_id, scenario_id, lod, offset_m)
+        result = run_assign_pv(
+            db, project_id, scenario_id, lod, offset_m, pv_source, pv_run_id,
+        )
         mark_success(db, jid, result)
         return result
     except Exception:

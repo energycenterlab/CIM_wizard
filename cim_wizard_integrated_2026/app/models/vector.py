@@ -184,8 +184,11 @@ class GridLine(Base):
 class PV(Base):
     """PV-suitable roof polygon.
 
-    Digitised from Torino roofprints, so the geometry overhangs the building
-    footprint and matching needs a metric offset (see PvGeneratorCalculator).
+    ``source`` says where it comes from: ``cim_solar`` (a GRASS r.sun city
+    run, ``run_id``; tilt, azimuth and clear-sky irradiation filled) or
+    ``legacy_pv_wgs84`` (digitised from Torino roofprints, so the geometry
+    overhangs the footprint). See PvGeneratorCalculator and
+    cim-database/migrations/pv_from_cim_solar.sql.
 
     ``scenario_id`` lists every scenario that has claimed this polygon, and is
     NULL while the polygon is unused.  The building link lives on
@@ -205,6 +208,22 @@ class PV(Base):
     s = Column(Float, nullable=True)
     index_righ = Column(BigInteger, nullable=True)
     id_pod = Column(Float, nullable=True)
+
+    # Source and cim_solar attributes (cim-database/migrations/pv_from_cim_solar.sql)
+    source = Column(String(40), nullable=True)            # cim_solar | legacy_pv_wgs84
+    run_id = Column(Text, nullable=True)                  # cim_solar.pv_run.run_id
+    tile = Column(Text, nullable=True)
+    suitable_area_id = Column(Integer, nullable=True)
+    source_building_id = Column(BigInteger, nullable=True)  # project building_id (CityGML b_<id>)
+    roof_type = Column(String(8), nullable=True)          # pitched | flat
+    area_m2 = Column(Float, nullable=True)                # horizontal area
+    area_inclined_m2 = Column(Float, nullable=True)       # area along the roof slope
+    tilt_deg = Column(Float, nullable=True)
+    azimuth_deg = Column(Float, nullable=True)            # compass, 180 = south
+    clearsky_kwh_m2_yr = Column(Float, nullable=True)     # per m2 of sloped roof
+    clearsky_kwh_yr = Column(Float, nullable=True)
+    clearsky_kwh_m2_month = Column(ARRAY(Float), nullable=True)  # Jan..Dec
+    clearsky_kwh_month = Column(ARRAY(Float), nullable=True)     # Jan..Dec
 
     pv_geometry = Column(Geometry('MULTIPOLYGON', srid=4326), nullable=False, index=True)
 

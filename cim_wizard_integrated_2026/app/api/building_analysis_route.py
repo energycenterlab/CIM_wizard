@@ -14,7 +14,11 @@ from app.db.database import get_db
 from app.core.data_manager import CimWizardDataManager
 from app.core.pipeline_executor import CimWizardPipelineExecutor
 from app.core.normalizer import normalize_input, validate
-from app.calculators.pv_generator_calculator import DEFAULT_OFFSET_M
+from app.calculators.pv_generator_calculator import (
+    DEFAULT_OFFSET_M,
+    DEFAULT_PV_SOURCE,
+    PV_SOURCES,
+)
 from app.jobs.service import create_job, mark_failed, mark_success, progress_cb, json_safe
 from app.jobs.enqueue import enqueue_or_503
 from app.services.building_analysis import (
@@ -317,13 +321,20 @@ async def assign_pv(
             "project_id": "...",
             "scenario_id": "...",
             "lod": 0,
-            "offset_m": 2.0
+            "offset_m": 2.0,
+            "pv_source": "cim_solar",
+            "pv_run_id": null
         }
 
     ``offset_m`` (optional, default 2.0) is the metric tolerance applied to
-    each building footprint before matching.  The PV polygons are digitised
-    from roofprints, which overhang the footprints, so a tolerance of zero
-    would miss them.
+    each building footprint before matching.
+
+    ``pv_source`` (optional, default ``cim_solar``) picks the polygon set in
+    ``cim_vector.pv``: ``cim_solar`` (a GRASS r.sun city run with tilt,
+    azimuth and clear-sky irradiation per polygon) or ``legacy_pv_wgs84``
+    (older polygons digitised from roofprints).  The two overlap, so one run
+    uses one set.  ``pv_run_id`` picks a cim_solar run; when omitted the
+    newest published run is used.  The response names both.
 
     Writes ``cim_wizard_building_properties.pv``, appends the scenario to
     ``pv.scenario_id`` and sets ``cim_wizard_project_scenario.pv_assigned``.
@@ -344,11 +355,21 @@ async def assign_pv(
     if offset_m < 0:
         raise HTTPException(status_code=400, detail="offset_m must be >= 0")
 
+    pv_source = request_data.get("pv_source") or DEFAULT_PV_SOURCE
+    pv_run_id = request_data.get("pv_run_id") or None
+    if pv_source not in PV_SOURCES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"pv_source must be one of {', '.join(PV_SOURCES)}",
+        )
+
     job = create_job(db, "assign_pv", project_id, scenario_id)
 
     if request_data.get("sync"):
         try:
-            result = run_assign_pv(db, project_id, scenario_id, int(lod), offset_m)
+            result = run_assign_pv(
+                db, project_id, scenario_id, int(lod), offset_m, pv_source, pv_run_id,
+            )
             mark_success(db, job.id, result)
             return result
         except Exception as e:
@@ -359,6 +380,7 @@ async def assign_pv(
     payload = enqueue_or_503(
         db, job, run_assign_pv_task,
         str(job.id), project_id, scenario_id, int(lod), offset_m,
+        pv_source, pv_run_id,
     )
     return JSONResponse(status_code=202, content=payload)
 
@@ -389,6 +411,18 @@ async def get_pv_with_building_info(
             pv.s,
             pv.index_righ,
             pv.id_pod,
+            pv.source,
+            pv.run_id,
+            pv.source_building_id,
+            pv.roof_type,
+            pv.area_m2,
+            pv.area_inclined_m2,
+            pv.tilt_deg,
+            pv.azimuth_deg,
+            pv.clearsky_kwh_m2_yr,
+            pv.clearsky_kwh_yr,
+            pv.clearsky_kwh_m2_month,
+            pv.clearsky_kwh_month,
             ST_AsGeoJSON(pv.pv_geometry)::text AS pv_geojson,
             b.z_value,
             bp.height                          AS building_height
@@ -429,6 +463,18 @@ async def get_pv_with_building_info(
                 "s":                r["s"],
                 "index_righ":       r["index_righ"],
                 "id_pod":           r["id_pod"],
+                "source":           r["source"],
+                "run_id":           r["run_id"],
+                "source_building_id": r["source_building_id"],
+                "roof_type":        r["roof_type"],
+                "area_m2":          r["area_m2"],
+                "area_inclined_m2": r["area_inclined_m2"],
+                "tilt_deg":         r["tilt_deg"],
+                "azimuth_deg":      r["azimuth_deg"],
+                "clearsky_kwh_m2_yr": r["clearsky_kwh_m2_yr"],
+                "clearsky_kwh_yr":  r["clearsky_kwh_yr"],
+                "clearsky_kwh_m2_month": list(r["clearsky_kwh_m2_month"] or []) or None,
+                "clearsky_kwh_month": list(r["clearsky_kwh_month"] or []) or None,
                 "building_height":  r["building_height"],
                 "z_value":          r["z_value"],
             },
