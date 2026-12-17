@@ -4,17 +4,28 @@ Focuses on physical building properties without demographic calculations
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Body, Query
-from fastapi.responses import JSONResponse
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse, Response
+from pathlib import Path
+import os
+import re
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from typing import Dict, Any, List
+from datetime import datetime, timezone
 import json as _json
+import threading
+import time
 
 from app.db.database import get_db
 from app.core.data_manager import CimWizardDataManager
 from app.core.pipeline_executor import CimWizardPipelineExecutor
 from app.core.normalizer import normalize_input, validate
-from app.calculators.pv_generator_calculator import DEFAULT_OFFSET_M
+from app.calculators.pv_generator_calculator import (
+    DEFAULT_OFFSET_M,
+    DEFAULT_PV_SOURCE,
+    PV_SOURCES,
+)
 from app.jobs.service import create_job, mark_failed, mark_success, progress_cb, json_safe
 from app.jobs.enqueue import enqueue_or_503
 from app.services.building_analysis import (
@@ -36,19 +47,46 @@ def get_pipeline_executor(db: Session):
     return executor, data_manager
 
 
+def _in_process(request_data: dict) -> bool:
+    """
+    Whether a heavy POST runs inside this request (True) or as a Celery job (False).
+
+    A ``"sync"`` field in the body decides. Without one, jobs are queued only when
+    ``CELERY_BROKER_URL`` is set (docker-compose.celery.yml); otherwise, as on
+    eclab3, everything runs in-process and the response carries the result.
+    """
+    if "sync" in request_data:
+        return bool(request_data["sync"])
+    return not os.getenv("CELERY_BROKER_URL")
+
+
+def _fail_job(db: Session, job_id, error: str) -> None:
+    """Record a failed in-process run without hiding the original error."""
+    try:
+        db.rollback()
+        mark_failed(db, job_id, error)
+    except Exception as e:
+        print(f"Could not mark job {job_id} failed: {e}")
+
+
 @router.post("/execute_building_analysis")
-async def execute_building_analysis(
+def execute_building_analysis(
     request_data: dict = Body(...),
     db: Session = Depends(get_db)
 ):
     """
-    Start the building analysis calculator chain.
+    Execute the building analysis calculator chain.
 
-    Default: enqueue a Celery job and return **202** with ``job_id``.
-    Poll ``GET /api/v1/jobs/{job_id}`` until ``status`` is ``success`` or ``failed``.
-    Do **not** retry this POST on timeout — each call creates a new project.
-
-    Pass ``"sync": true`` to run in-process (blocks this worker; for curl/debug).
+    Input:
+    - project_boundary: GeoJSON FeatureCollection or Feature with the project boundary
+    - project_name: Optional project name (default: "Building_Analysis")
+    - scenario_name: Optional scenario name (default: "baseline")
+    - save_to_db: Whether to save results to database (default: true)
+    - sync: Optional. true runs the chain in this request and returns the result;
+      false enqueues a Celery job and returns **202** with ``job_id`` (poll
+      ``GET /api/v1/jobs/{job_id}``). Default: queued when CELERY_BROKER_URL is
+      set, in-process otherwise. Do not retry a queued POST on timeout: each
+      call creates a new project.
     """
     try:
         request_data = normalize_input("project_scenario", request_data)
@@ -64,17 +102,17 @@ async def execute_building_analysis(
     scenario_id = ids["scenario_id"]
     job = create_job(db, "building_analysis", project_id, scenario_id)
 
-    if request_data.get("sync"):
+    if _in_process(request_data):
         try:
             result = run_building_analysis(
                 db, request_data, project_id, scenario_id,
                 on_progress=progress_cb(db, job.id),
             )
-            mark_success(db, job.id, job_summary(result))
-            return result
         except Exception as e:
-            mark_failed(db, job.id, str(e))
+            _fail_job(db, job.id, str(e))
             raise HTTPException(status_code=500, detail=str(e)) from e
+        mark_success(db, job.id, job_summary(result))
+        return result
 
     from app.tasks.heavy import run_building_analysis_task
     payload = enqueue_or_503(
@@ -85,7 +123,7 @@ async def execute_building_analysis(
 
 
 @router.get("/lod12_geojson")
-async def get_lod12_geojson(
+def get_lod12_geojson(
     project_id: str,
     scenario_id: str,
     db: Session = Depends(get_db),
@@ -212,7 +250,7 @@ async def get_lod12_geojson(
 # ── Grid generator endpoint ──────────────────────────────────────────
 
 @router.post("/assign_grid")
-async def assign_grid(
+def assign_grid(
     request_data: dict = Body(...),
     db: Session = Depends(get_db),
 ):
@@ -238,7 +276,7 @@ async def assign_grid(
 
 
 @router.get("/grid/{project_id}/{scenario_id}")
-async def get_grid_for_scenario(
+def get_grid_for_scenario(
     project_id: str,
     scenario_id: str,
     db: Session = Depends(get_db),
@@ -304,7 +342,7 @@ async def get_grid_for_scenario(
 # ── PV generator endpoint ────────────────────────────────────────────
 
 @router.post("/assign_pv")
-async def assign_pv(
+def assign_pv(
     request_data: dict = Body(...),
     db: Session = Depends(get_db),
 ):
@@ -317,13 +355,23 @@ async def assign_pv(
             "project_id": "...",
             "scenario_id": "...",
             "lod": 0,
-            "offset_m": 2.0
+            "offset_m": 2.0,
+            "pv_source": "cim_solar",
+            "pv_run_id": null
         }
 
     ``offset_m`` (optional, default 2.0) is the metric tolerance applied to
-    each building footprint before matching.  The PV polygons are digitised
-    from roofprints, which overhang the footprints, so a tolerance of zero
-    would miss them.
+    each building footprint before matching.
+
+    ``pv_source`` (optional, default ``cim_solar``) picks the polygon set in
+    ``cim_vector.pv``: ``cim_solar`` (a GRASS r.sun city run with tilt,
+    azimuth and clear-sky irradiation per polygon) or ``legacy_pv_wgs84``
+    (older polygons digitised from roofprints).  The two overlap, so one run
+    uses one set.  ``pv_run_id`` picks a cim_solar run; when omitted the
+    newest published run is used.  The response names both.
+
+    ``sync`` (optional): as in ``/execute_building_analysis``; when queued the
+    response is **202** with ``job_id``.
 
     Writes ``cim_wizard_building_properties.pv``, appends the scenario to
     ``pv.scenario_id`` and sets ``cim_wizard_project_scenario.pv_assigned``.
@@ -344,27 +392,38 @@ async def assign_pv(
     if offset_m < 0:
         raise HTTPException(status_code=400, detail="offset_m must be >= 0")
 
+    pv_source = request_data.get("pv_source") or DEFAULT_PV_SOURCE
+    pv_run_id = request_data.get("pv_run_id") or None
+    if pv_source not in PV_SOURCES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"pv_source must be one of {', '.join(PV_SOURCES)}",
+        )
+
     job = create_job(db, "assign_pv", project_id, scenario_id)
 
-    if request_data.get("sync"):
+    if _in_process(request_data):
         try:
-            result = run_assign_pv(db, project_id, scenario_id, int(lod), offset_m)
-            mark_success(db, job.id, result)
-            return result
+            result = run_assign_pv(
+                db, project_id, scenario_id, int(lod), offset_m, pv_source, pv_run_id,
+            )
         except Exception as e:
-            mark_failed(db, job.id, str(e))
+            _fail_job(db, job.id, str(e))
             raise HTTPException(status_code=500, detail=str(e)) from e
+        mark_success(db, job.id, result)
+        return result
 
     from app.tasks.heavy import run_assign_pv_task
     payload = enqueue_or_503(
         db, job, run_assign_pv_task,
         str(job.id), project_id, scenario_id, int(lod), offset_m,
+        pv_source, pv_run_id,
     )
     return JSONResponse(status_code=202, content=payload)
 
 
 @router.get("/pv_buildings/{project_id}/{scenario_id}")
-async def get_pv_with_building_info(
+def get_pv_with_building_info(
     project_id: str,
     scenario_id: str,
     lod: int = Query(0),
@@ -389,6 +448,18 @@ async def get_pv_with_building_info(
             pv.s,
             pv.index_righ,
             pv.id_pod,
+            pv.source,
+            pv.run_id,
+            pv.source_building_id,
+            pv.roof_type,
+            pv.area_m2,
+            pv.area_inclined_m2,
+            pv.tilt_deg,
+            pv.azimuth_deg,
+            pv.clearsky_kwh_m2_yr,
+            pv.clearsky_kwh_yr,
+            pv.clearsky_kwh_m2_month,
+            pv.clearsky_kwh_month,
             ST_AsGeoJSON(pv.pv_geometry)::text AS pv_geojson,
             b.z_value,
             bp.height                          AS building_height
@@ -429,6 +500,18 @@ async def get_pv_with_building_info(
                 "s":                r["s"],
                 "index_righ":       r["index_righ"],
                 "id_pod":           r["id_pod"],
+                "source":           r["source"],
+                "run_id":           r["run_id"],
+                "source_building_id": r["source_building_id"],
+                "roof_type":        r["roof_type"],
+                "area_m2":          r["area_m2"],
+                "area_inclined_m2": r["area_inclined_m2"],
+                "tilt_deg":         r["tilt_deg"],
+                "azimuth_deg":      r["azimuth_deg"],
+                "clearsky_kwh_m2_yr": r["clearsky_kwh_m2_yr"],
+                "clearsky_kwh_yr":  r["clearsky_kwh_yr"],
+                "clearsky_kwh_m2_month": list(r["clearsky_kwh_m2_month"] or []) or None,
+                "clearsky_kwh_month": list(r["clearsky_kwh_month"] or []) or None,
                 "building_height":  r["building_height"],
                 "z_value":          r["z_value"],
             },
@@ -446,8 +529,28 @@ async def get_pv_with_building_info(
 
 # ── CityDB / CityJSON endpoints ─────────────────────────────────────
 
+# One map_to_citydb per scenario at a time: two parallel runs cannot see each other's
+# uncommitted rows and would both insert every building. In-process state, which is
+# enough while uvicorn runs a single worker. scenario_id -> start time (epoch seconds)
+_citydb_jobs: Dict[str, float] = {}
+_citydb_jobs_lock = threading.Lock()
+
+
+@router.get("/map_to_citydb/status/{scenario_id}")
+def map_to_citydb_status(scenario_id: str):
+    """Whether a map_to_citydb run is in progress for this scenario (this process)."""
+    with _citydb_jobs_lock:
+        started = _citydb_jobs.get(scenario_id)
+    return {
+        "scenario_id": scenario_id,
+        "running": started is not None,
+        "started_at": datetime.fromtimestamp(started, timezone.utc).isoformat() if started else None,
+        "elapsed_s": round(time.time() - started, 1) if started else None,
+    }
+
+
 @router.post("/map_to_citydb")
-async def map_to_citydb(
+def map_to_citydb(
     request_data: dict = Body(...),
     db: Session = Depends(get_db),
 ):
@@ -477,6 +580,12 @@ async def map_to_citydb(
     existing citydb rows for each building and write them again.  Needed to
     refresh buildings that are already mapped, since they are otherwise
     skipped.
+
+    ``sync`` (optional): as in ``/execute_building_analysis``; when queued the
+    response is **202** with ``job_id``.  An in-process run holds a
+    per-scenario lock (409 while it runs) and prepares the CityJSON afterwards;
+    a queued run relies on the single-slot worker and only clears the saved
+    CityJSON.
     """
     project_id = request_data.get("project_id")
     scenario_id = request_data.get("scenario_id")
@@ -497,31 +606,171 @@ async def map_to_citydb(
             detail=f"lod12_method must be one of {valid_methods}",
         )
 
-    job = create_job(db, "map_to_citydb", project_id, scenario_id)
+    in_process = _in_process(request_data)
+    with _citydb_jobs_lock:
+        started = _citydb_jobs.get(scenario_id)
+        if started is not None:
+            raise HTTPException(
+                status_code=409,
+                detail=f"map_to_citydb is already running for this scenario "
+                       f"(started {round(time.time() - started)} s ago)",
+            )
+        if in_process:
+            _citydb_jobs[scenario_id] = time.time()
 
-    if request_data.get("sync"):
+    if not in_process:
+        # the worker clears the saved CityJSON again when the mapping ends
+        _invalidate_cityjson_cache(scenario_id)
+        job = create_job(db, "map_to_citydb", project_id, scenario_id)
+        from app.tasks.heavy import run_map_to_citydb_task
+        payload = enqueue_or_503(
+            db, job, run_map_to_citydb_task,
+            str(job.id), project_id, scenario_id, lod12_method,
+            bool(force_lod12), bool(force_remap),
+        )
+        return JSONResponse(status_code=202, content=payload)
+
+    _invalidate_cityjson_cache(scenario_id)
+    try:
+        job = create_job(db, "map_to_citydb", project_id, scenario_id)
         try:
             result = run_map_to_citydb(
                 db, project_id, scenario_id, lod12_method,
                 force_lod12=force_lod12, force_remap=force_remap,
             )
-            mark_success(db, job.id, result)
-            return result
         except Exception as e:
-            mark_failed(db, job.id, str(e))
-            raise HTTPException(status_code=500, detail=f"CityDB mapping failed: {e}") from e
+            _fail_job(db, job.id, str(e))
+            raise HTTPException(status_code=500, detail=f"CityDB mapping failed: {e}")
+        mark_success(db, job.id, result)
+    finally:
+        with _citydb_jobs_lock:
+            _citydb_jobs.pop(scenario_id, None)
+        _invalidate_cityjson_cache(scenario_id)
 
-    from app.tasks.heavy import run_map_to_citydb_task
-    payload = enqueue_or_503(
-        db, job, run_map_to_citydb_task,
-        str(job.id), project_id, scenario_id, lod12_method,
-        bool(force_lod12), bool(force_remap),
-    )
-    return JSONResponse(status_code=202, content=payload)
+    # The mapping is committed: build the CityJSON now, in the background, so the first
+    # person to open the LoD1.2 view does not wait for it (minutes for a whole city).
+    _start_cityjson_prewarm(scenario_id)
+    return result
+
+
+# Generated CityJSON, saved on the first export and served from disk until the scenario
+# is mapped again: map_to_citydb is the only writer of the citydb tables, and it
+# invalidates the copy when it starts and when it ends. cache/ (/app/cache) is the
+# persistent host volume. The version counter keeps an export that overlapped a
+# mapping run from saving a stale copy.
+_CITYJSON_CACHE_DIR = Path("cache") / "cityjson"
+_cityjson_versions: Dict[str, int] = {}
+
+
+def _cityjson_cache_path(citymodel_id: str) -> Path:
+    return _CITYJSON_CACHE_DIR / (re.sub(r"[^A-Za-z0-9_-]", "_", citymodel_id) + ".json")
+
+
+def _invalidate_cityjson_cache(citymodel_id: str) -> None:
+    with _citydb_jobs_lock:
+        _cityjson_versions[citymodel_id] = _cityjson_versions.get(citymodel_id, 0) + 1
+        _cityjson_cache_path(citymodel_id).unlink(missing_ok=True)
+
+
+def _save_cityjson_cache(citymodel_id: str, version: int, body: bytes) -> None:
+    try:
+        _CITYJSON_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        path = _cityjson_cache_path(citymodel_id)
+        tmp = path.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
+        tmp.write_bytes(body)
+        with _citydb_jobs_lock:
+            current = (_cityjson_versions.get(citymodel_id, 0) == version
+                       and citymodel_id not in _citydb_jobs)
+            if current:
+                tmp.replace(path)
+        if not current:
+            tmp.unlink(missing_ok=True)
+    except OSError as e:
+        print(f"CityJSON cache not written for {citymodel_id}: {e}")
+    _enforce_cityjson_cache_limits(force=True)
+
+
+# Storage limits for the saved copies: a copy not opened for CITYJSON_CACHE_MAX_AGE_DAYS
+# is deleted, and while all copies together exceed CITYJSON_CACHE_MAX_GB the least
+# recently used are deleted. A deleted copy is rebuilt on its next request.
+_CITYJSON_CACHE_MAX_AGE_S = float(os.getenv("CITYJSON_CACHE_MAX_AGE_DAYS", "7")) * 86400
+_CITYJSON_CACHE_MAX_BYTES = float(os.getenv("CITYJSON_CACHE_MAX_GB", "5")) * 1e9
+_cityjson_last_cleanup = 0.0
+
+
+def _enforce_cityjson_cache_limits(force: bool = False) -> None:
+    """Apply the limits; without force at most once an hour. mtime = last saved or served."""
+    global _cityjson_last_cleanup
+    now = time.time()
+    if not force and now - _cityjson_last_cleanup < 3600:
+        return
+    _cityjson_last_cleanup = now
+    files = []
+    for path in _CITYJSON_CACHE_DIR.glob("*.json"):
+        try:
+            st = path.stat()
+            files.append((st.st_mtime, st.st_size, path))
+        except FileNotFoundError:
+            continue
+    files.sort()  # least recently used first
+    total = sum(size for _, size, _ in files)
+    for i, (mtime, size, path) in enumerate(files):
+        newest = i == len(files) - 1  # the size limit never removes the copy just saved/used
+        if now - mtime > _CITYJSON_CACHE_MAX_AGE_S or (total > _CITYJSON_CACHE_MAX_BYTES and not newest):
+            path.unlink(missing_ok=True)
+            total -= size
+            print(f"CityJSON cache: removed {path.name} ({size / 1e6:.1f} MB, unused {(now - mtime) / 86400:.1f} days)")
+
+
+# Background preparation after map_to_citydb. One at a time: building a whole-city
+# document needs ~6 GB of memory. A request for a document being prepared waits for it
+# instead of building it a second time.
+_CITYJSON_PREWARM_WAIT_S = 1700
+_cityjson_prewarm_lock = threading.Lock()
+_cityjson_prewarming: Dict[str, threading.Event] = {}
+
+
+def _start_cityjson_prewarm(citymodel_id: str) -> None:
+    with _citydb_jobs_lock:
+        if citymodel_id in _cityjson_prewarming:
+            return
+        _cityjson_prewarming[citymodel_id] = threading.Event()
+    threading.Thread(target=_prewarm_cityjson, args=(citymodel_id,), daemon=True).start()
+
+
+def _prewarm_cityjson(citymodel_id: str) -> None:
+    from app.db.database import SessionLocal
+    from app.calculators.citydb_mapper_calculator import CitydbMapperCalculator
+    try:
+        with _cityjson_prewarm_lock:
+            with _citydb_jobs_lock:
+                version = _cityjson_versions.get(citymodel_id, 0)
+                if citymodel_id in _citydb_jobs:
+                    return
+            if _cityjson_cache_path(citymodel_id).exists():
+                return
+            started = time.time()
+            db = SessionLocal()
+            try:
+                executor, _ = get_pipeline_executor(db)
+                cityjson = CitydbMapperCalculator(executor).generate_cityjson_from_citydb(citymodel_id)
+                if cityjson and cityjson.get("CityObjects"):
+                    body = JSONResponse(content=jsonable_encoder(cityjson)).body
+                    _save_cityjson_cache(citymodel_id, version, body)
+                    print(f"CityJSON prepared for {citymodel_id}: {len(body) / 1e6:.1f} MB in {time.time() - started:.0f} s")
+            finally:
+                db.close()
+    except Exception as e:
+        print(f"CityJSON preparation failed for {citymodel_id}: {e}")
+    finally:
+        with _citydb_jobs_lock:
+            event = _cityjson_prewarming.pop(citymodel_id, None)
+        if event:
+            event.set()
 
 
 @router.get("/cityjson/{citymodel_id}")
-async def get_cityjson(
+def get_cityjson(
     citymodel_id: str,
     db: Session = Depends(get_db),
 ):
@@ -534,6 +783,27 @@ async def get_cityjson(
 
     Requires ``/map_to_citydb`` to have been called first.
     """
+    with _citydb_jobs_lock:
+        preparing = _cityjson_prewarming.get(citymodel_id)
+    if preparing:
+        preparing.wait(timeout=_CITYJSON_PREWARM_WAIT_S)
+    _enforce_cityjson_cache_limits()
+
+    path = _cityjson_cache_path(citymodel_id)
+    with _citydb_jobs_lock:
+        version = _cityjson_versions.get(citymodel_id, 0)
+        mapping_running = citymodel_id in _citydb_jobs
+    if not mapping_running:
+        try:
+            body = path.read_bytes()
+            try:
+                os.utime(path)  # mark as recently used for the storage limits
+            except OSError:
+                pass
+            return Response(content=body, media_type="application/json")
+        except FileNotFoundError:
+            pass
+
     executor, _ = get_pipeline_executor(db)
     from app.calculators.citydb_mapper_calculator import CitydbMapperCalculator
 
@@ -551,4 +821,8 @@ async def get_cityjson(
             detail="CityModel exists but has no mapped buildings",
         )
 
-    return cityjson
+    # Same bytes FastAPI would send for a returned dict
+    body = JSONResponse(content=jsonable_encoder(cityjson)).body
+    if not mapping_running:
+        _save_cityjson_cache(citymodel_id, version, body)
+    return Response(content=body, media_type="application/json")

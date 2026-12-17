@@ -30,7 +30,7 @@ def _dm(db: Session) -> CimWizardDataManager:
 # ── Project / Scenario endpoints ──────────────────────────────────────
 
 @router.get("/projects")
-async def get_all_projects(
+def get_all_projects(
     limit: int = Query(100, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
@@ -43,7 +43,7 @@ async def get_all_projects(
 
 
 @router.get("/dashboard")
-async def project_dashboard(db: Session = Depends(get_db)):
+def project_dashboard(db: Session = Depends(get_db)):
     """Get project dashboard with summary statistics"""
     try:
         return _dm(db).get_dashboard()
@@ -52,7 +52,7 @@ async def project_dashboard(db: Session = Depends(get_db)):
 
 
 @router.get("/pscenarios/{project_id}")
-async def get_project_scenarios(
+def get_project_scenarios(
     project_id: str,
     db: Session = Depends(get_db),
 ):
@@ -70,7 +70,7 @@ async def get_project_scenarios(
 
 
 @router.post("/projects/{project_id}/scenarios")
-async def create_scenario(
+def create_scenario(
     project_id: str,
     request_body: Dict[str, Any] = Body(...),
     db: Session = Depends(get_db),
@@ -103,7 +103,7 @@ async def create_scenario(
 
 
 @router.put("/projects/{project_id}/scenarios/{scenario_id}/clear-grid")
-async def clear_project_scenario_grid(
+def clear_project_scenario_grid(
     project_id: str,
     scenario_id: str,
     db: Session = Depends(get_db),
@@ -132,7 +132,7 @@ async def clear_project_scenario_grid(
 
 
 @router.get("/project_scenario_details/{project_id}/{scenario_id}")
-async def get_project_scenario_details(
+def get_project_scenario_details(
     project_id: str,
     scenario_id: str,
     db: Session = Depends(get_db),
@@ -153,7 +153,7 @@ async def get_project_scenario_details(
 # ── Building geometry endpoints ───────────────────────────────────────
 
 @router.get("/bgeo/{building_id}")
-async def get_building_geometry(
+def get_building_geometry(
     building_id: str,
     lod: Optional[int] = Query(0),
     db: Session = Depends(get_db),
@@ -172,7 +172,7 @@ async def get_building_geometry(
 
 
 @router.get("/get_buildings_geojson/{project_id}/{scenario_id}")
-async def get_buildings_geojson(
+def get_buildings_geojson(
     project_id: str,
     scenario_id: str,
     lod: Optional[int] = Query(0),
@@ -189,7 +189,7 @@ async def get_buildings_geojson(
 
 
 @router.get("/get_trees_geojson/{scenario_id}")
-async def get_trees_geojson(
+def get_trees_geojson(
     scenario_id: str,
     db: Session = Depends(get_db),
 ):
@@ -210,7 +210,7 @@ async def get_trees_geojson(
 # ── Building properties endpoints ─────────────────────────────────────
 
 @router.get("/buildingproperties/{project_id}/{scenario_id}")
-async def query_building_properties(
+def query_building_properties(
     project_id: str,
     scenario_id: str,
     building_id: Optional[str] = Query(None),
@@ -241,7 +241,7 @@ _BP_EDITABLE_FIELDS = {
 
 
 @router.put("/projects/{project_id}/scenarios/{scenario_id}/buildingproperties")
-async def upsert_building_properties(
+def upsert_building_properties(
     project_id: str,
     scenario_id: str,
     request_body: Dict[str, Any] = Body(...),
@@ -333,7 +333,7 @@ async def upsert_building_properties(
 # ── Spatial query endpoints ───────────────────────────────────────────
 
 @router.get("/building_id_fetcher")
-async def building_id_fetcher(
+def building_id_fetcher(
     lat: float = Query(..., description="Latitude"),
     lng: float = Query(..., description="Longitude"),
     db: Session = Depends(get_db),
@@ -346,7 +346,7 @@ async def building_id_fetcher(
 
 
 @router.get("/building_id_fetcher_buffer")
-async def building_id_fetcher_buffer(
+def building_id_fetcher_buffer(
     lat: float = Query(..., description="Latitude"),
     lng: float = Query(..., description="Longitude"),
     buffer_m: float = Query(10, description="Buffer in meters"),
@@ -365,7 +365,7 @@ async def building_id_fetcher_buffer(
 # ── Delete endpoints ──────────────────────────────────────────────────
 
 @router.delete("/delete")
-async def delete_project_data(
+def delete_project_data(
     project_id: str = Query(..., description="Project ID (required)"),
     scenario_id: Optional[str] = Query(None, description="Scenario ID (optional)"),
     building_id: Optional[str] = Query(None, description="Building ID (optional)"),
@@ -406,13 +406,13 @@ async def delete_project_data(
 # ── Schema discovery endpoints ────────────────────────────────────────
 
 @router.get("/schema")
-async def get_normalization_schema():
+def get_normalization_schema():
     """Return the full normalization schema for all entities."""
     return get_client_schema()
 
 
 @router.get("/schema/{entity_name}")
-async def get_entity_normalization_schema(entity_name: str):
+def get_entity_normalization_schema(entity_name: str):
     """Return the normalization schema for a single entity."""
     schema = get_entity_schema(entity_name)
     if schema is None:
@@ -430,6 +430,6 @@ async def get_entity_normalization_schema(entity_name: str):
 
 
 @router.get("/health")
-async def vector_health():
+def vector_health():
     """Health check for vector gateway routes"""
     return {"status": "healthy", "service": "vector_gateway"}

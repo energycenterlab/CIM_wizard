@@ -7,13 +7,15 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 import os
+import threading
 
 from app.api import vector_routes, pipeline_routes, census_routes, raster_routes, complete_chain_route, building_analysis_route, network_routes, cim_wizard_views, citydb_route, jobs_route
 from app.models import jobs as _jobs_model  # noqa: F401 — register Job on Base.metadata
 from app.db.database import engine, Base
-from app.db.database import create_all_schemas
+from app.db.database import create_all_schemas, ensure_citydb_indexes
 from app.core.settings import settings
 from app.core.config_sync import run_config_sync
+from app.core.normalizer import get_config as get_normalizer_config
 
 
 @asynccontextmanager
@@ -24,6 +26,10 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     print("Database schemas created successfully")
 
+    # 3DCityDB lookup indexes: the first build on a large citydb schema takes a while,
+    # so it runs in the background and the API starts serving right away
+    threading.Thread(target=ensure_citydb_indexes, daemon=True).start()
+
     # Config-driven sync: add missing DB columns, update normalizer
     print("Running configuration sync...")
     sync_result = run_config_sync(engine)
@@ -33,6 +39,10 @@ async def lifespan(app: FastAPI):
         print(f"  Normalizer fields added: {sync_result['normalizer_fields_added']}")
     print(f"  Features registered: {sync_result['feature_count']}")
     print("Configuration sync complete")
+
+    # Warm the normalizer cache before serving: sync routes run in a threadpool,
+    # so the lazy first load must not race between concurrent requests
+    get_normalizer_config()
 
     yield
     # Shutdown
@@ -155,7 +165,7 @@ async def root():
 
 
 @app.get("/health")
-async def health():
+def health():
     redis_status = "not_configured"
     broker = os.getenv("CELERY_BROKER_URL")
     if broker:

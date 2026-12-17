@@ -1,0 +1,58 @@
+# Celery job queue for the backend-only deployment (opt-in override).
+#
+#   docker compose -f docker-compose.backend-only.yml -f docker-compose.celery.yml up -d --build
+#
+# Without this file the backend runs every route in-process (what eclab3 runs).
+# With it, CELERY_BROKER_URL is set, so execute_building_analysis, assign_pv and
+# map_to_citydb enqueue a job on the "heavy" queue and return 202 + job_id
+# (poll /api/v1/jobs/{job_id}); a request body with "sync": true still runs in-process.
+#
+# Caveat: the map_to_citydb per-scenario lock and the CityJSON prewarm state in
+# building_analysis_route.py live in one uvicorn process. With --workers 4 they no
+# longer cover every worker; the on-disk CityJSON copy in /app/cache is shared.
+
+x-celery-env: &celery-env
+  DATABASE_URL: postgresql://cim_wizard_user:cim_wizard_password@cim-integrateddb:5432/cim_wizard_integrated
+  CELERY_BROKER_URL: redis://cim-redis:6379/0
+  CELERY_RESULT_BACKEND: redis://cim-redis:6379/1
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: cim-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - cim_redis_data:/data
+    networks:
+      - cim-database_default
+
+  backend:
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001", "--workers", "4"]
+    environment:
+      <<: *celery-env
+    depends_on:
+      - redis
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: cim-backend:latest
+    container_name: cim-worker
+    restart: unless-stopped
+    command: ["celery", "-A", "app.celery_app:celery", "worker", "-Q", "heavy", "-c", "1", "-l", "info"]
+    environment:
+      <<: *celery-env
+    # same cache as the backend: osmnx responses and the CityJSON copies that
+    # map_to_citydb invalidates when it runs in the worker
+    volumes:
+      - ../osmnx_cache:/app/cache
+    depends_on:
+      - redis
+      - backend
+    networks:
+      - cim-database_default
+
+volumes:
+  cim_redis_data:

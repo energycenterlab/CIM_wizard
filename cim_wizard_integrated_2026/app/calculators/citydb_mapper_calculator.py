@@ -17,7 +17,7 @@ import json as _json
 import logging
 from typing import Any, Dict, List, Optional, Tuple
 
-from sqlalchemy import and_, func
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 from geoalchemy2.functions import ST_GeomFromGeoJSON, ST_SetSRID, ST_AsGeoJSON
 
@@ -39,6 +39,9 @@ from app.models.citydb import (
 )
 
 logger = logging.getLogger(__name__)
+
+# Buildings / ids per batched query in the CityJSON export
+_EXPORT_CHUNK = 2000
 
 # Italian TABULA residential U-values (W/m2K) by construction period
 TABULA_U_VALUES: Dict[str, Dict[str, float]] = {
@@ -511,6 +514,108 @@ class CitydbMapperCalculator(BaseCalculator):
         return root.id
 
     @staticmethod
+    def _load_generic_attribs(session, cityobject_ids: List[int]) -> Dict[int, list]:
+        """Generic attributes of many city objects, grouped per object, in index order."""
+        ga = CityObjectGenericAttrib
+        out: Dict[int, list] = {}
+        for start in range(0, len(cityobject_ids), _EXPORT_CHUNK):
+            rows = session.execute(
+                select(ga.cityobject_id, ga.attrname, ga.datatype,
+                       ga.strval, ga.realval, ga.intval)
+                .where(ga.cityobject_id.in_(cityobject_ids[start:start + _EXPORT_CHUNK]))
+                .order_by(ga.cityobject_id, ga.attrname, ga.id)
+            ).all()
+            for row in rows:
+                out.setdefault(row.cityobject_id, []).append(row)
+        return out
+
+    @staticmethod
+    def _load_surfaces(session, building_ids: List[int]) -> Dict[int, list]:
+        """Thematic surfaces (+ GeoJSON geometry) of many buildings, grouped per building."""
+        out: Dict[int, list] = {}
+        for start in range(0, len(building_ids), _EXPORT_CHUNK):
+            rows = session.execute(
+                select(ThematicSurface.id, ThematicSurface.objectclass_id,
+                       ThematicSurface.building_id,
+                       func.ST_AsGeoJSON(SurfaceGeometry.geometry).label("geojson"))
+                .join(CityObject, ThematicSurface.id == CityObject.id)
+                .outerjoin(
+                    SurfaceGeometry,
+                    and_(
+                        SurfaceGeometry.cityobject_id == ThematicSurface.id,
+                        SurfaceGeometry.geometry.isnot(None),
+                    ),
+                )
+                .where(ThematicSurface.building_id.in_(building_ids[start:start + _EXPORT_CHUNK]))
+                .order_by(ThematicSurface.building_id, ThematicSurface.id, SurfaceGeometry.id)
+            ).all()
+            for row in rows:
+                out.setdefault(row.building_id, []).append(row)
+        return out
+
+    @staticmethod
+    def _load_u_values(session, surface_ids: List[int]) -> Dict[int, Optional[float]]:
+        """u_value_w_m2k of many surfaces: the first row per surface, as .first() gave."""
+        ga = CityObjectGenericAttrib
+        out: Dict[int, Optional[float]] = {}
+        for start in range(0, len(surface_ids), _EXPORT_CHUNK):
+            rows = session.execute(
+                select(ga.cityobject_id, ga.realval)
+                .where(ga.cityobject_id.in_(surface_ids[start:start + _EXPORT_CHUNK]),
+                       ga.attrname == "u_value_w_m2k")
+                .order_by(ga.cityobject_id, ga.id)
+            ).all()
+            for row in rows:
+                if row.cityobject_id not in out:
+                    out[row.cityobject_id] = row.realval
+        return out
+
+    @classmethod
+    def _read_zones_from_ade_batch(cls, session, building_co_ids: List[int]) -> Dict[int, List[dict]]:
+        """_read_zones_from_ade for many buildings at once (same zone dicts and order)."""
+        part = Ng2BuildingPartition
+        parts_by_building: Dict[int, list] = {}
+        for start in range(0, len(building_co_ids), _EXPORT_CHUNK):
+            rows = session.execute(
+                select(part.building_id, part.id, part.type, part.is_heated,
+                       part.is_cooled, CityObject.name)
+                .join(CityObject, part.id == CityObject.id)
+                .where(part.building_id.in_(building_co_ids[start:start + _EXPORT_CHUNK]))
+                .order_by(part.building_id, part.id)
+            ).all()
+            for row in rows:
+                parts_by_building.setdefault(row.building_id, []).append(row)
+
+        zone_ids = [row.id for rows in parts_by_building.values() for row in rows]
+        attrs_by_zone: Dict[int, Dict[str, Any]] = {}
+        for zone_id, gas in cls._load_generic_attribs(session, zone_ids).items():
+            for ga in gas:
+                attrs_by_zone.setdefault(zone_id, {})[ga.attrname] = _ga_typed_value(ga)
+
+        out: Dict[int, List[dict]] = {}
+        for building_id, rows in parts_by_building.items():
+            zones: List[dict] = []
+            for row in rows:
+                attrs = attrs_by_zone.get(row.id, {})
+                zones.append({
+                    "zone_id": row.name,
+                    "usage": row.type,
+                    "volume_m3": _safe_float(attrs.get("volume")),
+                    "floor_area_m2": _safe_float(attrs.get("floorArea")),
+                    "is_heated": bool(row.is_heated),
+                    "is_cooled": bool(row.is_cooled),
+                    "storey_index": _safe_int(attrs.get("storeyIndex")),
+                    "apartment_index": _safe_int(attrs.get("apartmentIndex")),
+                    "z_min": _safe_float(attrs.get("zMin")),
+                    "z_max": _safe_float(attrs.get("zMax")),
+                })
+            zones.sort(
+                key=lambda z: (z.get("storey_index") or 0, z.get("apartment_index") or 0)
+            )
+            out[building_id] = zones
+        return out
+
+    @staticmethod
     def _read_zones_from_ade(session, building_co_id: int) -> List[dict]:
         """Rebuild zone dicts from ng2_building_partition + generic attribs."""
         rows = (
@@ -904,150 +1009,148 @@ class CitydbMapperCalculator(BaseCalculator):
 
         builder = _CityJSONBuilder()
 
-        for co, cb in building_rows:
-            bid = co.gmlid
-
-            gen_attrs = (
-                session.query(CityObjectGenericAttrib)
-                .filter(CityObjectGenericAttrib.cityobject_id == co.id)
-                .all()
+        # Batched reads per chunk of buildings: the loop used to query the database per
+        # building, per surface and per zone (~200k queries for 1,000 buildings with
+        # thermal zones). Row order matches the former per-building index lookups.
+        for start in range(0, len(building_rows), _EXPORT_CHUNK):
+            chunk = building_rows[start:start + _EXPORT_CHUNK]
+            co_ids = [co.id for co, _ in chunk]
+            gen_attrs_by_co = self._load_generic_attribs(session, co_ids)
+            surfaces_by_building = self._load_surfaces(session, co_ids)
+            u_values = self._load_u_values(
+                session, [row.id for rows in surfaces_by_building.values() for row in rows]
             )
+            multi_zone_ids = []
+            for co, _ in chunk:
+                tz_count = {ga.attrname: _ga_typed_value(ga) for ga in gen_attrs_by_co.get(co.id, [])}.get("thermalZone_count")
+                if tz_count is not None and int(tz_count) > 1:
+                    multi_zone_ids.append(co.id)
+            zones_by_building = self._read_zones_from_ade_batch(session, multi_zone_ids)
 
-            attrs: Dict[str, Any] = {}
-            if co.name:
-                attrs["name"] = co.name
-            if cb.measured_height is not None:
-                attrs["measuredHeight"] = round(cb.measured_height, 2)
-            if cb.storeys_above_ground is not None:
-                attrs["storeysAboveGround"] = int(cb.storeys_above_ground)
-
-            ga_map = {ga.attrname: _ga_typed_value(ga) for ga in gen_attrs}
-            tz_count = ga_map.get("thermalZone_count")
-            multi_zone = tz_count is not None and int(tz_count) > 1
-
-            reconstructed_zones: List[dict] = []
-            if multi_zone:
-                # Prefer the Energy ADE partitions; fall back to the legacy
-                # ``tz:*`` generic attributes for scenarios mapped before
-                # zones were stored natively.
-                reconstructed_zones = self._read_zones_from_ade(session, co.id)
-                if not reconstructed_zones:
-                    reconstructed_zones = _reconstruct_zones_from_ga(ga_map)
-            else:
-                tz_attrs: Dict[str, Any] = {"isCooled": False, "isHeated": True}
-                for ga in gen_attrs:
-                    val = _ga_typed_value(ga)
-                    if val is None:
-                        continue
-                    if ga.attrname == "thermalZone_volume_m3":
-                        tz_attrs["volume"] = round(float(val), 2)
-                        attrs["volume"] = round(float(val), 2)
-                    elif ga.attrname == "thermalZone_floorArea_m2":
-                        tz_attrs["floorArea"] = round(float(val), 2)
-                        attrs["footprintArea"] = round(float(val), 2)
-                    elif ga.attrname == "thermalZone_numberOfFloors":
-                        tz_attrs["numberOfFloors"] = int(val)
-                    elif ga.attrname == "energySystem_envelopeEfficiency":
-                        tz_attrs["envelopeEfficiency"] = val
-                    elif ga.attrname == "energySystem_fmuFile":
-                        tz_attrs["energySystemModel"] = val
-
-            surface_rows = (
-                session.query(
-                    ThematicSurface,
-                    CityObject,
-                    func.ST_AsGeoJSON(SurfaceGeometry.geometry).label("geojson"),
+            for co, cb in chunk:
+                self._add_building_to_cityjson(
+                    builder, co, cb,
+                    gen_attrs_by_co.get(co.id, []),
+                    surfaces_by_building.get(co.id, []),
+                    u_values,
+                    zones_by_building.get(co.id, []),
                 )
-                .join(CityObject, ThematicSurface.id == CityObject.id)
-                .outerjoin(
-                    SurfaceGeometry,
-                    and_(
-                        SurfaceGeometry.cityobject_id == ThematicSurface.id,
-                        SurfaceGeometry.geometry.isnot(None),
-                    ),
-                )
-                .filter(ThematicSurface.building_id == co.id)
-                .all()
-            )
-
-            boundaries: List[List[List[int]]] = []
-            sem_surfaces: List[dict] = []
-            sem_values: List[Optional[int]] = []
-            ground_ring: Optional[list] = None
-
-            for ts, ts_co, geojson_str in surface_rows:
-                if not geojson_str:
-                    continue
-
-                geojson = _json.loads(geojson_str)
-                sem_type = _OC_SEM_TYPE.get(ts.objectclass_id, "GenericSurface")
-
-                if ts.objectclass_id in (OC_GROUND_SURFACE, OC_ROOF_SURFACE):
-                    rings = geojson.get("coordinates") or []
-                    if rings and len(rings[0]) >= 4 and (
-                        ground_ring is None
-                        or ts.objectclass_id == OC_GROUND_SURFACE
-                    ):
-                        ground_ring = rings[0]
-
-                u_attr = (
-                    session.query(CityObjectGenericAttrib)
-                    .filter(
-                        CityObjectGenericAttrib.cityobject_id == ts.id,
-                        CityObjectGenericAttrib.attrname == "u_value_w_m2k",
-                    )
-                    .first()
-                )
-
-                sem_entry: Dict[str, Any] = {"type": sem_type}
-                if u_attr and u_attr.realval is not None:
-                    sem_entry["u_value"] = u_attr.realval
-
-                for ring in geojson.get("coordinates", []):
-                    indices = builder._ring_to_indices(ring)
-                    boundaries.append([indices])
-                    sem_surfaces.append(sem_entry)
-                    sem_values.append(len(sem_surfaces) - 1)
-
-            geometry: list = []
-            if boundaries:
-                geom_entry: Dict[str, Any] = {
-                    "type": "Solid",
-                    "lod": "1.2",
-                    "boundaries": [boundaries],
-                }
-                if sem_surfaces:
-                    geom_entry["semantics"] = {
-                        "surfaces": sem_surfaces,
-                        "values": [sem_values],
-                    }
-                geometry.append(geom_entry)
-
-            if multi_zone and reconstructed_zones:
-                children = [f"{bid}-{rz['zone_id']}" for rz in reconstructed_zones]
-                builder._city_objects[bid] = {
-                    "type": "Building",
-                    "attributes": {k: v for k, v in attrs.items() if v is not None},
-                    "geometry": geometry,
-                    "children": children,
-                }
-                builder.add_thermal_zones(
-                    bid, reconstructed_zones, footprint_ring=ground_ring,
-                )
-            else:
-                builder._city_objects[bid] = {
-                    "type": "Building",
-                    "attributes": {k: v for k, v in attrs.items() if v is not None},
-                    "geometry": geometry,
-                    "children": [f"{bid}-z1"],
-                }
-                builder._city_objects[f"{bid}-z1"] = {
-                    "type": "+Energy-ThermalZone",
-                    "attributes": {k: v for k, v in tz_attrs.items() if v is not None},
-                    "parents": [bid],
-                }
 
         return builder.build(citymodel_id)
+
+    def _add_building_to_cityjson(
+        self, builder, co, cb, gen_attrs, surface_rows, u_values, ade_zones,
+    ) -> None:
+        """One building of generate_cityjson_from_citydb, from pre-loaded rows."""
+        bid = co.gmlid
+
+        attrs: Dict[str, Any] = {}
+        if co.name:
+            attrs["name"] = co.name
+        if cb.measured_height is not None:
+            attrs["measuredHeight"] = round(cb.measured_height, 2)
+        if cb.storeys_above_ground is not None:
+            attrs["storeysAboveGround"] = int(cb.storeys_above_ground)
+
+        ga_map = {ga.attrname: _ga_typed_value(ga) for ga in gen_attrs}
+        tz_count = ga_map.get("thermalZone_count")
+        multi_zone = tz_count is not None and int(tz_count) > 1
+
+        reconstructed_zones: List[dict] = []
+        if multi_zone:
+            # Prefer the Energy ADE partitions; fall back to the legacy
+            # ``tz:*`` generic attributes for scenarios mapped before
+            # zones were stored natively.
+            reconstructed_zones = ade_zones
+            if not reconstructed_zones:
+                reconstructed_zones = _reconstruct_zones_from_ga(ga_map)
+        else:
+            tz_attrs: Dict[str, Any] = {"isCooled": False, "isHeated": True}
+            for ga in gen_attrs:
+                val = _ga_typed_value(ga)
+                if val is None:
+                    continue
+                if ga.attrname == "thermalZone_volume_m3":
+                    tz_attrs["volume"] = round(float(val), 2)
+                    attrs["volume"] = round(float(val), 2)
+                elif ga.attrname == "thermalZone_floorArea_m2":
+                    tz_attrs["floorArea"] = round(float(val), 2)
+                    attrs["footprintArea"] = round(float(val), 2)
+                elif ga.attrname == "thermalZone_numberOfFloors":
+                    tz_attrs["numberOfFloors"] = int(val)
+                elif ga.attrname == "energySystem_envelopeEfficiency":
+                    tz_attrs["envelopeEfficiency"] = val
+                elif ga.attrname == "energySystem_fmuFile":
+                    tz_attrs["energySystemModel"] = val
+
+        boundaries: List[List[List[int]]] = []
+        sem_surfaces: List[dict] = []
+        sem_values: List[Optional[int]] = []
+        ground_ring: Optional[list] = None
+
+        for ts in surface_rows:
+            geojson_str = ts.geojson
+            if not geojson_str:
+                continue
+
+            geojson = _json.loads(geojson_str)
+            sem_type = _OC_SEM_TYPE.get(ts.objectclass_id, "GenericSurface")
+
+            if ts.objectclass_id in (OC_GROUND_SURFACE, OC_ROOF_SURFACE):
+                rings = geojson.get("coordinates") or []
+                if rings and len(rings[0]) >= 4 and (
+                    ground_ring is None
+                    or ts.objectclass_id == OC_GROUND_SURFACE
+                ):
+                    ground_ring = rings[0]
+
+            sem_entry: Dict[str, Any] = {"type": sem_type}
+            if u_values.get(ts.id) is not None:
+                sem_entry["u_value"] = u_values[ts.id]
+
+            for ring in geojson.get("coordinates", []):
+                indices = builder._ring_to_indices(ring)
+                boundaries.append([indices])
+                sem_surfaces.append(sem_entry)
+                sem_values.append(len(sem_surfaces) - 1)
+
+        geometry: list = []
+        if boundaries:
+            geom_entry: Dict[str, Any] = {
+                "type": "Solid",
+                "lod": "1.2",
+                "boundaries": [boundaries],
+            }
+            if sem_surfaces:
+                geom_entry["semantics"] = {
+                    "surfaces": sem_surfaces,
+                    "values": [sem_values],
+                }
+            geometry.append(geom_entry)
+
+        if multi_zone and reconstructed_zones:
+            children = [f"{bid}-{rz['zone_id']}" for rz in reconstructed_zones]
+            builder._city_objects[bid] = {
+                "type": "Building",
+                "attributes": {k: v for k, v in attrs.items() if v is not None},
+                "geometry": geometry,
+                "children": children,
+            }
+            builder.add_thermal_zones(
+                bid, reconstructed_zones, footprint_ring=ground_ring,
+            )
+        else:
+            builder._city_objects[bid] = {
+                "type": "Building",
+                "attributes": {k: v for k, v in attrs.items() if v is not None},
+                "geometry": geometry,
+                "children": [f"{bid}-z1"],
+            }
+            builder._city_objects[f"{bid}-z1"] = {
+                "type": "+Energy-ThermalZone",
+                "attributes": {k: v for k, v in tz_attrs.items() if v is not None},
+                "parents": [bid],
+            }
 
 
 # ── Helper utilities ─────────────────────────────────────────────────

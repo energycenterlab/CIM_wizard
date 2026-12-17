@@ -18,6 +18,7 @@ from sqlalchemy import (
     Text,
     DateTime,
     ForeignKey,
+    Index,
     Sequence,
     func,
 )
@@ -145,7 +146,11 @@ class ThematicSurface(Base):
     Shares the same ``id`` as the parent CityObject row."""
 
     __tablename__ = "thematic_surface"
-    __table_args__ = {"schema": "citydb"}
+    # lookup index; existing databases get it from ensure_citydb_indexes() (app/db/database.py)
+    __table_args__ = (
+        Index("idx_thematic_surface_building", "building_id"),
+        {"schema": "citydb"},
+    )
 
     id = Column(
         BigInteger,
@@ -173,7 +178,11 @@ class SurfaceGeometry(Base):
     """Hierarchical geometry storage for all CityGML surfaces and solids."""
 
     __tablename__ = "surface_geometry"
-    __table_args__ = {"schema": "citydb"}
+    # lookup index; existing databases get it from ensure_citydb_indexes() (app/db/database.py)
+    __table_args__ = (
+        Index("idx_surface_geometry_cityobject", "cityobject_id"),
+        {"schema": "citydb"},
+    )
 
     id = Column(BigInteger, surface_geometry_seq, primary_key=True)
     gmlid = Column(String(256))
@@ -202,7 +211,11 @@ class CityObjectGenericAttrib(Base):
     ``datatype``: 1=STRING, 2=INTEGER, 3=REAL, 4=URI, 5=DATE, 6=MEASURE."""
 
     __tablename__ = "cityobject_genericattrib"
-    __table_args__ = {"schema": "citydb"}
+    # lookup index; existing databases get it from ensure_citydb_indexes() (app/db/database.py)
+    __table_args__ = (
+        Index("idx_genericattrib_cityobject_attrname", "cityobject_id", "attrname"),
+        {"schema": "citydb"},
+    )
 
     id = Column(BigInteger, cityobject_genericattrib_seq, primary_key=True)
     parent_genattrib_id = Column(BigInteger, nullable=True)

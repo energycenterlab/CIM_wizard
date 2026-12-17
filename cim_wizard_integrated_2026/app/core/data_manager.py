@@ -634,6 +634,69 @@ class CimWizardDataManager:
             logger.error("save_building failed: %s", e, exc_info=True)
             return False
 
+    def save_buildings(self, buildings: List[Dict[str, Any]], lod: int = 0) -> int:
+        """
+        save_building() for many buildings with one query and one commit instead of one
+        per building. Returns the number saved. If the batch fails, falls back to
+        save_building() one by one, so failures behave as before.
+        """
+        try:
+            from shapely.geometry import shape
+            from geoalchemy2.shape import from_shape
+            from sqlalchemy import insert
+            from app.models.vector import Building
+
+            session = self._require_session()
+            ids = list({b.get('building_id') or b.get('properties', {}).get('building_id')
+                        for b in buildings} - {None, ''})
+            existing: Dict[str, Any] = {}
+            for start in range(0, len(ids), 5000):
+                for row in session.query(Building).filter(
+                    Building.building_id.in_(ids[start:start + 5000]), Building.lod == lod,
+                ):
+                    existing[str(row.building_id)] = row   # uuid column -> uuid.UUID
+
+            # new rows go in one bulk INSERT; session.add() would make SQLAlchemy match
+            # RETURNING ids (uuid.UUID) against our str ids, which fails
+            new_rows: Dict[str, Dict[str, Any]] = {}
+            saved = 0
+            for building_data in buildings:
+                building_id = building_data.get('building_id')
+                if not building_id and 'properties' in building_data:
+                    building_id = building_data['properties'].get('building_id')
+                if not building_id:
+                    continue
+
+                geom_dict = building_data.get('geometry', {})
+                row = existing.get(str(building_id))
+                if row is not None:
+                    if geom_dict:
+                        row.building_geometry = from_shape(shape(geom_dict), srid=4326)
+                    row.updated_at = datetime.utcnow()
+                elif str(building_id) in new_rows:   # repeated id: update like save_building would
+                    if geom_dict:
+                        new_rows[str(building_id)]['building_geometry'] = from_shape(shape(geom_dict), srid=4326)
+                    new_rows[str(building_id)]['updated_at'] = datetime.utcnow()
+                else:
+                    kwargs: Dict[str, Any] = dict(
+                        building_id=building_id, lod=lod,
+                        building_geometry_source='integrated_database',
+                        created_at=datetime.utcnow(),
+                    )
+                    if geom_dict:
+                        kwargs['building_geometry'] = from_shape(shape(geom_dict), srid=4326)
+                    new_rows[str(building_id)] = kwargs
+                saved += 1
+
+            if new_rows:
+                session.execute(insert(Building), list(new_rows.values()))
+            session.commit()
+            return saved
+        except Exception as e:
+            self.db_session.rollback()
+            logger.warning("save_buildings batch failed (%s); saving one by one", e)
+            return sum(1 for b in buildings if self.save_building(b, lod))
+
     def get_building(self, building_id: str, lod: int = 0) -> Optional[Dict[str, Any]]:
         from geoalchemy2.shape import to_shape
         from shapely.geometry import mapping
@@ -666,6 +729,7 @@ class CimWizardDataManager:
         from geoalchemy2.shape import to_shape
         from shapely.geometry import mapping
         from sqlalchemy import text
+        from sqlalchemy.orm import defer
         from app.models.vector import Building, BuildingProperties
 
         session = self._require_session()
@@ -701,6 +765,10 @@ class CimWizardDataManager:
             SELECT bp.building_id,
                    pv.pv_id, pv.fid, pv.slope, pv.num, pv.area_reale,
                    pv.number, pv.s, pv.index_righ, pv.id_pod,
+                   pv.source, pv.run_id, pv.source_building_id, pv.roof_type,
+                   pv.area_m2, pv.area_inclined_m2, pv.tilt_deg, pv.azimuth_deg,
+                   pv.clearsky_kwh_m2_yr, pv.clearsky_kwh_yr,
+                   pv.clearsky_kwh_m2_month, pv.clearsky_kwh_month,
                    ST_AsGeoJSON(pv.pv_geometry)::text AS geojson
             FROM cim_vector.cim_wizard_building_properties bp
             JOIN cim_vector.pv pv ON pv.pv_id = ANY(bp.pv)
@@ -723,8 +791,14 @@ class CimWizardDataManager:
             for r in pv_rows:
                 bid = str(r["building_id"])
                 entry = {k: r[k] for k in ("pv_id", "fid", "slope", "num", "area_reale",
-                                            "number", "s", "index_righ", "id_pod")}
+                                            "number", "s", "index_righ", "id_pod",
+                                            "source", "run_id", "source_building_id",
+                                            "roof_type", "area_m2", "area_inclined_m2",
+                                            "tilt_deg", "azimuth_deg",
+                                            "clearsky_kwh_m2_yr", "clearsky_kwh_yr")}
                 entry["pv_id"] = str(entry["pv_id"])
+                for k in ("clearsky_kwh_m2_month", "clearsky_kwh_month"):
+                    entry[k] = list(r[k]) if r[k] is not None else None
                 try:
                     entry["geometry"] = _json.loads(r["geojson"])
                 except Exception:
@@ -761,9 +835,11 @@ class CimWizardDataManager:
                 })
             return features
 
+        # building_surfaces_lod12 is not part of this response; deferring it avoids
+        # loading the LoD 1.2 JSON (hundreds of MB for a whole city) on every map load
         base_query = session.query(BuildingProperties, Building).join(
             Building, Building.building_id == BuildingProperties.building_id
-        ).filter(and_(
+        ).options(defer(Building.building_surfaces_lod12)).filter(and_(
             BuildingProperties.project_id == project_id,
             BuildingProperties.scenario_id == query_sid,
             BuildingProperties.lod == lod,
@@ -931,6 +1007,11 @@ class CimWizardDataManager:
         updated = 0
 
         try:
+            # one query for all rows instead of one SELECT per building
+            existing = self._load_building_properties(
+                project_id, scenario_id,
+                [b.get('building_id') or b.get('properties', {}).get('building_id') for b in buildings],
+            )
             for i, building in enumerate(buildings):
                 if i >= len(values):
                     break
@@ -950,12 +1031,7 @@ class CimWizardDataManager:
                 except (ValueError, TypeError):
                     continue
 
-                props = session.query(BuildingProperties).filter(and_(
-                    BuildingProperties.building_id == building_id,
-                    BuildingProperties.project_id == project_id,
-                    BuildingProperties.scenario_id == scenario_id,
-                    BuildingProperties.lod == lod,
-                )).first()
+                props = existing.get((str(building_id), lod))
 
                 if not props:
                     props = BuildingProperties(
@@ -966,6 +1042,7 @@ class CimWizardDataManager:
                         created_at=datetime.utcnow(),
                     )
                     session.add(props)
+                    existing[(str(building_id), lod)] = props
 
                 setattr(props, property_name, typed_value)
                 props.updated_at = datetime.utcnow()
@@ -1013,6 +1090,57 @@ class CimWizardDataManager:
 
         session.commit()
         return True
+
+    def _load_building_properties(
+        self, project_id: str, scenario_id: str, building_ids: List[Optional[str]],
+    ) -> Dict[Tuple[str, int], Any]:
+        """Map (building_id, lod) -> BuildingProperties for these buildings, a few queries in total."""
+        from app.models.vector import BuildingProperties
+        session = self._require_session()
+        ids = list({bid for bid in building_ids if bid})
+        rows: Dict[Tuple[str, int], Any] = {}
+        for start in range(0, len(ids), 5000):
+            for props in session.query(BuildingProperties).filter(and_(
+                BuildingProperties.project_id == project_id,
+                BuildingProperties.scenario_id == scenario_id,
+                BuildingProperties.building_id.in_(ids[start:start + 5000]),
+            )):
+                rows[(str(props.building_id), props.lod)] = props   # uuid column -> uuid.UUID
+        return rows
+
+    def init_building_properties(
+        self, project_id: str, scenario_id: str, items: List[Tuple[str, int]],
+    ) -> int:
+        """
+        upsert_building_property_fields() without fields for many (building_id, lod):
+        creates the missing rows with one query and one commit. If the batch fails,
+        falls back to the one-by-one calls, so failures behave as before.
+        """
+        from app.models.vector import BuildingProperties
+        session = self._require_session()
+        try:
+            existing = self._load_building_properties(project_id, scenario_id, [bid for bid, _ in items])
+            created = 0
+            for building_id, lod in items:
+                if (str(building_id), lod) in existing:
+                    continue
+                props = BuildingProperties(
+                    building_id=building_id,
+                    project_id=project_id,
+                    scenario_id=scenario_id,
+                    lod=lod,
+                )
+                session.add(props)
+                existing[(str(building_id), lod)] = props
+                created += 1
+            session.commit()
+            return created
+        except Exception as e:
+            session.rollback()
+            logger.warning("init_building_properties batch failed (%s); initializing one by one", e)
+            for building_id, lod in items:
+                self.upsert_building_property_fields(project_id, scenario_id, building_id, lod)
+            return len(items)
 
     def bulk_update_building_properties(
         self,
