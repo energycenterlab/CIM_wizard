@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Synthesizer ADE example: one city model (Torino) with two syntheses, TS_1 and TS_2.
+  Synthesizer ADE 1.1 example: one city model (Torino) with two syntheses, TS_1 and TS_2.
   - Energy Center building B1000: TS_1 takes its height from OSM, TS_2 from the municipality
-    (heights are illustrative).
+    (heights are illustrative), and each synthesis gives it the LoD1 solid of its height (1.1).
   - TS_1 assumes 3.0 m per storey, TS_2 branches from TS_1 and assumes 3.3 m.
   - Both reuse the 12 m fallback-height method.
   - Building b_6552 carries the estimates of both alternatives.
@@ -55,6 +55,16 @@
         <syn:MethodParameter><syn:name>fallbackHeight</syn:name><syn:value>12</syn:value><syn:uom>m</syn:uom></syn:MethodParameter>
       </syn:parameter>
       <syn:softwareName>cim_wizard env_info_modeler</syn:softwareName>
+    </syn:SynthesisMethod>
+  </gml:featureMember>
+
+  <gml:featureMember>
+    <syn:SynthesisMethod gml:id="method_lod1_extrusion">
+      <gml:name>LoD1 solid: footprint extruded by the height</gml:name>
+      <syn:methodType codeSpace="http://www.polito.it/cim/ade/synthesizer/1.0/codelists/MethodType.xml">rule</syn:methodType>
+      <syn:formula>lod1Solid = footprint at ground height, extruded by measuredHeight</syn:formula>
+      <syn:targetProperty>bldg:lod1Solid</syn:targetProperty>
+      <syn:softwareName>cis core_logic add_building_boxes</syn:softwareName>
     </syn:SynthesisMethod>
   </gml:featureMember>
 
@@ -158,6 +168,47 @@
           <syn:synthesis xlink:href="#TS_2"/>
         </syn:AttributeEstimate>
       </syn:attributeEstimate>
+      <!-- 1.1: the LoD1 solid each synthesis's height gives (a 20 m x 20 m footprint, illustrative) -->
+      <syn:geometryEstimate>
+        <syn:GeometryEstimate>
+          <syn:targetProperty>bldg:lod1Solid</syn:targetProperty>
+          <syn:lod>1</syn:lod>
+          <syn:geometry>
+                  <gml:Solid gml:id="B1000_lod1_TS_1" srsName="EPSG:32632" srsDimension="3"><gml:exterior><gml:CompositeSurface>
+                    <gml:surfaceMember><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList srsDimension="3">394200 4.9913e+06 239 394200 4.99132e+06 239 394220 4.99132e+06 239 394220 4.9913e+06 239 394200 4.9913e+06 239</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember>
+                    <gml:surfaceMember><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList srsDimension="3">394200 4.9913e+06 257.5 394220 4.9913e+06 257.5 394220 4.99132e+06 257.5 394200 4.99132e+06 257.5 394200 4.9913e+06 257.5</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember>
+                    <gml:surfaceMember><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList srsDimension="3">394200 4.9913e+06 239 394220 4.9913e+06 239 394220 4.9913e+06 257.5 394200 4.9913e+06 257.5 394200 4.9913e+06 239</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember>
+                    <gml:surfaceMember><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList srsDimension="3">394220 4.9913e+06 239 394220 4.99132e+06 239 394220 4.99132e+06 257.5 394220 4.9913e+06 257.5 394220 4.9913e+06 239</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember>
+                    <gml:surfaceMember><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList srsDimension="3">394220 4.99132e+06 239 394200 4.99132e+06 239 394200 4.99132e+06 257.5 394220 4.99132e+06 257.5 394220 4.99132e+06 239</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember>
+                    <gml:surfaceMember><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList srsDimension="3">394200 4.99132e+06 239 394200 4.9913e+06 239 394200 4.9913e+06 257.5 394200 4.99132e+06 257.5 394200 4.99132e+06 239</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember>
+                  </gml:CompositeSurface></gml:exterior></gml:Solid>
+          </syn:geometry>
+          <syn:dataOrigin codeSpace="http://www.polito.it/cim/ade/synthesizer/1.0/codelists/DataOrigin.xml">derived</syn:dataOrigin>
+          <syn:method xlink:href="#method_lod1_extrusion"/>
+          <syn:synthesis xlink:href="#TS_1"/>
+          <syn:input>bldg:measuredHeight (method_height_osm)</syn:input>
+        </syn:GeometryEstimate>
+      </syn:geometryEstimate>
+      <syn:geometryEstimate>
+        <syn:GeometryEstimate>
+          <syn:targetProperty>bldg:lod1Solid</syn:targetProperty>
+          <syn:lod>1</syn:lod>
+          <syn:geometry>
+                  <gml:Solid gml:id="B1000_lod1_TS_2" srsName="EPSG:32632" srsDimension="3"><gml:exterior><gml:CompositeSurface>
+                    <gml:surfaceMember><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList srsDimension="3">394200 4.9913e+06 239 394200 4.99132e+06 239 394220 4.99132e+06 239 394220 4.9913e+06 239 394200 4.9913e+06 239</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember>
+                    <gml:surfaceMember><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList srsDimension="3">394200 4.9913e+06 260 394220 4.9913e+06 260 394220 4.99132e+06 260 394200 4.99132e+06 260 394200 4.9913e+06 260</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember>
+                    <gml:surfaceMember><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList srsDimension="3">394200 4.9913e+06 239 394220 4.9913e+06 239 394220 4.9913e+06 260 394200 4.9913e+06 260 394200 4.9913e+06 239</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember>
+                    <gml:surfaceMember><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList srsDimension="3">394220 4.9913e+06 239 394220 4.99132e+06 239 394220 4.99132e+06 260 394220 4.9913e+06 260 394220 4.9913e+06 239</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember>
+                    <gml:surfaceMember><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList srsDimension="3">394220 4.99132e+06 239 394200 4.99132e+06 239 394200 4.99132e+06 260 394220 4.99132e+06 260 394220 4.99132e+06 239</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember>
+                    <gml:surfaceMember><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList srsDimension="3">394200 4.99132e+06 239 394200 4.9913e+06 239 394200 4.9913e+06 260 394200 4.99132e+06 260 394200 4.99132e+06 239</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember>
+                  </gml:CompositeSurface></gml:exterior></gml:Solid>
+          </syn:geometry>
+          <syn:dataOrigin codeSpace="http://www.polito.it/cim/ade/synthesizer/1.0/codelists/DataOrigin.xml">derived</syn:dataOrigin>
+          <syn:method xlink:href="#method_lod1_extrusion"/>
+          <syn:synthesis xlink:href="#TS_2"/>
+          <syn:input>bldg:measuredHeight (method_height_municipality)</syn:input>
+        </syn:GeometryEstimate>
+      </syn:geometryEstimate>
     </bldg:Building>
   </core:cityObjectMember>
 

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   ============================================================================================
-  CIM Synthesizer ADE 1.0, a CityGML 2.0 Application Domain Extension
+  CIM Synthesizer ADE 1.1, a CityGML 2.0 Application Domain Extension
   Politecnico di Torino, CIM Wizard project. Guide: ../README.md
 
   Namespace (the ADE's identity, fixed for every 1.x): http://www.polito.it/cim/ade/synthesizer/1.0
@@ -21,12 +21,21 @@
     Two Syntheses can hold different estimates for the same attribute of the same object.
   - ObjectOrigin (on any city object): where the object itself comes from, for objects that do not
     exist in the official data (an estimated lamp, a window).
+  - GeometryEstimate (on any city object, since 1.1): one alternative geometry of the object in one
+    Synthesis, standing for one CityGML geometry property (bldg:lod1Solid, bldg:lod2Solid, ...).
+    Two Syntheses can give the same object different geometries at the same LoD.
+
+  Versions (the namespace stays .../1.0 for every compatible 1.x)
+  - 1.0.0 (2026-12-15): Synthesis, SynthesisStep, SynthesisMethod, MethodParameter, AttributeEstimate,
+    ObjectOrigin.
+  - 1.1.0 (2026-12-21): adds the hook geometryEstimate and the data type GeometryEstimate. Every 1.0
+    document stays valid.
 
   The two ADE mechanisms
   1. Hook properties: elements in the substitution group core:_GenericApplicationPropertyOfCityObject
      add properties to every CityGML city object without changing CityGML.
   2. New types: Synthesis (city object), SynthesisMethod (feature), and the data types
-     SynthesisStep, MethodParameter, AttributeEstimate and ObjectOrigin (gml:_Object).
+     SynthesisStep, MethodParameter, AttributeEstimate, GeometryEstimate and ObjectOrigin (gml:_Object).
   ============================================================================================
 -->
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
@@ -34,7 +43,7 @@
            xmlns:core="http://www.opengis.net/citygml/2.0"
            xmlns:syn="http://www.polito.it/cim/ade/synthesizer/1.0"
            targetNamespace="http://www.polito.it/cim/ade/synthesizer/1.0"
-           elementFormDefault="qualified" attributeFormDefault="unqualified" version="1.0.0">
+           elementFormDefault="qualified" attributeFormDefault="unqualified" version="1.1.0">
 
   <xs:import namespace="http://www.opengis.net/gml"
              schemaLocation="http://schemas.opengis.net/gml/3.1.1/base/gml.xsd"/>
@@ -51,6 +60,10 @@
 
   <!-- 0..n: estimated attribute values, with their provenance -->
   <xs:element name="attributeEstimate" type="syn:AttributeEstimatePropertyType"
+              substitutionGroup="core:_GenericApplicationPropertyOfCityObject"/>
+
+  <!-- 0..n: alternative geometries, with their provenance (1.1) -->
+  <xs:element name="geometryEstimate" type="syn:GeometryEstimatePropertyType"
               substitutionGroup="core:_GenericApplicationPropertyOfCityObject"/>
 
   <!-- ======================================================================================= -->
@@ -180,6 +193,39 @@
   <xs:complexType name="AttributeEstimatePropertyType">
     <xs:sequence>
       <xs:element ref="syn:AttributeEstimate"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- ======================================================================================= -->
+  <!-- 4b. GeometryEstimate: one alternative geometry of one object in one Synthesis (1.1)      -->
+  <!-- ======================================================================================= -->
+  <xs:element name="GeometryEstimate" type="syn:GeometryEstimateType" substitutionGroup="gml:_Object"/>
+  <xs:complexType name="GeometryEstimateType">
+    <xs:sequence>
+      <!-- the CityGML geometry property this geometry stands for: "bldg:lod1Solid", "bldg:lod2Solid",
+           "bldg:lod0FootPrint", "bldg:RoofSurface/bldg:lod2MultiSurface", "veg:lod2Geometry" -->
+      <xs:element name="targetProperty" type="xs:string"/>
+      <!-- 0..4: the CityGML level of detail, for queries such as "every LoD2 alternative" -->
+      <xs:element name="lod" type="xs:integer" minOccurs="0"/>
+      <!-- the geometry in this Synthesis, in the CRS of the city model -->
+      <xs:element name="geometry" type="gml:GeometryPropertyType"/>
+      <!-- codeSpace: ../codelists/DataOrigin.xml -->
+      <xs:element name="dataOrigin" type="gml:CodeType"/>
+      <!-- 0 = a guess, 1 = certain -->
+      <xs:element name="confidence" type="xs:double" minOccurs="0"/>
+      <!-- positional uncertainty, e.g. 0.5 m -->
+      <xs:element name="uncertainty" type="gml:MeasureType" minOccurs="0"/>
+      <xs:element name="estimationDate" type="xs:dateTime" minOccurs="0"/>
+      <xs:element name="method" type="syn:SynthesisMethodPropertyType"/>
+      <xs:element name="synthesis" type="syn:SynthesisPropertyType"/>
+      <!-- the inputs, one each: properties ("bldg:measuredHeight") or datasets (URL) -->
+      <xs:element name="input" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="GeometryEstimatePropertyType">
+    <xs:sequence>
+      <xs:element ref="syn:GeometryEstimate"/>
     </xs:sequence>
   </xs:complexType>
 

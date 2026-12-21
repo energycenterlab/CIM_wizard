@@ -1,4 +1,4 @@
--- This document was automatically created by the ADE-Manager tool of 3DCityDB (https://www.3dcitydb.org) on 2026-12-15 12:12:05 
+-- This document was automatically created by the ADE-Manager tool of 3DCityDB (https://www.3dcitydb.org) on 2026-12-21 17:55:42 
 -- ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ 
 -- *********************************** Create Sequences *********************************** 
 -- ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ 
@@ -43,6 +43,16 @@ NO CYCLE
 OWNED BY NONE;
 
 
+CREATE SEQUENCE syn_geometryestimate_seq
+INCREMENT BY 1
+MINVALUE 0
+MAXVALUE 9223372036854775807
+START WITH 1
+CACHE 1
+NO CYCLE
+OWNED BY NONE;
+
+
 -- ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ 
 -- *********************************** Create tables ************************************** 
 -- ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ 
@@ -75,6 +85,29 @@ CREATE TABLE syn_attributeestimate
 CREATE TABLE syn_cityobject
 (
     id BIGINT NOT NULL,
+    PRIMARY KEY (id)
+);
+
+-- -------------------------------------------------------------------- 
+-- syn_geometryestimate 
+-- -------------------------------------------------------------------- 
+CREATE TABLE syn_geometryestimate
+(
+    id BIGINT NOT NULL DEFAULT nextval('syn_geometryestimate_seq'::regclass) NOT NULL,
+    cityobject_geometryestima_id BIGINT,
+    confidence NUMERIC,
+    dataorigin VARCHAR(1000),
+    dataorigin_codespace VARCHAR(1000),
+    estimationdate TIMESTAMP WITH TIME ZONE,
+    geometry_brep_id BIGINT,
+    geometry_other_geom geometry(GEOMETRYZ),
+    input VARCHAR(1000),
+    lod INTEGER,
+    method_id BIGINT,
+    synthesis_id BIGINT,
+    targetproperty VARCHAR(1000),
+    uncertainty NUMERIC,
+    uncertainty_uom VARCHAR(1000),
     PRIMARY KEY (id)
 );
 
@@ -160,6 +193,10 @@ CREATE TABLE syn_synthesisstep
 -- -------------------------------------------------------------------- 
 -- syn_attributeestimate 
 -- -------------------------------------------------------------------- 
+ALTER TABLE syn_attributeestimate ADD CONSTRAINT syn_attributeest_method_fk FOREIGN KEY (method_id)
+REFERENCES syn_synthesismethod (id)
+ON DELETE SET NULL;
+
 ALTER TABLE syn_attributeestimate ADD CONSTRAINT syn_attribute_synthesis_fk FOREIGN KEY (synthesis_id)
 REFERENCES syn_synthesis (id)
 ON DELETE SET NULL;
@@ -167,15 +204,28 @@ ON DELETE SET NULL;
 ALTER TABLE syn_attributeestimate ADD CONSTRAINT syn_attrib_cityob_attri_fk FOREIGN KEY (cityobject_attributeestim_id)
 REFERENCES syn_cityobject (id);
 
-ALTER TABLE syn_attributeestimate ADD CONSTRAINT syn_attributeest_method_fk FOREIGN KEY (method_id)
-REFERENCES syn_synthesismethod (id)
-ON DELETE SET NULL;
-
 -- -------------------------------------------------------------------- 
 -- syn_cityobject 
 -- -------------------------------------------------------------------- 
 ALTER TABLE syn_cityobject ADD CONSTRAINT syn_cityobject_fk FOREIGN KEY (id)
 REFERENCES cityobject (id);
+
+-- -------------------------------------------------------------------- 
+-- syn_geometryestimate 
+-- -------------------------------------------------------------------- 
+ALTER TABLE syn_geometryestimate ADD CONSTRAINT syn_geometryesti_method_fk FOREIGN KEY (method_id)
+REFERENCES syn_synthesismethod (id)
+ON DELETE SET NULL;
+
+ALTER TABLE syn_geometryestimate ADD CONSTRAINT syn_geometrye_synthesis_fk FOREIGN KEY (synthesis_id)
+REFERENCES syn_synthesis (id)
+ON DELETE SET NULL;
+
+ALTER TABLE syn_geometryestimate ADD CONSTRAINT syn_geomet_cityob_geome_fk FOREIGN KEY (cityobject_geometryestima_id)
+REFERENCES syn_cityobject (id);
+
+ALTER TABLE syn_geometryestimate ADD CONSTRAINT syn_geometr_geomet_brep_fk FOREIGN KEY (geometry_brep_id)
+REFERENCES surface_geometry (id);
 
 -- -------------------------------------------------------------------- 
 -- syn_methodparameter 
@@ -189,12 +239,12 @@ REFERENCES syn_synthesismethod (id);
 ALTER TABLE syn_objectorigin ADD CONSTRAINT syn_object_cityob_origi_fk FOREIGN KEY (cityobject_origin_id)
 REFERENCES syn_cityobject (id);
 
-ALTER TABLE syn_objectorigin ADD CONSTRAINT syn_objectori_generated_fk FOREIGN KEY (generatedin_id)
-REFERENCES syn_synthesis (id)
+ALTER TABLE syn_objectorigin ADD CONSTRAINT syn_objectori_generated_fk FOREIGN KEY (generatedby_id)
+REFERENCES syn_synthesismethod (id)
 ON DELETE SET NULL;
 
-ALTER TABLE syn_objectorigin ADD CONSTRAINT syn_objector_generate_fk_1 FOREIGN KEY (generatedby_id)
-REFERENCES syn_synthesismethod (id)
+ALTER TABLE syn_objectorigin ADD CONSTRAINT syn_objector_generate_fk_1 FOREIGN KEY (generatedin_id)
+REFERENCES syn_synthesis (id)
 ON DELETE SET NULL;
 
 -- -------------------------------------------------------------------- 
@@ -216,12 +266,12 @@ REFERENCES cityobject (id);
 -- -------------------------------------------------------------------- 
 -- syn_synthesisstep 
 -- -------------------------------------------------------------------- 
-ALTER TABLE syn_synthesisstep ADD CONSTRAINT syn_synthes_synthe_step_fk FOREIGN KEY (synthesis_step_id)
-REFERENCES syn_synthesis (id);
-
 ALTER TABLE syn_synthesisstep ADD CONSTRAINT syn_synthesisste_method_fk FOREIGN KEY (method_id)
 REFERENCES syn_synthesismethod (id)
 ON DELETE SET NULL;
+
+ALTER TABLE syn_synthesisstep ADD CONSTRAINT syn_synthes_synthe_step_fk FOREIGN KEY (synthesis_step_id)
+REFERENCES syn_synthesis (id);
 
 -- ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ 
 -- *********************************** Create Indexes ************************************* 
@@ -248,6 +298,39 @@ CREATE INDEX syn_attribute_synthesi_fkx ON syn_attributeestimate
     )   WITH (FILLFACTOR = 90);
 
 -- -------------------------------------------------------------------- 
+-- syn_geometryestimate 
+-- -------------------------------------------------------------------- 
+CREATE INDEX syn_geomet_cityo_geome_fkx ON syn_geometryestimate
+    USING btree
+    (
+      cityobject_geometryestima_id ASC NULLS LAST
+    )   WITH (FILLFACTOR = 90);
+
+CREATE INDEX syn_geomet_geomet_brep_fkx ON syn_geometryestimate
+    USING btree
+    (
+      geometry_brep_id ASC NULLS LAST
+    )   WITH (FILLFACTOR = 90);
+
+CREATE INDEX syn_geom_geom_othe_geo_spx ON syn_geometryestimate
+    USING gist
+    (
+      geometry_other_geom
+    );
+
+CREATE INDEX syn_geometryest_method_fkx ON syn_geometryestimate
+    USING btree
+    (
+      method_id ASC NULLS LAST
+    )   WITH (FILLFACTOR = 90);
+
+CREATE INDEX syn_geometrye_synthesi_fkx ON syn_geometryestimate
+    USING btree
+    (
+      synthesis_id ASC NULLS LAST
+    )   WITH (FILLFACTOR = 90);
+
+-- -------------------------------------------------------------------- 
 -- syn_methodparameter 
 -- -------------------------------------------------------------------- 
 CREATE INDEX syn_method_synth_param_fkx ON syn_methodparameter
@@ -265,13 +348,13 @@ CREATE INDEX syn_object_cityo_origi_fkx ON syn_objectorigin
       cityobject_origin_id ASC NULLS LAST
     )   WITH (FILLFACTOR = 90);
 
-CREATE INDEX syn_objector_generat_fkx_1 ON syn_objectorigin
+CREATE INDEX syn_objectori_generate_fkx ON syn_objectorigin
     USING btree
     (
       generatedby_id ASC NULLS LAST
     )   WITH (FILLFACTOR = 90);
 
-CREATE INDEX syn_objectori_generate_fkx ON syn_objectorigin
+CREATE INDEX syn_objector_generat_fkx_1 ON syn_objectorigin
     USING btree
     (
       generatedin_id ASC NULLS LAST

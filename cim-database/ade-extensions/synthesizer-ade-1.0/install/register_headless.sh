@@ -3,6 +3,7 @@
 #
 #   install/register_headless.sh <container> list
 #   install/register_headless.sh <container> register
+#   install/register_headless.sh <container> replace     (upgrade the registered syn ADE to this package, e.g. 1.0 -> 1.1)
 #
 #   <container>: citydb-v4-synclone (the rehearsal clone) or citydb-v4-4.4.0 (live, 65432).
 #
@@ -14,6 +15,8 @@
 # `register` is one transaction: it commits only if the ADE Manager logged no error and the checks in
 # RunRegister.java pass (citydb.ade row, the 7 syn_ tables, del_/env_ functions, the del/env_cityobject
 # hooks). Otherwise it rolls back (sequence values used by the attempt are not given back).
+# `replace` also drops the views on syn_ tables and removes the registered syn ADE first, in the same
+# transaction; apply sql/syn_views.sql and sql/syn_functions.sql again afterwards.
 set -euo pipefail
 C=${1:?container}
 ACTION=${2:?list or register}
@@ -21,7 +24,8 @@ HOST=${HOST:-eclabuser@130.192.238.11}
 REMOTE=${REMOTE:-cim/cim-database/synthesizer-rehearsal/register}
 PREFIX=syn
 FIRST_CLASS=14000
-TABLES=7
+TABLES=8         # 1.1: + syn_geometryestimate
+VERSION=1.1
 HERE=$(cd "$(dirname "$0")" && pwd)
 PKG=$(cd "$HERE/.." && pwd)
 IMPEXP=${IMPEXP_HOME:-$HOME/3DCityDB-Importer-Exporter}
@@ -44,4 +48,4 @@ ssh "$HOST" "docker run --rm --network container:$C -v \$HOME/$REMOTE:/work:ro -
   --add-exports java.xml/com.sun.org.apache.xerces.internal.parsers=ALL-UNNAMED \
   --add-exports java.xml/com.sun.org.apache.xml.internal.serialize=ALL-UNNAMED \
   -cp '/work/classes:/work/plugin-ade-manager/plugin-ade-manager-2.3.3.jar:/opt/impexp/lib/*:/work/gui/*:/work/plugin-ade-manager/lib/*' \
-  RunRegister $ACTION /work/ade-package $PREFIX $FIRST_CLASS $TABLES"
+  RunRegister $ACTION /work/ade-package $PREFIX $FIRST_CLASS $TABLES $VERSION"

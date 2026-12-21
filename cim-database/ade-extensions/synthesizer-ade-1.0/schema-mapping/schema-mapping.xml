@@ -2,8 +2,8 @@
 <schemaMapping xmlns="http://www.3dcitydb.org/database/schema/1.0">
     <metadata>
         <name>CIM Synthesizer ADE</name>
-        <version>1.0</version>
-        <description>Alternative city models (syntheses) and the provenance of estimated values</description>
+        <version>1.1</version>
+        <description>Alternative city models (syntheses) and the provenance of estimated values and geometries</description>
         <dbPrefix>syn</dbPrefix>
     </metadata>
     <applicationSchemas>
@@ -33,6 +33,28 @@
                 <attribute column="numericvalue_uom" type="string" path="@uom" schema="gml"/>
                 <attribute column="numericvalue" type="double" path="." schema="syn"/>
             </complexAttribute>
+            <complexAttribute minOccurs="1" maxOccurs="1" path="dataOrigin" schema="syn">
+                <attribute column="dataorigin_codespace" type="string" path="@codespace" schema="gml"/>
+                <attribute column="dataorigin" type="string" path="." schema="syn"/>
+            </complexAttribute>
+            <attribute column="confidence" type="double" maxOccurs="1" path="confidence" schema="syn"/>
+            <complexAttribute maxOccurs="1" path="uncertainty" schema="syn">
+                <attribute column="uncertainty_uom" type="string" path="@uom" schema="gml"/>
+                <attribute column="uncertainty" type="double" path="." schema="syn"/>
+            </complexAttribute>
+            <attribute column="estimationdate" type="timestamp" maxOccurs="1" path="estimationDate" schema="syn"/>
+            <featureProperty target="syn_SynthesisMethodType" minOccurs="1" maxOccurs="1" path="method" schema="syn">
+                <join table="syn_synthesismethod" fromColumn="method_id" toColumn="id" toRole="parent"/>
+            </featureProperty>
+            <featureProperty target="syn_SynthesisType" minOccurs="1" maxOccurs="1" path="synthesis" schema="syn">
+                <join table="syn_synthesis" fromColumn="synthesis_id" toColumn="id" toRole="parent"/>
+            </featureProperty>
+            <attribute column="input" type="string" path="input" schema="syn"/>
+        </complexType>
+        <complexType id="syn_GeometryEstimateType" table="syn_geometryestimate" objectClassId="14006" path="GeometryEstimate" schema="syn">
+            <attribute column="targetproperty" type="string" minOccurs="1" maxOccurs="1" path="targetProperty" schema="syn"/>
+            <attribute column="lod" type="integer" maxOccurs="1" path="lod" schema="syn"/>
+            <geometryProperty refColumn="geometry_brep_id" inlineColumn="geometry_other_geom" type="AbstractGeometry" minOccurs="1" maxOccurs="1" path="geometry" schema="syn"/>
             <complexAttribute minOccurs="1" maxOccurs="1" path="dataOrigin" schema="syn">
                 <attribute column="dataorigin_codespace" type="string" path="@codespace" schema="gml"/>
                 <attribute column="dataorigin" type="string" path="." schema="syn"/>
@@ -112,6 +134,9 @@
             </complexProperty>
             <complexProperty refType="syn_AttributeEstimateType" path="attributeEstimate" schema="syn">
                 <join table="syn_attributeestimate" fromColumn="id" toColumn="cityobject_attributeestim_id" toRole="child"/>
+            </complexProperty>
+            <complexProperty refType="syn_GeometryEstimateType" path="geometryEstimate" schema="syn">
+                <join table="syn_geometryestimate" fromColumn="id" toColumn="cityobject_geometryestima_id" toRole="child"/>
             </complexProperty>
         </propertyInjection>
     </propertyInjections>

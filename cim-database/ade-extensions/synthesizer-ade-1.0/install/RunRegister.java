@@ -4,7 +4,13 @@
 // there, so no password is used).
 //
 //   java RunRegister list
-//   java RunRegister register <ade package folder> <db prefix> <first objectclass id> <expected syn_ tables>
+//   java RunRegister register <ade package folder> <db prefix> <first objectclass id> <expected tables>
+//   java RunRegister replace  <ade package folder> <db prefix> <first objectclass id> <expected tables> <version>
+//
+// replace upgrades an ADE that is already registered with the same prefix (e.g. Synthesizer ADE 1.0 -> 1.1):
+// in one transaction it drops the views that depend on the prefix's tables (sql/syn_views.sql is applied
+// again afterwards), removes the registered ADE (its data, tables and functions), registers the package and
+// checks the result, including the new version. It needs an ADE whose tables are empty or disposable.
 //
 // register runs in one transaction. It commits only if the ADE Manager logged no error, registerADE()
 // returned true, and these checks pass inside the same transaction: one citydb.ade row with the prefix,
@@ -65,14 +71,23 @@ public class RunRegister {
                     System.out.println("ADE " + m.getAdeid() + " | " + m.getName() + " | " + m.getVersion()
                             + " | " + m.getDbPrefix() + " | " + m.getCreationDate());
                 }
-            } else if (action.equals("register")) {
+            } else if (action.equals("register") || action.equals("replace")) {
                 String prefix = a[2];
                 int firstClass = Integer.parseInt(a[3]);
                 int expectedTables = Integer.parseInt(a[4]);
-                boolean ok = rc.registerADE();
-                String problem = !ok ? "registerADE() returned false"
-                        : errors > 0 ? errors + " error(s) logged by the ADE Manager"
-                        : check(connectionOf(rc), prefix, firstClass, expectedTables);
+                String problem = null;
+                if (action.equals("replace")) {
+                    problem = removeRegistered(rc, prefix);
+                }
+                boolean ok = problem == null && rc.registerADE();
+                if (problem == null) {
+                    problem = !ok ? "registerADE() returned false"
+                            : errors > 0 ? errors + " error(s) logged by the ADE Manager"
+                            : check(connectionOf(rc), prefix, firstClass, expectedTables);
+                }
+                if (problem == null && action.equals("replace")) {
+                    problem = checkVersion(connectionOf(rc), prefix, a[5]);
+                }
                 if (problem == null) {
                     rc.commitTransactions();
                     System.out.println("REGISTERED and committed");
@@ -82,7 +97,7 @@ public class RunRegister {
                     status = 2;
                 }
             } else {
-                throw new IllegalArgumentException("action must be list or register");
+                throw new IllegalArgumentException("action must be list, register or replace");
             }
         } catch (Throwable t) {
             try { rc.rollbackTransactions(); } catch (Throwable ignored) { }
@@ -94,6 +109,46 @@ public class RunRegister {
             pool.disconnect();
         }
         System.exit(status);
+    }
+
+    // Drops the views on the prefix's tables, then removes the registered ADE with that prefix.
+    static String removeRegistered(ADERegistrationController rc, String prefix) throws Exception {
+        ADEMetadataInfo old = null;
+        for (ADEMetadataInfo m : rc.queryRegisteredADEs()) {
+            if (prefix.equals(m.getDbPrefix())) old = m;
+        }
+        if (old == null) return "no registered ADE with prefix " + prefix;
+        Connection c = connectionOf(rc);
+        try (Statement s = c.createStatement();
+             ResultSet r = s.executeQuery("select distinct v.oid::regclass::text from pg_depend d"
+                     + " join pg_rewrite w on w.oid = d.objid join pg_class v on v.oid = w.ev_class"
+                     + " join pg_class t on t.oid = d.refobjid join pg_namespace n on n.oid = t.relnamespace"
+                     + " where n.nspname = 'citydb' and t.relname like '" + prefix + "\\_%' and v.oid <> t.oid")) {
+            java.util.List<String> views = new java.util.ArrayList<>();
+            while (r.next()) views.add(r.getString(1));
+            for (String v : views) {
+                try (Statement d = c.createStatement()) { d.execute("drop view " + v); }
+                System.out.println("dropped view " + v + " (apply sql/syn_views.sql again)");
+            }
+        }
+        System.out.println("removing " + old.getName() + " " + old.getVersion() + " (" + old.getAdeid() + ")");
+        if (!rc.deregisterADE(old.getAdeid())) return "deregisterADE() returned false";
+        if (errors > 0) return errors + " error(s) logged while removing the old ADE";
+        try (Statement s = c.createStatement()) {
+            long left = one(s, "select count(*) from information_schema.tables where table_schema = 'citydb'"
+                    + " and table_name like '" + prefix + "\\_%'");
+            if (left != 0) return left + " " + prefix + "_ tables left after removing the old ADE";
+        }
+        return null;
+    }
+
+    static String checkVersion(Connection c, String prefix, String version) throws Exception {
+        try (Statement s = c.createStatement();
+             ResultSet r = s.executeQuery("select version from citydb.ade where db_prefix = '" + prefix + "'")) {
+            String found = r.next() ? r.getString(1) : null;
+            System.out.println("check: registered version " + found + " (expected " + version + ")");
+            return version.equals(found) ? null : "registered version is " + found + ", expected " + version;
+        }
     }
 
     // The checks run on the controller's own connection, inside its open transaction.
