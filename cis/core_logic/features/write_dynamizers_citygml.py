@@ -50,6 +50,27 @@ def _sensor_xml(sensor: dict | None) -> str:
             f"<dyn:serviceType>{escape(sensor['serviceType'])}</dyn:serviceType>{link}</dyn:SensorConnection></dyn:linkToSensor>")
 
 
+def dynamizer_member_xml(dynamizer: dict) -> str:
+    """One `core:cityObjectMember` holding one `dyn:Dynamizer` (the dict format of `write_dynamizers_citygml`).
+    Needs the prefixes core, dyn, gen and gml on the enclosing CityModel."""
+    points = dynamizer["points"]
+    ts_id = dynamizer["gml_id"].replace("DYN_", "TS_", 1) + f"_{points[0][0].year}"
+    return "".join([
+        f'<core:cityObjectMember><dyn:Dynamizer gml:id="{dynamizer["gml_id"]}">',
+        f"<gml:name>{escape(dynamizer['name'])}</gml:name>",
+        *(_attr(k, v) for k, v in dynamizer.get("attributes", {}).items()),
+        f"<dyn:attributeRef>{escape(dynamizer['attribute_ref'])}</dyn:attributeRef>",
+        f"<dyn:startTime>{points[0][0].isoformat()}</dyn:startTime>",
+        f"<dyn:endTime>{points[-1][0].isoformat()}</dyn:endTime>",
+        f'<dyn:dynamicData><dyn:AtomicTimeseries gml:id="{ts_id}">',
+        "<dyn:dynamicDataTVP>",
+        _tvp_xml(ts_id, points, dynamizer["interpolation"], dynamizer["uom"]),
+        "</dyn:dynamicDataTVP></dyn:AtomicTimeseries></dyn:dynamicData>",
+        _sensor_xml(dynamizer.get("sensor")),
+        "</dyn:Dynamizer></core:cityObjectMember>\n",
+    ])
+
+
 def write_dynamizers_citygml(dynamizers: list[dict], path: str | Path, model_name: str = "torino_dynamizers") -> int:
     """Write Dynamizers as CityGML 2.0 + Dynamizer ADE 1.0 (TUM, http://www.citygml.org/ade/dynamizer_ade/1.0).
 
@@ -67,22 +88,6 @@ def write_dynamizers_citygml(dynamizers: list[dict], path: str | Path, model_nam
     with output.open("w", encoding="utf-8") as handle:
         handle.write(HEADER + f"<gml:name>{escape(model_name)}</gml:name>\n")
         for dynamizer in dynamizers:
-            points = dynamizer["points"]
-            ts_id = dynamizer["gml_id"].replace("DYN_", "TS_", 1) + f"_{points[0][0].year}"
-            parts = [
-                f'<core:cityObjectMember><dyn:Dynamizer gml:id="{dynamizer["gml_id"]}">',
-                f"<gml:name>{escape(dynamizer['name'])}</gml:name>",
-                *(_attr(k, v) for k, v in dynamizer.get("attributes", {}).items()),
-                f"<dyn:attributeRef>{escape(dynamizer['attribute_ref'])}</dyn:attributeRef>",
-                f"<dyn:startTime>{points[0][0].isoformat()}</dyn:startTime>",
-                f"<dyn:endTime>{points[-1][0].isoformat()}</dyn:endTime>",
-                f'<dyn:dynamicData><dyn:AtomicTimeseries gml:id="{ts_id}">',
-                "<dyn:dynamicDataTVP>",
-                _tvp_xml(ts_id, points, dynamizer["interpolation"], dynamizer["uom"]),
-                "</dyn:dynamicDataTVP></dyn:AtomicTimeseries></dyn:dynamicData>",
-                _sensor_xml(dynamizer.get("sensor")),
-                "</dyn:Dynamizer></core:cityObjectMember>\n",
-            ]
-            handle.write("".join(parts))
+            handle.write(dynamizer_member_xml(dynamizer))
         handle.write("</core:CityModel>\n")
     return len(dynamizers)

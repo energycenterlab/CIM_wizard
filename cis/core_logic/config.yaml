@@ -8,6 +8,7 @@ out_dir: outputs        # the CityGML files, the same folder the notebook writes
 paths:
   boundary_geojson: cim-database/torino_boundary.geojson
   buildings_csv: env_info_modeler/core_logic/torino_buildings.csv            # cached DBGT buildings (download_wfs: false)
+  building_ids_csv: env_info_modeler/core_logic/buildings_with_addresses.csv  # row n = building b_<n> on 3DCityDB 65432
   addresses_csv: datalake/civici_WGS84_EPSG4326_csv_202211.csv
   archetypes_dir: env_info_modeler/core_logic/archetypes
   urbem_catalogue_csv: env_info_modeler/core_logic/archetypes/urbem_catalogue_e_pie.csv   # built from urbem_dir when missing
@@ -42,6 +43,7 @@ random_seed: 42            # TABULA distributions and heating devices (the URBEM
 export:                    # CityGML layers written to out_dir; false skips the layer
   torino_buildings_ade.gml: true
   torino_buildings_core.gml: true
+  torino_energy_synthesis_dynamizer.gml: true   # CityGML 2.0 + Energy ADE + Synthesizer ADE + Dynamizer ADE
   torino_relief.gml: true
   torino_roads.gml: true
   torino_water.gml: true

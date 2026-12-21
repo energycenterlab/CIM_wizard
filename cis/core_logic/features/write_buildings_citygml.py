@@ -10,6 +10,8 @@ import pandas as pd
 import shapely
 from shapely.geometry import Polygon
 
+from .write_dynamizers_citygml import dynamizer_member_xml
+
 CRS = "EPSG:32632"
 _SIG3D = "http://www.sig3d.org/codelists/standard/building/2.0/"
 CLASS_FUNCTION = {
@@ -36,6 +38,74 @@ CITYMODEL_OPEN_CORE = (
     'xmlns:gml="http://www.opengis.net/gml" '
     'xmlns:xlink="http://www.w3.org/1999/xlink">'
 )
+SYN_NS = 'xmlns:syn="http://www.polito.it/cim/ade/synthesizer/1.0"'
+DYN_NS = 'xmlns:dyn="http://www.citygml.org/ade/dynamizer_ade/1.0"'
+SYN_CODELISTS = "http://www.polito.it/cim/ade/synthesizer/1.0/codelists/"
+_TARGET_ID = re.compile(r"@gml:id='([^']+)'")
+
+
+def _city_model_open(energy_ade: bool, syntheses: bool, dynamizers: bool) -> str:
+    root = CITYMODEL_OPEN if energy_ade else CITYMODEL_OPEN_CORE
+    extra = " ".join(ns for ns, used in ((SYN_NS, syntheses), (DYN_NS, dynamizers)) if used)
+    return root[:-1] + " " + extra + ">" if extra else root
+
+
+def _synthesis_members_xml(syntheses: dict) -> str:
+    """The methods (gml:featureMember) and the syntheses (core:cityObjectMember) of the Synthesizer ADE."""
+    methods = syntheses["methods"]
+    out = []
+    for method_id, group in methods.groupby("method_id", sort=False):
+        first = group.iloc[0]
+        targets = sorted({p for props in group["target_properties"] for p in props})
+        out.append(
+            f'<gml:featureMember><syn:SynthesisMethod gml:id="{escape(method_id)}">'
+            f"<gml:name>{escape(first['name'])}</gml:name>"
+            f'<syn:methodType codeSpace="{SYN_CODELISTS}MethodType.xml">{escape(first["method_type"])}</syn:methodType>'
+            + "".join(f"<syn:targetProperty>{escape(t)}</syn:targetProperty>" for t in targets)
+            + "<syn:softwareName>cis core_logic</syn:softwareName>"
+            f"<syn:reference>{escape(first['reference'])}</syn:reference>"
+            "</syn:SynthesisMethod></gml:featureMember>"
+        )
+    for synthesis in syntheses["syntheses"].itertuples(index=False):
+        steps = methods.loc[methods["synthesis_id"].eq(synthesis.synthesis_id)].sort_values("step")
+        out.append(
+            f'<core:cityObjectMember><syn:Synthesis gml:id="{escape(synthesis.synthesis_id)}">'
+            f"<gml:name>{escape(synthesis.name)}</gml:name>"
+            f'<syn:status codeSpace="{SYN_CODELISTS}SynthesisStatus.xml">active</syn:status>'
+            f"<syn:purpose>{escape(synthesis.purpose)}</syn:purpose>"
+            f"<syn:baseModel>{escape(synthesis.base_model)}</syn:baseModel>"
+            "<syn:creator>cis core_logic pipeline</syn:creator>"
+            f"<syn:randomSeed>{int(synthesis.random_seed)}</syn:randomSeed>"
+            + "".join(
+                f"<syn:step><syn:SynthesisStep><syn:stepNumber>{int(step.step)}</syn:stepNumber>"
+                f'<syn:method xlink:href="#{escape(step.method_id)}"/></syn:SynthesisStep></syn:step>'
+                for step in steps.itertuples(index=False)
+            )
+            + "</syn:Synthesis></core:cityObjectMember>"
+        )
+    return "\n".join(out) + "\n"
+
+
+def _estimates_by_building(syntheses: dict | None) -> dict:
+    """building_id -> the `syn:attributeEstimate` elements of every synthesis, in synthesis and attribute order."""
+    if not syntheses:
+        return {}
+    estimates = syntheses["estimates"].sort_values(["building_id", "synthesis_id", "property"], kind="stable")
+    out: dict = {}
+    for row in estimates.itertuples(index=False):
+        if isinstance(row.uom, str):
+            value = f'<syn:numericValue uom="{escape(row.uom)}">{row.numeric:.6g}</syn:numericValue>'
+        else:
+            value = f"<syn:value>{escape(str(row.value))}</syn:value>"
+        out.setdefault(row.building_id, []).append(
+            "<syn:attributeEstimate><syn:AttributeEstimate>"
+            f"<syn:targetProperty>{escape(row.property)}</syn:targetProperty>{value}"
+            f'<syn:dataOrigin codeSpace="{SYN_CODELISTS}DataOrigin.xml">estimated</syn:dataOrigin>'
+            f'<syn:method xlink:href="#{escape(row.method_id)}"/>'
+            f'<syn:synthesis xlink:href="#{escape(row.synthesis_id)}"/>'
+            "</syn:AttributeEstimate></syn:attributeEstimate>"
+        )
+    return out
 
 
 def _poslist(coordinates: np.ndarray) -> str:
@@ -225,6 +295,8 @@ def write_buildings_citygml(
     library_source: str = "TABULA U-values on the building archetype",
     openings: gpd.GeoDataFrame | None = None,
     window_classes: pd.Series | dict | None = None,
+    syntheses: dict | None = None,
+    dynamizers: list[dict] | None = None,
 ) -> Path:
     """Write LoD2 buildings to CityGML 2.0 (with optional Energy ADE 3.0).
 
@@ -234,6 +306,12 @@ def write_buildings_citygml(
     every window polygon the X3DMaterial `mat_window_<class>` (daylight colour), the material the
     window Dynamizers switch between daylight, lights on and lights off; each building also gets
     the generic attribute `window_light_class`.
+
+    `syntheses` (from `build_archetype_syntheses`) adds the Synthesizer ADE 1.0: its methods and syntheses as
+    members of the city model, and on each building one `syn:attributeEstimate` per synthesis and attribute
+    (buildings that are not written are skipped). `dynamizers` (dicts of `write_dynamizers_citygml`) adds the
+    Dynamizer ADE 1.0: only the Dynamizers whose `attributeRef` target is written in this file are kept
+    (e.g. the window Dynamizers of `mat_window_<class>`), so the file has no dangling reference.
     """
     output = Path(path)
     windows_of: dict[str, list] = {}
@@ -255,7 +333,7 @@ def write_buildings_citygml(
     z_values = shapely.get_coordinates(selected.geometry.to_numpy(), include_z=True)[:, 2]
     with output.open("w", encoding="utf-8") as handle:
         handle.write('<?xml version="1.0" encoding="utf-8"?>\n')
-        handle.write(CITYMODEL_OPEN if energy_ade else CITYMODEL_OPEN_CORE)
+        handle.write(_city_model_open(energy_ade, bool(syntheses), bool(dynamizers)))
         if city_model_name:
             handle.write(f"<gml:name>{escape(city_model_name)}</gml:name>")
         handle.write(
@@ -268,6 +346,9 @@ def write_buildings_citygml(
             handle.write(_library_xml(selected, library_name, library_source) + "\n")
         else:
             handle.write("\n")
+        if syntheses:
+            handle.write(_synthesis_members_xml(syntheses))
+        estimates_of = _estimates_by_building(syntheses)
         for building_id, faces in selected.groupby("building_id", sort=False):
             building = attributes.loc[building_id]
             device = device_rows.loc[building_id]
@@ -282,6 +363,7 @@ def write_buildings_citygml(
                              f"<gen:value>{escape(light_class)}</gen:value></gen:stringAttribute>")
             if energy_ade:
                 lines.append(_device_xml(device))
+            lines.extend(estimates_of.get(building_id, ()))   # CityObject hooks, before the Building properties
             bclass, bfunc = CLASS_FUNCTION.get(building.get("building_type"), CLASS_FUNCTION["residential"])
             lines.append(f'<bldg:class codeSpace="{_SIG3D}_AbstractBuilding_class.xml">{bclass}</bldg:class>')
             lines.append(f'<bldg:function codeSpace="{_SIG3D}_AbstractBuilding_function.xml">{bfunc}</bldg:function>')
@@ -322,5 +404,10 @@ def write_buildings_citygml(
                     + "</app:X3DMaterial></app:surfaceDataMember>"
                 )
             handle.write("</app:Appearance></app:appearanceMember>\n")
+        written_targets = {f"mat_window_{light_class}" for light_class in window_targets}
+        for dynamizer in dynamizers or ():
+            target = _TARGET_ID.search(dynamizer["attribute_ref"])
+            if target and target.group(1) in written_targets:
+                handle.write(dynamizer_member_xml(dynamizer))
         handle.write("</core:CityModel>\n")
     return output

@@ -1,6 +1,7 @@
 file,MB,objects,object_types,Door,ImplicitGeometry,ThermalZone,Window,X3DMaterial,duplicate_ids,dangling_xlinks,ok
-torino_buildings_ade.gml,16.3,330,"Building 329, LayeredConstructionLibrary 1",0,0,329,11543,4,0,0,True
-torino_buildings_core.gml,13.29,329,Building 329,0,0,0,11543,4,0,0,True
+torino_buildings_ade.gml,14.22,330,"Building 329, LayeredConstructionLibrary 1",0,0,329,11543,4,0,0,True
+torino_buildings_core.gml,11.4,329,Building 329,0,0,0,11543,4,0,0,True
+torino_energy_synthesis_dynamizer.gml,20.03,336,"Building 329, Dynamizer 4, Synthesis 2, LayeredConstructionLibrary 1",0,0,329,11543,4,0,0,True
 torino_relief.gml,5.07,90,ReliefFeature 90,0,0,0,0,164,0,0,True
 torino_roads.gml,5.03,308,Road 308,0,0,0,0,308,0,0,True
 torino_water.gml,0.06,5,WaterBody 5,0,0,0,0,5,0,0,True

@@ -280,22 +280,23 @@ def clock_time(cfg):
 
 @step(writes=["buildings_raw"])
 def buildings_raw(cfg):
-    """DBGT buildings (cached CSV or live WFS) with building ids."""
+    """DBGT buildings (cached CSV or live WFS) with the project's building ids: gml:id b_<n>, as on 65432."""
     import geopandas as gpd
     import pandas as pd
-    from features.add_building_ids import add_building_ids
+    from features.assign_project_building_ids import assign_project_building_ids
     from features.get_dbgt_buildings import get_dbgt_buildings
 
     if cfg["download_wfs"]:
-        buildings = get_dbgt_buildings(boundary_geojson(cfg), principal_only=True)
+        buildings = assign_project_building_ids(get_dbgt_buildings(boundary_geojson(cfg), principal_only=True),
+                                                cfg.path("building_ids_csv"))
     else:
         cached = pd.read_csv(cfg.path("buildings_csv"))
         buildings = gpd.GeoDataFrame(
             cached.drop(columns=["geometry"]), geometry=gpd.GeoSeries.from_wkt(cached["geometry"]), crs="EPSG:4326"
         )
+        buildings = assign_project_building_ids(buildings, cfg.path("building_ids_csv"))   # whole city, then clip
         buildings = clip_4326(buildings, cfg)
-    buildings = add_building_ids(buildings, source="DBGT")
-    print(f"Loaded {len(buildings)} buildings")
+    print(f"Loaded {len(buildings)} buildings", buildings["building_id_method"].str.split(":| ").str[0].value_counts().to_dict())
     return {"buildings_raw": buildings}
 
 
@@ -396,6 +397,18 @@ def urbem_archetypes(cfg, buildings_express):
         "urbem_evaluation": evaluate_urbem_distribution(distributed, catalogue),
         "urbem_schedules": schedules,
     }
+
+
+@step(reads=["residential_archetypes", "urbem_distributed", "ref_tables"], writes=["syntheses"])
+def syntheses(cfg, residential_archetypes, urbem_distributed, ref_tables):
+    """TABULA and URBEM as two syntheses of the same buildings (Synthesizer ADE), under one attribute vocabulary."""
+    from features.build_archetype_syntheses import build_archetype_syntheses
+
+    result = build_archetype_syntheses(residential_archetypes, urbem_distributed, ref_tables["periods"],
+                                       tabula_seed=cfg["random_seed"], urbem_seed=0)
+    counts = result["estimates"].groupby("synthesis_id")["building_id"].agg(["nunique", "size"])
+    print("estimates per synthesis (buildings, values):", counts.to_dict("index"))
+    return {"syntheses": result}
 
 
 # --------------------------------------------------------------------------- 5. 3D geometry & storeys
@@ -726,6 +739,17 @@ def export_buildings_core(cfg, path, residential_final, lod2_surfaces, devices, 
     from features.write_buildings_citygml import write_buildings_citygml
     write_buildings_citygml(residential_final, lod2_surfaces, devices, path, energy_ade=False, openings=facades,
                             window_classes=residential_final.set_index("building_id")["window_light_class"])
+
+
+@export("torino_energy_synthesis_dynamizer.gml",
+        reads=["residential_final", "lod2_surfaces", "devices", "facades", "syntheses", "dynamizers"])
+def export_energy_synthesis_dynamizer(cfg, path, residential_final, lod2_surfaces, devices, facades, syntheses, dynamizers):
+    """One file: CityGML 2.0 buildings + Energy ADE 3.0 + Synthesizer ADE 1.0 (TS_tabula, TS_urbem) +
+    Dynamizer ADE 1.0 (the window Dynamizers, whose materials are in this file)."""
+    from features.write_buildings_citygml import write_buildings_citygml
+    write_buildings_citygml(residential_final, lod2_surfaces, devices, path, energy_ade=True, openings=facades,
+                            window_classes=residential_final.set_index("building_id")["window_light_class"],
+                            city_model_name="torino_dt_v2.5", syntheses=syntheses, dynamizers=dynamizers)
 
 
 @export("torino_relief.gml", reads=["mesh", "ground_classes"])

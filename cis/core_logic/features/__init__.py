@@ -15,7 +15,6 @@ Consolidated from env_info_modeler/core_logic:
 """
 
 from .add_building_boxes import add_building_boxes
-from .add_building_ids import add_building_ids
 from .add_dsm_roof_meshes import add_dsm_roof_meshes
 from .add_ground_to_footprint import add_ground_to_footprint
 from .add_lamp_ground_height import add_lamp_ground_height
@@ -32,6 +31,7 @@ from .assign_footprint_rings import assign_footprint_rings
 from .assign_heating_devices import assign_heating_devices
 from .assign_performance_cluster import assign_performance_cluster
 from .assign_points_to_zones import assign_points_to_zones
+from .assign_project_building_ids import assign_project_building_ids
 from .assign_polygons_to_zones import assign_polygons_to_zones
 from .assign_refurbishment_distribution import assign_refurbishment_distribution
 from .assign_storey_surfaces import assign_storey_surfaces
@@ -44,6 +44,7 @@ from .build_lod2_surfaces import build_lod2_surfaces
 from .build_point_table import build_point_table
 from .build_rectangle_roofs import build_rectangle_roofs
 from .build_terrain_mesh import TerrainMesh, build_terrain_mesh, read_bdtre_polygons
+from .build_archetype_syntheses import build_archetype_syntheses, compare_syntheses
 from .build_urbem_catalogue import build_urbem_catalogue
 from .build_wall_segments import build_wall_segments
 from .classify_tree_shapes import classify_tree_shapes
@@ -109,10 +110,10 @@ from .write_street_lamps_citygml import write_street_lamps_citygml
 from .write_transit_citygml import write_transit_citygml
 from .write_trees_citygml import write_trees_citygml
 from .write_water_citygml import load_bdtre_water, write_water_citygml
+from .validate_citygml_xsd import validate_citygml_xsd
 
 __all__ = [
     "add_building_boxes",
-    "add_building_ids",
     "add_dsm_roof_meshes",
     "add_ground_to_footprint",
     "add_lamp_ground_height",
@@ -129,6 +130,7 @@ __all__ = [
     "assign_heating_devices",
     "assign_performance_cluster",
     "assign_points_to_zones",
+    "assign_project_building_ids",
     "assign_polygons_to_zones",
     "assign_refurbishment_distribution",
     "assign_storey_surfaces",
@@ -141,7 +143,9 @@ __all__ = [
     "build_point_table",
     "build_rectangle_roofs",
     "build_terrain_mesh",
+    "build_archetype_syntheses",
     "build_urbem_catalogue",
+    "compare_syntheses",
     "build_wall_segments",
     "classify_tree_shapes",
     "classify_wall_exposure",
@@ -215,4 +219,5 @@ __all__ = [
     "write_trees_citygml",
     "write_water_citygml",
     "TerrainMesh",
+    "validate_citygml_xsd",
 ]
