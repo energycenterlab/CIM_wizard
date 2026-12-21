@@ -10,11 +10,13 @@ and census data.
 
 ## Which tree to work in
 
-- `env_info_modeler/` is where all new development goes. See the
+- `env_info_modeler/` is where new pipeline logic goes. See the
   `cim-development-structure` rule for its layers.
-- `cim_wizard_integrated_2026/` is **frozen**. Do not add to it, refactor it, or change its
-  behaviour. Read it for reference only. If something there is needed, rebuild it in
-  `env_info_modeler/`.
+- `cim_wizard_integrated_2026/` is the **live CIM Wizard backend** over the CIM integrated DB
+  (`cim-integrateddb`, port 15432), deployed on eclab3 as `cim-backend`. It may be changed.
+  Keep its models in step with `cim-database/migrations/`. The server copy
+  (`~/cim/cim_wizard_integrated_2026`) has edits that are not in git: patch it file by file,
+  back it up first, and never rsync the local tree over it.
 - `cim-database/` holds the PostgreSQL, PostGIS, TimescaleDB and 3DCityDB stack.
 - Do not create `logic/dev/`. That path is not part of this repo.
 

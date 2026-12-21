@@ -508,7 +508,8 @@ def cmd_merge(args) -> int:
         areas["roof_type"] = None
     areas["roof_type"] = areas["roof_type"].fillna("pitched")
     areas["area_inclined_m2"] = areas["effective_area_m2"] / np.cos(np.radians(areas["slope_mean"]))
-    areas["clearsky_kwh_yr"] = areas["clearsky_kwh_m2_yr"] * areas["effective_area_m2"]
+    # r.sun irradiation is per m2 of the sloped roof surface
+    areas["clearsky_kwh_yr"] = areas["clearsky_kwh_m2_yr"] * areas["area_inclined_m2"]
     areas["pitched_m2"] = areas["effective_area_m2"].where(areas["roof_type"] == "pitched", 0.0)
     areas["flat_m2"] = areas["effective_area_m2"].where(areas["roof_type"] == "flat", 0.0)
     per_b = areas.groupby("building_id").agg(
@@ -520,7 +521,7 @@ def cmd_merge(args) -> int:
         clearsky_kwh_yr=("clearsky_kwh_yr", "sum"),
     )
     areas = areas.drop(columns=["pitched_m2", "flat_m2"])
-    per_b["clearsky_kwh_m2_yr"] = per_b["clearsky_kwh_yr"] / per_b["pv_area_m2"]
+    per_b["clearsky_kwh_m2_yr"] = per_b["clearsky_kwh_yr"] / per_b["pv_area_inclined_m2"]
     w = areas["effective_area_m2"]
     per_b["mean_slope_deg"] = (areas["slope_mean"] * w).groupby(areas["building_id"]).sum() / per_b["pv_area_m2"]
 

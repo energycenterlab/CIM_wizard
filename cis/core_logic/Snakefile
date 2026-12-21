@@ -1,0 +1,85 @@
+# Snakemake orchestrator for torino_cim_pipeline.ipynb.
+#
+# The feature calculators read and write tables (the CIM database), not files Snakemake could track. So every
+# rule's input and output are fake table files, .pipeline/tables/<table>.done: "this table is written". The data
+# sits behind pipeline_store.read() / write() (a pickle per table today, PostGIS later), and the steps, one
+# notebook cell each, are in pipeline_steps.py. One rule is made per step there, so the graph is declared once.
+# The CityGML exports are real files in out_dir.
+#
+# Inputs of a rule, besides the tables it reads: the features/*.py modules it imports, and the config.yaml
+# data files it uses. Params: the config values it reads and its own code. A change to any of them reruns
+# the rule and everything downstream; `snakemake -n` shows the reason.
+#
+# Run from this folder (or add -s cis/core_logic/Snakefile from the repo root), in the webgis env:
+#   snakemake -n                                     what would run, and why
+#   snakemake -c1                                    everything (sample window)
+#   snakemake -c4 --resources mem_mb=6000            4 steps at once, under 6 GB together (15 GB machine)
+#   snakemake -c1 export_torino_trees                one target and what it needs
+#   snakemake -c1 --config use_full_torino=true      the whole municipality (overrides config.yaml)
+#   snakemake -c1 -R building_geometry               force one step and everything after it
+#   snakemake --rulegraph | dot -Tsvg > pipeline_rulegraph.svg      (pipeline_rulegraph.svg leaves out `all`)
+# Logs: .pipeline/logs/<rule>.log; time and peak memory: .pipeline/benchmarks/<rule>.tsv.
+
+import sys
+from pathlib import Path
+
+workdir: workflow.basedir
+configfile: str(Path(workflow.basedir) / "config.yaml")
+
+sys.path.insert(0, workflow.basedir)
+import pipeline_steps
+
+pipeline_steps.save_effective_config(config)     # the steps read config.yaml + --config overrides from here
+CFG = pipeline_steps.Config(config)
+SPECS = pipeline_steps.rule_specs(CFG)
+PYTHON = config.get("python") or sys.executable  # the env Snakemake runs in (webgis)
+
+for spec in SPECS:
+    for path in spec["missing"]:
+        print(f"warning: {spec['name']}: data file not found, the step fails if it needs it: {path}", file=sys.stderr)
+
+EXPORTS = [out for spec in SPECS if spec["name"].startswith("export_") for out in spec["output"]]
+SUMMARY = [CFG.out("citygml_summary.csv")] if EXPORTS else []
+
+
+rule all:
+    input:
+        pipeline_steps.table_flags(),
+        EXPORTS,
+        SUMMARY,
+
+
+for spec in SPECS:
+    rule:
+        name: spec["name"]
+        input:
+            tables=spec["tables"],
+            data=spec["data"],
+            code=spec["code"],
+        output:
+            spec["output"],
+        params:
+            step=spec["name"],             # shell below runs when the job runs, after the loop: no `spec` there
+            code=spec["code_hash"],
+            config=spec["config_hash"],
+        log:
+            f".pipeline/logs/{spec['name']}.log",
+        benchmark:
+            f".pipeline/benchmarks/{spec['name']}.tsv"
+        resources:
+            mem_mb=spec["mem_mb"],
+        shell:
+            f"'{PYTHON}' pipeline_steps.py run {{params.step}} > {{log}} 2>&1"
+
+
+if SUMMARY:
+    rule citygml_summary:
+        input:
+            gml=EXPORTS,
+            code="features/summarize_citygml.py",
+        output:
+            SUMMARY,
+        log:
+            ".pipeline/logs/citygml_summary.log",
+        shell:
+            f"'{PYTHON}' pipeline_steps.py summary {{output}} {{input.gml}} > {{log}} 2>&1"

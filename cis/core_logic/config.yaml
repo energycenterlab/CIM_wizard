@@ -1,0 +1,52 @@
+# Configuration of the Snakemake pipeline (Snakefile), the same settings as section 0 of torino_cim_pipeline.ipynb.
+# Override any top-level value on the command line, e.g.  snakemake -c1 --config use_full_torino=true transit_time=08:15
+# A step reruns when a setting it reads changes (Snakemake "params changed"), so toggling an export reruns only that export.
+
+repo_root: ../..        # relative to this folder; every entry of `paths` is relative to it
+out_dir: outputs        # the CityGML files, the same folder the notebook writes to
+
+paths:
+  boundary_geojson: cim-database/torino_boundary.geojson
+  buildings_csv: env_info_modeler/core_logic/torino_buildings.csv            # cached DBGT buildings (download_wfs: false)
+  addresses_csv: datalake/civici_WGS84_EPSG4326_csv_202211.csv
+  archetypes_dir: env_info_modeler/core_logic/archetypes
+  urbem_catalogue_csv: env_info_modeler/core_logic/archetypes/urbem_catalogue_e_pie.csv   # built from urbem_dir when missing
+  urbem_dir: cim-database/urbem_integrated_caterina_v1/data/archetypes/urbem_integrated_en
+  census_zones_csv: env_info_modeler/core_logic/census_zones.csv
+  dtm_cache: env_info_modeler/core_logic/bdtre/dtm_mosaic.npz
+  trees_csv: env_info_modeler/core_logic/torino_alberate.csv                 # tree census (download_trees_wfs: false)
+  bdtre_gpkg: env_info_modeler/core_logic/bdtre/bdtre_torino_2026.gpkg
+  lit_roads_json: cim-database/public_lighting/data/overpass_lit_roads_geom.json
+  osm_lamps_json: cim-database/public_lighting/data/overpass_raw.json
+  epw: cim-database/dynamizer/windows/weather/ITA_PM_Torino-Caselle.AP.160590_TMYx.2011-2025.epw
+  eureca_lighting_csv: cim-database/dynamizer/windows/eureca_lighting.csv
+  ec_idf: env_info_modeler/core_logic/landmarks/dani/EC_IdealLoads.idf
+  principal_buildings_csv: env_info_modeler/core_logic/principal_buildings.csv
+  gtfs_zip: cim-database/transit/data/gtfs_raw/gtt_gtfs.zip                  # GTT static GTFS (download_gtfs: false)
+  osm_transit_json: cim-database/transit/data/osm/overpass_transit.json
+
+use_full_torino: false     # true: the whole municipality instead of the central test window below
+download_wfs: false        # true: live DBGT buildings from the Geoportale Piemonte WFS
+download_trees_wfs: false  # true: trees from the city's AlberatePt WFS
+download_gtfs: false       # true: GTT's nightly GTFS (16 MB) instead of the cached zip
+live_gtfs_rt: false        # true: one live GPS snapshot of GTT trams and buses (internet, https)
+run_dsm: false             # true: DSM roof meshes from PostGIS cim_raster.dsm; set CIM_DSM_DB_URL in the environment
+
+sample_bbox_4326: [7.667, 45.059, 7.674, 45.064]               # min lon, min lat, max lon, max lat
+sample_bbox_32632: [395000.0, 4990000.0, 397000.0, 4992000.0]  # terrain, roads, water, lamps, transit
+ec_footprint_ids: [b_42145, b_42410]                           # the Energy Center in the city model
+dynamizer_year: 2025       # a non-leap year: the EPW and the phenology calendars have 365 days
+transit_time: "18:30"      # Torino clock time of the vehicle snapshot, on the feed's reference Tuesday
+random_seed: 42            # TABULA distributions and heating devices (the URBEM distribution keeps seed 0, as in the notebook)
+
+export:                    # CityGML layers written to out_dir; false skips the layer
+  torino_buildings_ade.gml: true
+  torino_buildings_core.gml: true
+  torino_relief.gml: true
+  torino_roads.gml: true
+  torino_water.gml: true
+  torino_trees.gml: true
+  torino_street_lamps.gml: true
+  torino_transit.gml: true
+  torino_dynamizers.gml: true
+  energy_center_idf.gml: true

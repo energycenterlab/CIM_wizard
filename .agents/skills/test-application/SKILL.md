@@ -29,4 +29,4 @@ External services stay recorded. Paste the attributes a real call returned into 
 
 - A new copy of the core formula inside the test client.
 - A database container, unless the user asked for one.
-- Tests against `cim_wizard_integrated_2026/`. That tree is frozen.
+- Tests that write to the live CIM integrated DB without a scenario of their own. Check `cim_wizard_integrated_2026/` routes against a test project-scenario, never an existing user scenario.

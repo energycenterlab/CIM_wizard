@@ -120,8 +120,8 @@ days). Once the first run has printed `finished` in `docker logs solar-city-tile
 | `pv_area_pitched_m2`, `pv_area_flat_m2` | the same, split by roof type (tiles from the pitched-only run have flat 0) |
 | `pv_area_inclined_m2` | the same area measured along the roof slope |
 | `mean_slope_deg` | area-weighted roof slope of those areas (flat areas pull it down) |
-| `clearsky_kwh_m2_yr` | clear-sky irradiation on those areas, with shading from the DSM (r.sun, 12 representative days) |
-| `clearsky_kwh_yr` | `clearsky_kwh_m2_yr` x `pv_area_m2` |
+| `clearsky_kwh_m2_yr` | clear-sky irradiation per m2 of roof surface, with shading from the DSM (r.sun, 12 representative days) |
+| `clearsky_kwh_yr` | `clearsky_kwh_m2_yr` x `pv_area_inclined_m2` (r.sun irradiation is per m2 of the sloped surface; merges before 2026-12-16 used `pv_area_m2`, about 15 % too low) |
 | `pv_area_geometry` | WKT MultiPolygon of the building's suitable areas (EPSG:32632); empty when there are none |
 
 `pv_by_building.gpkg` holds the same results for GIS:
@@ -140,6 +140,69 @@ roof surface, not panel area: setbacks and obstacles are not removed.
 
 `suitable_areas_city.parquet` (geometries) and `areas_city.parquet` (per area, with the
 clear-sky irradiation per representative day) hold the raw per-area results.
+
+## Results in the CIM integrated database
+
+`tools/export_solar_to_cim_db.py` turns a finished run into one SQL file for schema
+`cim_solar` of `cim_wizard_integrated` (container `cim-integrateddb` on eclab3, port
+15432). Every row carries a `run_id`; loading a `run_id` again replaces only that run, so a
+later run (for example with flat roofs) can sit next to the first one.
+
+```bash
+python tools/export_solar_to_cim_db.py --results results/city_tiles \
+  --csv ../../env_info_modeler/core_logic/buildings_with_addresses.csv \
+  --roofs results/citygml_roofs/roofs.parquet --run-id torino_2026_11_pitched \
+  --out cim_solar_torino_2026_11_pitched.sql.gz
+zcat cim_solar_torino_2026_11_pitched.sql.gz | ssh eclabuser@130.192.238.11 \
+  docker exec -i cim-integrateddb psql -U cim_wizard_user -d cim_wizard_integrated -q -v ON_ERROR_STOP=1
+```
+
+`--results` needs the run's `areas_city.parquet`, `suitable_areas_city.parquet`,
+`state.jsonl` and `tiles.csv` (copy them from eclab3 after `merge`). The load is one
+transaction (about 2 minutes); the tables and columns carry `COMMENT`s with units.
+
+| Table / view | One row per | Content |
+|---|---|---|
+| `pv_run` | run | method, suitable-area rule and DSM / horizon / r.sun parameters (jsonb), start and end, counts |
+| `pv_tile` | tile | status (`done`, `no_suitable_areas`), buildings, areas, run time, DSM size, tile square |
+| `pv_area` | suitable roof area | `building_id`, `roof_type`, `effective_area_m2` (horizontal), `area_inclined_m2`, slope, GRASS aspect, azimuth, `clearsky_kwh_m2_yr`, `clearsky_kwh_yr`, polygon in EPSG:4326 (`geom`) and 32632 (`geom_32632`) |
+| `pv_area_month` | area and month | representative day (`representative_doy`), its irradiation in Wh/m2, monthly kWh/m2 and kWh |
+| `pv_building` | project building (all 70 509) | PV area (all, pitched, flat, areas >= 4 m2 only), mean slope and azimuth, yearly kWh/m2 (mean, min, max) and kWh, share of footprint, footprint and PV MultiPolygon (4326), link to `cim_vector.cim_wizard_building` |
+| `pv_building_month` | building with PV and month | monthly kWh |
+| `v_cim_building_pv` | `cim_wizard_building` | sums over the project buildings linked to it, with the CIM geometry |
+
+Link to the CIM buildings: the CIM DB has its own building polygons (UUID ids), often a
+block of several project buildings (median 2.1 times larger). `pv_building.cim_building_id`
+is the CIM building holding most of the project footprint (at least 50 %);
+`cim_overlap_share` and `cim_match_iou` say how well they agree. Run
+`torino_2026_11_pitched`: 56 134 project buildings link to 35 800 CIM buildings (89 % of the
+energy); 9 408 lie outside every CIM building.
+
+Totals of run `torino_2026_11_pitched` (pitched roofs facing south +-45 deg, no flat roofs):
+99 160 areas on 36 200 buildings, 1.144 km2 horizontal (1.305 km2 along the slope),
+clear-sky 2 708 GWh/yr, median 2 061 kWh/m2/yr. That is irradiation, not electricity: PV
+output is roughly irradiation x module efficiency x performance ratio, and lower with
+real (cloudy) weather.
+
+```sql
+-- yearly clear-sky energy and PV area of one building
+SELECT pv_area_m2, pv_area_inclined_m2, clearsky_kwh_m2_yr, clearsky_kwh_yr
+FROM cim_solar.pv_building WHERE run_id = 'torino_2026_11_pitched' AND building_id = 38216;
+
+-- monthly profile of one building
+SELECT month, clearsky_kwh_month FROM cim_solar.pv_building_month
+WHERE run_id = 'torino_2026_11_pitched' AND building_id = 38216 ORDER BY month;
+
+-- PV per CIM building
+SELECT cim_building_id, project_buildings, pv_area_m2, clearsky_kwh_yr
+FROM cim_solar.v_cim_building_pv WHERE run_id = 'torino_2026_11_pitched';
+```
+
+To let the CIM Wizard backend assign the polygons to scenario buildings
+(`POST /api/v1/building/assign_pv`), copy the run into `cim_vector.pv` with
+`cim-database/migrations/pv_from_cim_solar.sql` (`-v run_id=<run>`). Each
+polygon keeps its tilt, azimuth, areas and yearly and monthly clear-sky
+values. Guide: `cim_wizard_integrated_2026/docs/pv_and_energy_citygml.md`.
 
 ## Backend changes made for this run
 

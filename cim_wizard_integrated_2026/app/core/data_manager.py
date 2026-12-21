@@ -701,6 +701,10 @@ class CimWizardDataManager:
             SELECT bp.building_id,
                    pv.pv_id, pv.fid, pv.slope, pv.num, pv.area_reale,
                    pv.number, pv.s, pv.index_righ, pv.id_pod,
+                   pv.source, pv.run_id, pv.source_building_id, pv.roof_type,
+                   pv.area_m2, pv.area_inclined_m2, pv.tilt_deg, pv.azimuth_deg,
+                   pv.clearsky_kwh_m2_yr, pv.clearsky_kwh_yr,
+                   pv.clearsky_kwh_m2_month, pv.clearsky_kwh_month,
                    ST_AsGeoJSON(pv.pv_geometry)::text AS geojson
             FROM cim_vector.cim_wizard_building_properties bp
             JOIN cim_vector.pv pv ON pv.pv_id = ANY(bp.pv)
@@ -723,8 +727,14 @@ class CimWizardDataManager:
             for r in pv_rows:
                 bid = str(r["building_id"])
                 entry = {k: r[k] for k in ("pv_id", "fid", "slope", "num", "area_reale",
-                                            "number", "s", "index_righ", "id_pod")}
+                                            "number", "s", "index_righ", "id_pod",
+                                            "source", "run_id", "source_building_id",
+                                            "roof_type", "area_m2", "area_inclined_m2",
+                                            "tilt_deg", "azimuth_deg",
+                                            "clearsky_kwh_m2_yr", "clearsky_kwh_yr")}
                 entry["pv_id"] = str(entry["pv_id"])
+                for k in ("clearsky_kwh_m2_month", "clearsky_kwh_month"):
+                    entry[k] = list(r[k]) if r[k] is not None else None
                 try:
                     entry["geometry"] = _json.loads(r["geojson"])
                 except Exception:

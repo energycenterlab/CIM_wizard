@@ -39,7 +39,7 @@ Design runtime writes no tests. The core-logic function stays the oracle for the
 ### Which tree to work in
 
 - `env_info_modeler/` is where all new development goes. See `.agents/rules/cim-development-structure.md` for its layers.
-- `cim_wizard_integrated_2026/` is **frozen**. Do not add to it, refactor it, or change its behaviour. Read it for reference only. If something there is needed, rebuild it in `env_info_modeler/`.
+- `cim_wizard_integrated_2026/` is the **live CIM Wizard backend** over the CIM integrated DB (`cim-integrateddb`, port 15432), deployed on eclab3 as `cim-backend`. It may be changed. Keep its models in step with `cim-database/migrations/`. The server copy (`~/cim/cim_wizard_integrated_2026`) has edits that are not in git: patch it file by file, back it up first, and never rsync the local tree over it. New pipeline logic still starts in `env_info_modeler/`; the backend gets the API and database side.
 - `cim-database/` holds the PostgreSQL, PostGIS, TimescaleDB and 3DCityDB stack.
 - Do not create `logic/dev/`. That path is not part of this repo.
 
@@ -62,7 +62,7 @@ The root holds the CIM Wizard core projects. Everything else sits in one of thre
 | Path | What it is |
 |---|---|
 | `env_info_modeler/` | **Active development.** Stateless `core/`, external `parallel/` runner, `app/` orchestration, `notebooks/`, `config/`. All new CIM Wizard work goes here. |
-| `cim_wizard_integrated_2026/` | **Frozen.** Previous backend: FastAPI + SQLAlchemy + Celery + PostGIS, plus `building_simulation/` (CESAR-P), `grid_simulation/`, `logic/*.ipynb`, `alembic/`. Read for reference; do not change. |
+| `cim_wizard_integrated_2026/` | **Live backend, may be changed.** FastAPI + SQLAlchemy + PostGIS over the CIM integrated DB (15432), plus `building_simulation/` (CESAR-P), `grid_simulation/`, `logic/*.ipynb`, `alembic/`, `tools/` (loaders). Deployed on eclab3 as `cim-backend`; the server copy has edits not in git, so patch it file by file. |
 | `cim-database/` | Database stack: PostgreSQL, PostGIS, TimescaleDB, 3DCityDB with Energy ADE. Init SQL, migrations, TABULA data, ER diagrams. |
 | `citydb_gateway/` | Read-only FastAPI gateway over the Torino 3DCityDB 4.4 (port 65432): GeoJSON/JSON, CityGML 2.0 + Energy ADE 3.0, CityJSON, XSD validation, VIS layer catalogue. Plan: `.agents/plans/arch-citydb-gateway.md`. |
 | `datalake/` | Semi data warehouse (objective O1). Streamlit ingest wizard + FastAPI over PostGIS; separate DB from `cim-database`. |
@@ -74,7 +74,7 @@ The root holds the CIM Wizard core projects. Everything else sits in one of thre
 |---|---|
 | `0micro_services/rest-grass-gis-solar-api-main/` | PV generator. FastAPI + Actinia/GRASS: DSM, horizon, `r.sun`, `pvlib` PV simulation. |
 | `0micro_services/semantic/` | Ontology and OBDA layer (O2, O5): Ontop mappings, Fuseki/GraphDB compose, CityGML + BOT + SOSA + GeoSPARQL. |
-| `0micro_services/cosimulation/` | mosaik sandbox. Not wired into the API; rebuild rather than edit the frozen `cim_wizard_integrated_2026/building_simulation/`. |
+| `0micro_services/cosimulation/` | mosaik sandbox. Not wired into the API; the existing building simulation code is `cim_wizard_integrated_2026/building_simulation/`. |
 | `0micro_services/gateway_davood/` | nginx API gateway config only: model-manager, validation-engine, scenario-manager. |
 | `0micro_services/grid/`, `0micro_services/pv/` | Geodata only (substation positions and borders, PV footprints). |
 

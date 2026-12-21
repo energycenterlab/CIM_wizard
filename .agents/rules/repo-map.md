@@ -14,7 +14,7 @@ The root holds the CIM Wizard core projects. Everything else sits in one of thre
 | Path | What it is |
 |---|---|
 | `env_info_modeler/` | **Active development.** Stateless `core/`, external `parallel/` runner, `app/` orchestration, `notebooks/`, `config/`. All new CIM Wizard work goes here. |
-| `cim_wizard_integrated_2026/` | **Frozen.** Previous backend: FastAPI + SQLAlchemy + Celery + PostGIS, plus `building_simulation/` (CESAR-P), `grid_simulation/`, `logic/*.ipynb`, `alembic/`. Read for reference; do not change. |
+| `cim_wizard_integrated_2026/` | **Live backend, may be changed.** FastAPI + SQLAlchemy + PostGIS over the CIM integrated DB (15432), plus `building_simulation/` (CESAR-P), `grid_simulation/`, `logic/*.ipynb`, `alembic/`, `tools/` (loaders). Deployed on eclab3 as `cim-backend`; the server copy has edits not in git, so patch it file by file. |
 | `cim-database/` | Database stack: PostgreSQL, PostGIS, TimescaleDB, 3DCityDB with Energy ADE. Init SQL, migrations, TABULA data, ER diagrams. |
 | `citydb_gateway/` | Read-only FastAPI gateway over the Torino 3DCityDB 4.4 (port 65432): GeoJSON/JSON, CityGML 2.0 + Energy ADE 3.0, CityJSON, XSD validation, VIS layer catalogue. Plan: `.agents/plans/arch-citydb-gateway.md`. |
 | `datalake/` | Semi data warehouse (objective O1). Streamlit ingest wizard + FastAPI over PostGIS; separate DB from `cim-database`. |
@@ -28,7 +28,7 @@ Each folder runs on its own (own compose file or requirements). None is imported
 |---|---|
 | `0micro_services/rest-grass-gis-solar-api-main/` | PV generator. FastAPI + Actinia/GRASS: DSM, horizon, `r.sun`, `pvlib` PV simulation, JWT auth on PostgreSQL. |
 | `0micro_services/semantic/` | Ontology and OBDA layer (objectives O2, O5): Ontop mappings, Fuseki/GraphDB compose, CityGML + BOT + SOSA + GeoSPARQL, `SEMANTIC-plan.md`. |
-| `0micro_services/cosimulation/` | mosaik sandbox. Not wired into the API; the existing building simulation code sits in the frozen `cim_wizard_integrated_2026/building_simulation/`, so rebuild rather than edit it. |
+| `0micro_services/cosimulation/` | mosaik sandbox. Not wired into the API; the existing building simulation code is `cim_wizard_integrated_2026/building_simulation/`. |
 | `0micro_services/gateway_davood/` | nginx API gateway config only (`nginx.conf`, `api.conf`): routes to model-manager, validation-engine, scenario-manager. |
 | `0micro_services/grid/` | Grid geodata only: Torino substation positions and borders. Grid code does not go here. |
 | `0micro_services/pv/` | PV geodata only (`pv_wgs84.geojson`). PV code lives in `rest-grass-gis-solar-api-main/`. |

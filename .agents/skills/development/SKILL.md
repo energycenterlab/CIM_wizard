@@ -16,7 +16,7 @@ The function already exists from design runtime or professional design. This mod
 - `datalake/`: the existing Streamlit + FastAPI split. A route calls the designed function.
 - `citydb_gateway/`: read-only FastAPI. `app/routers/` calls `app/citydb/` (parameterised SQL) and `app/exporters/`. No writes to the database.
 - `0micro_services/<service>/`: that service's own stack, for example FastAPI in `rest-grass-gis-solar-api-main/`. Data-only folders (`grid/`, `pv/`, `gateway_davood/`) get no code.
-- `cim_wizard_integrated_2026/`: frozen. Do not add the new API there.
+- `cim_wizard_integrated_2026/`: the live backend over the CIM integrated DB. A route calls a calculator in `app/calculators/`; SQL schema changes go in `cim-database/migrations/` and the SQLAlchemy model in `app/models/` together. Deploy by patching the changed files on eclab3 (`~/cim/cim_wizard_integrated_2026`, backed up first; it holds edits not in git), then `docker compose -f docker-compose.backend-only.yml up -d --build backend`.
 
 ## Boundary
 

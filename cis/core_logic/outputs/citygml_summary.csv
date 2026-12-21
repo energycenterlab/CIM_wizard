@@ -1,0 +1,11 @@
+file,MB,objects,object_types,Door,ImplicitGeometry,ThermalZone,Window,X3DMaterial,duplicate_ids,dangling_xlinks,ok
+torino_buildings_ade.gml,16.3,330,"Building 329, LayeredConstructionLibrary 1",0,0,329,11543,4,0,0,True
+torino_buildings_core.gml,13.29,329,Building 329,0,0,0,11543,4,0,0,True
+torino_relief.gml,5.07,90,ReliefFeature 90,0,0,0,0,164,0,0,True
+torino_roads.gml,5.03,308,Road 308,0,0,0,0,308,0,0,True
+torino_water.gml,0.06,5,WaterBody 5,0,0,0,0,5,0,0,True
+torino_trees.gml,0.99,590,SolitaryVegetationObject 590,0,590,0,0,8,0,0,True
+torino_street_lamps.gml,7.01,4286,"CityFurniture 4,286",0,4286,0,0,2,0,0,True
+torino_transit.gml,3.48,681,"GenericCityObject 256, Railway 195, CityFurniture 158, CityObjectGroup 72",0,162,0,0,6,0,0,True
+torino_dynamizers.gml,1.82,71,Dynamizer 71,0,0,0,0,0,0,0,True
+energy_center_idf.gml,0.71,2,"LayeredConstructionLibrary 1, Building 1",0,0,41,227,0,0,0,True

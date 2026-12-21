@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>City information synthesizer</title>
+<meta name="claude:search" content="An illustrated explainer of a CityGML extension that keeps several alternative versions of a city model, each with its own estimated attribute values and the method behind every value. Simple line diagrams show one building with two heights, the recipe of each alternative, inheritance between alternatives, data-origin codes, the database tables and the workflow. Also called a data provenance diagram set or schema explainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0b0b);--ink:light-dark(#0b0b0b,#f2f2f2);--soft:light-dark(#5c5c5c,#a8a8a8);--line:light-dark(#d9d9d9,#2c2c2c);--mint:#b8f5d0;--field:light-dark(#b8f5d0,#0b0b0b);--fink:light-dark(#0b0b0b,#b8f5d0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",system-ui,sans-serif;line-height:1.05;margin:0 0 12px}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(24px,3vw,32px)}
+p{margin:0 0 12px;max-width:68ch}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);min-height:min(78vh,640px)}
+.hero .field{background:var(--field);color:var(--fink);display:flex;flex-direction:column;justify-content:center}
+.hero .pic{display:flex;align-items:center}
+.lead{font-size:18px}
+.small{font-size:13px;color:var(--soft)}
+.field .small{color:inherit;opacity:.8}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--soft);margin-top:10px;max-width:68ch}
+svg{display:block;width:100%;height:auto;max-width:100%;font-family:Inter,system-ui,sans-serif}
+svg text{fill:currentColor;font-size:13px}
+svg .b{fill:none;stroke:currentColor;stroke-width:1.5}
+svg .m{fill:var(--mint);stroke:#0b0b0b;stroke-width:1.5}
+svg .mt{fill:#0b0b0b}
+svg .d{fill:none;stroke:currentColor;stroke-width:1.5;stroke-dasharray:6 5}
+svg .a{stroke:currentColor;stroke-width:1.5;fill:none;marker-end:url(#ah)}
+svg .t{font-weight:600}
+svg .s{fill:var(--soft);font-size:12px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+.sec{border-top:1px solid var(--line)}
+.scale{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 8px}
+.scale div{flex:1 1 130px;border:1.5px solid currentColor;border-radius:6px;padding:10px 12px}
+.scale b{display:block;font-family:"Space Grotesk",sans-serif;font-size:17px}
+.scale span{font-size:13px;color:var(--soft)}
+.scale .hi{background:var(--mint);color:#0b0b0b;border-color:#0b0b0b}
+.scale .hi span{color:#0b0b0b}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--soft)}
+.flow{display:flex;flex-wrap:wrap;gap:0;margin-top:18px;counter-reset:s}
+.flow div{flex:1 1 180px;padding:14px 16px 14px 0;border-top:3px solid currentColor;margin-right:12px}
+.flow b{display:block;font-family:"Space Grotesk",sans-serif;font-size:18px;margin-top:6px}
+.flow span{font-size:14px;color:var(--soft)}
+.flow .todo{border-top-style:dashed;color:var(--soft)}
+.flow .todo b{color:var(--ink)}
+code{font-size:14px;overflow-wrap:anywhere}
+footer{font-size:14px;color:var(--soft)}
+@media(max-width:820px){.hero,.two{grid-template-columns:minmax(0,1fr)}.hero{min-height:0}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="field band">
+    <h1>One building, many possible cities</h1>
+    <p class="lead">The Synthesizer ADE lets one city model hold several <b>syntheses</b>: alternative versions in which missing data is filled by rules, assumptions or other sources. Every value remembers which method produced it.</p>
+    <p class="small">CIM Synthesizer ADE 1.0 for CityGML 2.0 and 3DCityDB 4. Namespace http://www.polito.it/cim/ade/synthesizer/1.0, prefix syn.</p>
+  </div>
+  <div class="pic band">
+    <figure style="width:100%">
+      <svg viewBox="0 0 640 380" role="img" aria-label="The Torino city model contains building B1000. In synthesis TS_1 its height is 18.5 metres from OSM; in synthesis TS_2 it is 21.0 metres from the municipality.">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+        <rect class="b" x="10" y="160" width="130" height="60" rx="6"/>
+        <text class="t" x="75" y="186" text-anchor="middle">CityModel</text>
+        <text x="75" y="205" text-anchor="middle">Torino</text>
+        <line class="a" x1="140" y1="190" x2="196" y2="190"/>
+        <text class="s" x="168" y="180" text-anchor="middle">contains</text>
+        <!-- building -->
+        <path class="b" d="M206 232V150l40-24 40 24v82z"/>
+        <path class="b" d="M224 232v-26h16v26M256 170h16v14h-16zM220 170h16v14h-16z"/>
+        <text class="t" x="246" y="256" text-anchor="middle">B1000</text>
+        <text class="s" x="246" y="274" text-anchor="middle">Energy Center</text>
+        <path class="a" d="M290 170C330 120 340 90 380 86"/>
+        <path class="a" d="M290 210C330 260 340 290 380 294"/>
+        <text class="s" x="312" y="112">in TS_1</text>
+        <text class="s" x="312" y="282">in TS_2</text>
+        <!-- values -->
+        <rect class="m" x="384" y="34" width="244" height="104" rx="8"/>
+        <text class="mt t" x="400" y="62">TS_1 · height 18.5 m</text>
+        <text class="mt" x="400" y="86">method: from OpenStreetMap</text>
+        <text class="mt" x="400" y="108">origin: volunteered</text>
+        <text class="mt" x="400" y="128">confidence 0.6</text>
+        <rect class="m" x="384" y="242" width="244" height="104" rx="8"/>
+        <text class="mt t" x="400" y="270">TS_2 · height 21.0 m</text>
+        <text class="mt" x="400" y="294">method: from the municipality</text>
+        <text class="mt" x="400" y="316">origin: official</text>
+        <text class="mt" x="400" y="336">confidence 0.9</text>
+      </svg>
+      <figcaption>Same city model, same object, same attribute: one value per synthesis, each with its method. The two heights are illustrative test values.</figcaption>
+    </figure>
+  </div>
+</header>
+
+<section class="band sec"><div class="wrap two">
+  <div>
+    <h2>Two things a synthesis can add</h2>
+    <p>A synthesis either <b>estimates a value</b> on an object that really exists, or <b>generates a whole object</b> that the official data lacks, such as a street lamp or a window.</p>
+    <p>An estimated value is an <code>AttributeEstimate</code>: target property, value, origin, confidence, method and synthesis. A generated object carries an <code>ObjectOrigin</code> marked <code>synthetic</code>, with the method that made it and the synthesis it belongs to.</p>
+  </div>
+  <figure>
+    <svg viewBox="0 0 600 270" role="img" aria-label="Left: a real building with an estimated storey count attached. Right: a dashed lamp pole that was generated by a method in synthesis TS_1.">
+      <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <text class="t" x="20" y="22">Estimated value</text>
+      <path class="b" d="M40 230V110l60-36 60 36v120z"/>
+      <path class="b" d="M60 130h20v18H60zM120 130h20v18h-20zM60 170h20v18H60zM120 170h20v18h-20zM88 230v-34h24v34"/>
+      <text class="s" x="100" y="252" text-anchor="middle">b_6552 · official object</text>
+      <line x1="160" y1="150" x2="190" y2="150" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah2)"/>
+      <rect class="m" x="194" y="96" width="112" height="108" rx="6"/>
+      <text class="mt t" x="250" y="120" text-anchor="middle">storeys = 4</text>
+      <text class="mt" x="250" y="142" text-anchor="middle">estimated</text>
+      <text class="mt" x="250" y="162" text-anchor="middle">rule h / 3.0 m</text>
+      <text class="mt" x="250" y="184" text-anchor="middle">in TS_1</text>
+      <line x1="330" y1="20" x2="330" y2="250" stroke="var(--line)" stroke-width="1.5"/>
+      <text class="t" x="356" y="22">Generated object</text>
+      <path class="d" d="M420 232V92M420 92q0-14 22-14h26M462 78l14 10M398 232h44"/>
+      <circle class="d" cx="474" cy="94" r="8"/>
+      <text class="s" x="420" y="252" text-anchor="middle">lamp_est_w123456_3</text>
+      <text x="500" y="128">synthetic</text>
+      <text class="s" x="500" y="150">by lamps every</text>
+      <text class="s" x="500" y="168">25 m</text>
+      <text class="s" x="500" y="190">in TS_1 only</text>
+    </svg>
+    <figcaption>Solid lines are official objects; dashed lines are objects that exist only in a synthesis.</figcaption>
+  </figure>
+</div></section>
+
+<section class="band sec"><div class="wrap two">
+  <figure>
+    <svg viewBox="0 0 600 330" role="img" aria-label="A grid of six methods against two syntheses. TS_1 applies height from OSM, fallback height, storeys at 3.0 metres and lamps every 25 metres. TS_2 applies height from the municipality, fallback height and storeys at 3.3 metres. The fallback height method is shared.">
+      <text class="t" x="430" y="24" text-anchor="middle">TS_1</text>
+      <text class="t" x="530" y="24" text-anchor="middle">TS_2</text>
+      <g id="rows"></g>
+    </svg>
+    <figcaption>Numbers are step order. A method is written once and reused: the fallback height (highlighted) serves both syntheses.</figcaption>
+  </figure>
+  <div>
+    <h2>Each synthesis is a recipe</h2>
+    <p>A <code>Synthesis</code> lists ordered <code>SynthesisStep</code>s, and each step applies one <code>SynthesisMethod</code>. A method states its type, formula, parameters, assumptions, software and sources.</p>
+    <p>Because steps point to methods, two syntheses can share a method or swap one for another. TS_2 swaps the OSM height for the municipal height and the 3.0 m storey rule for a 3.3 m one.</p>
+  </div>
+</div></section>
+
+<section class="band sec"><div class="wrap two">
+  <div>
+    <h2>Syntheses branch and inherit</h2>
+    <p>TS_2 starts from TS_1 (<code>parentSynthesis</code>). When you ask for a value in TS_2, the lookup goes down the chain and stops at the first value it finds: TS_2's own estimate, then TS_1's, then the official value.</p>
+    <p>So TS_2 stores only what it changes. The query in the README does this lookup in one statement.</p>
+  </div>
+  <figure>
+    <svg viewBox="0 0 600 330" role="img" aria-label="Lookup of storeys in TS_2 for three buildings. b_6552 uses TS_2's own estimate of 3. b_7000 has none in TS_2 and inherits 5 from TS_1. b_7001 has no estimates and keeps its official value of 6.">
+      <defs><marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <text class="t" x="20" y="74">TS_2</text>
+      <text class="t" x="20" y="134">TS_1</text>
+      <text class="t" x="20" y="194">official</text>
+      <text class="s" x="20" y="268">answer</text>
+      <text class="s" x="20" y="288">in TS_2</text>
+      <g id="inh"></g>
+    </svg>
+    <figcaption>Storeys of three buildings asked for in TS_2. Each arrow stops at the first value; empty cells are skipped.</figcaption>
+  </figure>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+  <h2>Every value says where it comes from</h2>
+  <p>The <code>dataOrigin</code> code list, from the most evidence to the least. A value also carries a confidence between 0 and 1 and, for numbers, an uncertainty.</p>
+  <div class="scale" id="scale"></div>
+  <div class="ends"><span>more evidence</span><span>less evidence</span></div>
+</div></section>
+
+<section class="band sec"><div class="wrap two">
+  <figure>
+    <div class="scroll">
+    <svg viewBox="0 0 700 330" role="img" aria-label="Database tables: citymodel links to syn_synthesis through cityobject_member. syn_attributeestimate points to syn_synthesis, syn_synthesismethod and syn_cityobject. syn_synthesisstep links a synthesis to its methods.">
+      <defs><marker id="ah4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g id="db"></g>
+    </svg>
+    </div>
+    <figcaption>Arrows point from a foreign key to the table it references. Only citydb tables that already exist are used for the city model link, so nothing in citydb is altered.</figcaption>
+  </figure>
+  <div>
+    <h2>In 3DCityDB: one row per value</h2>
+    <p><code>syn_attributeestimate</code> holds one row per synthesis, object and attribute. A synthesis belongs to its city model through the standard <code>cityobject_member</code> table.</p>
+    <p>The view <code>syn_attribute_value</code> joins them into the table from the sketch: synthesis, city model, object, attribute, value, method. A new attribute needs no new column, only a new <code>targetproperty</code>.</p>
+  </div>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+  <h2>From schema to queries</h2>
+  <div class="flow" id="flow"></div>
+  <p class="small" style="margin-top:14px">Dashed steps are not done yet: the ADE is not registered on the live database.</p>
+</div></section>
+
+<footer class="band sec"><div class="wrap">
+  Package: <code>cim-database/ade-extensions/synthesizer-ade-1.0</code>, with the schema, code lists, example, generated SQL and the view.
+</div></footer>
+
+<script>
+{
+  const NS='http://www.w3.org/2000/svg';
+  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  // recipe matrix
+  const methods=[
+    ['height from OSM','sourceSelection',0,null],
+    ['height from municipality','sourceSelection',null,0],
+    ['fallback height 12 m','defaultValue',1,1],
+    ['storeys, 3.0 m each','rule',2,null],
+    ['storeys, 3.3 m each','rule',null,2],
+    ['lamps every 25 m','proceduralGeneration',3,null]
+  ];
+  document.getElementById('rows').innerHTML=methods.map(([n,t,a,b],i)=>{
+    const y=44+i*46, hi=a!=null&&b!=null;
+    const dot=(x,v)=>v==null?`<circle cx="${x}" cy="${y+18}" r="4" fill="var(--line)"/>`:
+      `<circle cx="${x}" cy="${y+18}" r="14" ${hi?'class="m"':'fill="none" stroke="currentColor" stroke-width="1.5"'}/><text x="${x}" y="${y+23}" text-anchor="middle" ${hi?'class="mt t"':'class="t"'}>${v}</text>`;
+    return `${hi?`<rect class="m" x="10" y="${y}" width="300" height="36" rx="6"/>`:''}
+      <text x="22" y="${y+16}" class="t${hi?' mt':''}">${esc(n)}</text>
+      <text x="22" y="${y+31}" class="${hi?'mt':'s'}" style="font-size:12px">${esc(t)}</text>
+      <line x1="318" y1="${y+18}" x2="580" y2="${y+18}" stroke="var(--line)"/>${dot(430,a)}${dot(530,b)}`;
+  }).join('');
+
+  // inheritance lookup
+  const bl=[['b_6552',3,4,null,'own'],['b_7000',null,5,null,'inherited'],['b_7001',null,null,6,'official']];
+  const rowsY=[56,116,176];
+  document.getElementById('inh').innerHTML=bl.map(([id,t2,t1,off,why],i)=>{
+    const x=150+i*150, vals=[t2,t1,off], stop=vals.findIndex(v=>v!=null);
+    const cells=vals.map((v,r)=>`<rect x="${x-40}" y="${rowsY[r]}" width="80" height="34" rx="5" ${r===stop?'class="m"':v==null?'class="d" style="stroke:var(--line)"':'class="b"'}/>`+
+      (v==null?'':`<text x="${x}" y="${rowsY[r]+22}" text-anchor="middle" class="${r===stop?'mt t':''}">${v}</text>`)).join('');
+    const yEnd=rowsY[stop];
+    return `<text class="t" x="${x}" y="30" text-anchor="middle">${id}</text>${cells}
+      <line x1="${x+52}" y1="46" x2="${x+52}" y2="${yEnd+17}" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah3)"/>
+      <rect class="m" x="${x-40}" y="250" width="80" height="44" rx="6"/>
+      <text class="mt t" x="${x}" y="270" text-anchor="middle">${t2??t1??off}</text>
+      <text class="mt" x="${x}" y="287" text-anchor="middle" style="font-size:12px">${why}</text>`;
+  }).join('');
+
+  // data origin scale
+  const origins=[['official','authoritative source'],['measured','surveyed for the project'],['derived','computed from data'],['volunteered','crowdsourced, e.g. OSM'],['simulated','simulation output'],['estimated','model with uncertainty'],['assumed','default or assumption'],['synthetic','generated to fill a gap']];
+  document.getElementById('scale').innerHTML=origins.map(([c,d])=>`<div${c==='synthetic'||c==='estimated'?' class="hi"':''}><b>${c}</b><span>${d}</span></div>`).join('');
+
+  // database tables
+  const T=[ // id, x, y, w, title, sub, highlight
+    ['cm',10,20,130,'citymodel','Torino'],
+    ['mem',240,20,170,'cityobject_member','model → member'],
+    ['syn',510,20,180,'syn_synthesis','TS_1, TS_2'],
+    ['step',510,140,180,'syn_synthesisstep','step order'],
+    ['met',510,262,180,'syn_synthesismethod','method_height_osm …'],
+    ['est',190,140,210,'syn_attributeestimate','B1000 · height · 18.5',1],
+    ['sco',10,262,170,'syn_cityobject','id = cityobject B1000']
+  ];
+  const box=([,x,y,w,t,s,h])=>`<rect ${h?'class="m"':'class="b"'} x="${x}" y="${y}" width="${w}" height="50" rx="6"/>
+    <text x="${x+12}" y="${y+21}" class="t${h?' mt':''}">${t}</text><text x="${x+12}" y="${y+39}" class="${h?'mt':'s'}" style="font-size:12px">${esc(s)}</text>`;
+  const arr=(x1,y1,x2,y2,l,lx,ly,an='middle')=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah4)"/><text class="s" x="${lx}" y="${ly}" text-anchor="${an}">${l}</text>`;
+  document.getElementById('db').innerHTML=T.map(box).join('')+
+    arr(240,45,142,45,'citymodel_id',191,36)+
+    arr(410,45,508,45,'cityobject_id',459,36)+
+    arr(400,152,510,72,'synthesis_id',448,106,'end')+
+    arr(400,182,510,272,'method_id',446,234,'end')+
+    arr(600,140,600,72,'synthesis_step_id',592,110,'end')+
+    arr(600,190,600,260,'method_id',592,230,'end')+
+    arr(230,190,130,260,'cityobject_id',172,236,'end');
+
+  // workflow
+  const flow=[['Write the XSD','namespace, types, hooks',0],['Transform','ADE Manager → SQL + mapping',0],['Validate','OGC schemas, code lists',0],['Register','on a clone, then 65432',1],['Load','syntheses, methods, estimates',1],['Query','view syn_attribute_value',1]];
+  document.getElementById('flow').innerHTML=flow.map(([t,d,todo])=>`<div${todo?' class="todo"':''}><b>${t}</b><span>${d}</span></div>`).join('');
+}
+</script>
+</body>
+</html>

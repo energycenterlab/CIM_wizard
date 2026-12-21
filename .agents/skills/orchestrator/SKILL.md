@@ -21,7 +21,7 @@ Planner and implementer must be different models. Run them in order, in the fore
 
 ## 1. Planner
 
-`subagent_type: generalPurpose`. Prompt it to read `.agents/skills/plan-implementation/SKILL.md` and write `.agents/plans/impl-<slug>.md` only. Paste the user request and the data rules (EPSG, `uuid.uuid5`, null stays null, frozen `cim_wizard_integrated_2026/`, no cross-project imports). Tell it not to edit code.
+`subagent_type: generalPurpose`. Prompt it to read `.agents/skills/plan-implementation/SKILL.md` and write `.agents/plans/impl-<slug>.md` only. Paste the user request and the data rules (EPSG, `uuid.uuid5`, null stays null, `cim_wizard_integrated_2026/` server copy patched file by file, no cross-project imports). Tell it not to edit code.
 
 ## 2. Implementer
 

@@ -296,14 +296,26 @@ def run_building_analysis(
     }
 
 
-def run_assign_pv(db: Session, project_id: str, scenario_id: str, lod: int, offset_m: float) -> dict:
-    from app.calculators.pv_generator_calculator import PvGeneratorCalculator
+def run_assign_pv(
+    db: Session,
+    project_id: str,
+    scenario_id: str,
+    lod: int,
+    offset_m: float,
+    pv_source: Optional[str] = None,
+    pv_run_id: Optional[str] = None,
+) -> dict:
+    from app.calculators.pv_generator_calculator import (
+        DEFAULT_PV_SOURCE,
+        PvGeneratorCalculator,
+    )
 
     data_manager = CimWizardDataManager(db_session=db)
     executor = CimWizardPipelineExecutor(data_manager)
     calc = PvGeneratorCalculator(executor)
     result = calc.assign_pv_to_buildings(
         project_id, scenario_id, lod=int(lod), offset_m=offset_m,
+        pv_source=pv_source or DEFAULT_PV_SOURCE, pv_run_id=pv_run_id,
     )
     if not result:
         raise RuntimeError("PV assignment failed")
