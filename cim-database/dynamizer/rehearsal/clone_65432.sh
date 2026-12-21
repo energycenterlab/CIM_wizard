@@ -14,11 +14,12 @@
 #   ssh -N -L 65433:127.0.0.1:65433 eclabuser@130.192.238.11
 #
 # Remove it with:  docker rm -f -v citydb-v4-dynclone
+# Reuse for another ADE: CLONE, PORT, PURPOSE and WORK can be set in the environment.
 set -euo pipefail
 
 LIVE=citydb-v4-4.4.0
-CLONE=citydb-v4-dynclone
-PORT=65433
+CLONE=${CLONE:-citydb-v4-dynclone}
+PORT=${PORT:-65433}
 IMAGE=3dcitydb/3dcitydb-pg:13-3.2-4.4.0   # the image the live container runs
 DBUSER=cim_wizard_user
 DB=citydb
@@ -53,7 +54,7 @@ echo "== 2. start $CLONE (no SRID: the image creates no 3DCityDB by itself)"
 docker run -d --name "$CLONE" \
   -p 127.0.0.1:${PORT}:5432 \
   -e POSTGRES_DB="$DB" -e POSTGRES_USER="$DBUSER" -e POSTGRES_PASSWORD="$PW" \
-  --label purpose=dynamizer-ade-rehearsal \
+  --label purpose=${PURPOSE:-dynamizer-ade-rehearsal} \
   "$IMAGE" > /dev/null
 
 for i in $(seq 1 60); do
