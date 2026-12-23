@@ -32,10 +32,11 @@ NAME = os.environ.get("ER_NAME", "3dcitydb_energyade_dynamizer")
 LAYOUT = "layout.json" if NAME == "3dcitydb_energyade_dynamizer" else f"{NAME}.layout.json"
 FONT = "Commissioner, 'DejaVu Sans', sans-serif"
 TINT = {"core": "#f3e7c9", "geom": "#dfe9f5", "meta": "#e9e4f2", "building": "#f6dcd5", "bridge": "#f2e1cc",
-        "tunnel": "#e8e2d6", "relief": "#e2eedd", "thematic": "#dcefe6", "energy": "#fbe3b0", "dynamizer": "#d3ecf0"}
+        "tunnel": "#e8e2d6", "relief": "#e2eedd", "thematic": "#dcefe6", "energy": "#fbe3b0", "dynamizer": "#d3ecf0",
+        "synthesizer": "#f3dcec"}
 BOX = {"core_top": "#b08a2e", "core_mid": "#b08a2e", "geom": "#3d6fa8", "meta": "#6f5a9a", "building": "#b5523b",
        "bridge": "#a8743a", "tunnel": "#857a63", "relief": "#5b8a4a", "thematic": "#3d8a6a", "energy": "#c98a10",
-       "dynamizer": "#2b8a9a"}
+       "dynamizer": "#2b8a9a", "synthesizer": "#a83f86"}
 ENTITY_H = 100
 
 
@@ -227,7 +228,10 @@ def legend(lay: dict, x: float, y: float) -> str:
     ]
     out = [f'<g font-family="{FONT}">']
     yy = y
-    out.append(f'<text x="{x}" y="{yy}" font-size="88" font-weight="600">3DCityDB 4.4.0 + Energy ADE 3.0 + Dynamizer ADE 1.0</text>')
+    title = "3DCityDB 4.4.0 + Energy ADE 3.0 + Dynamizer ADE 1.0"
+    if any(e["module"] == "synthesizer" for e in lay["entities"]):
+        title += " + Synthesizer ADE 1.1"
+    out.append(f'<text x="{x}" y="{yy}" font-size="88" font-weight="600">{title}</text>')
     yy += 70
     out.append(f'<text x="{x}" y="{yy}" font-size="40" fill="#444">citydb schema of the live database (port 65432), '
                f'{len(lay["entities"])} entities, {len(lay["relationships"])} relationships, '
@@ -280,7 +284,7 @@ def main() -> None:
         (tmp / "p0.html").write_text(PAGE_CSS + svg_doc(body, full_box, width_px=w_in * 96, extra=leg))
         chrome.pdf(tmp / "p0.html", tmp / "p0.pdf", w_in, h_in)
         pages.append(tmp / "p0.pdf")
-        first = ["energy", "dynamizer"]          # the two ADEs right after the overview, then left to right
+        first = [g for g in ("energy", "dynamizer", "synthesizer") if g in lay["groups"]]   # the ADEs first
         order = first + [g for g in lay["groups"] if g not in first]
         for i, g in enumerate(order, 1):
             b = lay["groups"][g]

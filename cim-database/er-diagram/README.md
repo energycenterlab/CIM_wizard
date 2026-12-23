@@ -1,4 +1,4 @@
-# ER diagram: 3DCityDB 4.4 + Energy ADE 3.0 + Dynamizer ADE 1.0
+# ER diagram: 3DCityDB 4.4 + Energy ADE 3.0 + Dynamizer ADE 1.0 (+ Synthesizer ADE 1.1)
 
 The `citydb` schema of the live database (`citydb-v4-4.4.0` on 130.192.238.11:65432) drawn as an
 entity–relationship diagram:
@@ -21,6 +21,34 @@ file format matches the projects saved from the live site in this folder (`../ci
   opening the site.
 - DesignER zooms out only to 0.4×. At that zoom the diagram is about 10,000 × 3,900 screen pixels, so pan
   around (drag the background).
+
+## With the Synthesizer ADE: `3dcitydb_energyade_dynamizer_synthesizer.*`
+
+The same diagram, built from a fresh snapshot of the live schema (`schema_synthesizer.json`, 21 Dec 2026), after
+the CIM Synthesizer ADE 1.1 (`syn`, object classes 14000–14006) was registered on 65432:
+- 109 tables, 1,246 columns and 403 foreign keys;
+- 93 entities, 335 relationships and 843 attributes; the generalization `CITYOBJECT` has 52 children.
+
+Against the 28 Nov snapshot, the only difference is the 8 `syn_` tables and their 17 foreign keys. They form a
+ninth module, "Synthesizer ADE 1.1 (syn)", page 4 of the PDF, right after the Energy ADE and Dynamizer ADE:
+
+| Table | In the ER model |
+|---|---|
+| `syn_synthesis`, `syn_synthesismethod` | CityObject subclasses, in the `CITYOBJECT` generalization |
+| `syn_cityobject` | ADE hook: `SYN_CITYOBJECT_EXTENDS` (keys only, so DesignER warns, like `DYM_CITYOBJECT`) |
+| `syn_attributeestimate`, `syn_geometryestimate`, `syn_objectorigin` | entities owned by `SYN_CITYOBJECT`, each pointing to a synthesis and a method; `SYN_GEOMETRYESTIMATE_GEOMETRY_BREP` goes to `SURFACE_GEOMETRY` |
+| `syn_synthesisstep`, `syn_methodparameter` | entities owned by a synthesis or a method |
+| `syn_synthesis.parentsynthesis_id` | recursive relationship `SYN_SYNTHESIS_PARENTSYNTHESIS` |
+
+The `.er` file was not opened in DesignER this time. It comes from the same generator as the checked file above.
+
+```bash
+python cim-database/er-diagram/extract_schema.py cim-database/er-diagram/schema_synthesizer.json
+ER_NAME=3dcitydb_energyade_dynamizer_synthesizer python cim-database/er-diagram/build_er.py cim-database/er-diagram/schema_synthesizer.json
+ER_NAME=3dcitydb_energyade_dynamizer_synthesizer python cim-database/er-diagram/render_pdf.py
+```
+
+A module without tables is left out, so the files above still rebuild unchanged from `schema.json`.
 
 ## From tables to the ER model
 

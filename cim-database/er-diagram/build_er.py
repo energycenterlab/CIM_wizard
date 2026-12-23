@@ -47,6 +47,7 @@ MODULES = [  # key, title, tables (prefix "re:" = regex)
       "waterbod_to_waterbnd_srf", "transportation_complex", "traffic_area", "transportation", "vegetation"]),
     ("energy", "Energy ADE 3.0 (ng3)", ["re:^ng3_"]),
     ("dynamizer", "Dynamizer ADE 1.0 (dym)", ["re:^dym_"]),
+    ("synthesizer", "Synthesizer ADE 1.1 (syn)", ["re:^syn_"]),
 ]
 
 
@@ -292,6 +293,7 @@ GROUPS = [  # layout group, tier, title
     ("core_mid", "mid", "Core: groups, generic city objects, addresses"),
     ("energy", "mid", "Energy ADE 3.0 (ng3)"),
     ("dynamizer", "mid", "Dynamizer ADE 1.0 (dym)"),
+    ("synthesizer", "mid", "Synthesizer ADE 1.1 (syn)"),
     ("meta", "bottom", "Metadata and ADE registry"),
     ("geom", "bottom", "Geometry and appearance"),
 ]
@@ -412,8 +414,9 @@ def layout(entities: dict[str, Entity], rels: list[Rel], gen: dict) -> tuple[dic
     members = defaultdict(list)
     for n, g in allgroup.items():
         members[g].append(n)
-    tier = {g: t for g, t, _ in GROUPS}
-    mids = [g for g, t, _ in GROUPS if t == "mid"]
+    groups_used = [x for x in GROUPS if members[x[0]]]   # a module with no tables (syn_ before 1.0) is left out
+    tier = {g: t for g, t, _ in groups_used}
+    mids = [g for g, t, _ in groups_used if t == "mid"]
     order = {g: i for i, g in enumerate(mids)}
     area = {g: sum(foot[n][0] * foot[n][1] for n in members[g]) for g in tier}
     row_h = ROW_H
@@ -422,7 +425,7 @@ def layout(entities: dict[str, Entity], rels: list[Rel], gen: dict) -> tuple[dic
     # edge for CityObject subclasses, down to the bottom edge for relationships to the hubs, left/right for the
     # neighbouring modules. Inside the module, springs keep relationships next to their entities.
     local = {}
-    for g, t, _ in GROUPS:
+    for g, t, _ in groups_used:
         mem = members[g]
         idx = {n: i for i, n in enumerate(mem)}
         hh = row_h / 2 if t == "mid" else math.sqrt(area[g] / FILL) * 0.4
@@ -483,7 +486,7 @@ def layout(entities: dict[str, Entity], rels: list[Rel], gen: dict) -> tuple[dic
     cx = row_w / 2
     lx, ly = local["core_top"][0]["CITYOBJECT"]
     origin["core_top"] = (cx - lx, -TOP_GAP - ly)
-    bottoms = [g for g, t, _ in GROUPS if t == "bottom"]
+    bottoms = [g for g, t, _ in groups_used if t == "bottom"]
     bw = sum(sizes[g][0] for g in bottoms) + GAP * (len(bottoms) - 1)
     x = cx - bw / 2
     for g in bottoms:
@@ -493,7 +496,7 @@ def layout(entities: dict[str, Entity], rels: list[Rel], gen: dict) -> tuple[dic
     shift = cx
     origin = {g: (ox - shift, oy) for g, (ox, oy) in origin.items()}
     boxes = {}
-    for g, _, title in GROUPS:
+    for g, _, title in groups_used:
         ox, oy = origin[g]
         for n, (lx, ly) in local[g][0].items():
             o = by_name.get(n) or rel_by[n]
@@ -593,7 +596,7 @@ def main() -> None:
     foot, boxes, groups = layout(entities, rels, gen)
     project = designer_project(entities, rels, gen)
     (HERE / f"{NAME}.er").write_text(json.dumps(project, separators=(",", ":")))
-    lay = {"modules": [{"key": k, "title": t} for k, t, _ in MODULES], "groups": boxes,
+    lay = {"modules": [{"key": k, "title": t} for k, t, _ in MODULES if any(e.module == k for e in entities.values())], "groups": boxes,
            "entities": [{"name": e.name, "table": e.table, "module": e.module, "group": groups[e.name], "kind": e.kind,
                          "x": e.x, "y": e.y,
                          "w": entity_w(e.name), "foot": foot[e.name],
